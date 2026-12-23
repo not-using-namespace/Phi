@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageInfo;
 import android.content.res.AssetManager;
 import android.graphics.Color;
 import android.net.ConnectivityManager;
@@ -19,6 +20,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.StatFs;
+import android.provider.Settings;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
@@ -47,25 +49,34 @@ import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /**
  * Embedded launcher Activity running Psi's local Java server inside the Android app,
@@ -92,6 +103,10 @@ public final class MainActivity extends Activity {
     private String pendingExportJson = "";
     private static final int REQ_IMPORT_JSON = 4101;
     private static final int REQ_EXPORT_JSON = 4102;
+    private static final String UPDATE_VERSION_JSON_URL = "https://github.com/not-using-namespace/Psi/releases/latest/download/version.json";
+    private static final String UPDATE_API_LATEST_URL = "https://api.github.com/repos/not-using-namespace/Psi/releases/latest";
+    private static final String UPDATE_DEFAULT_APK_URL = "https://github.com/not-using-namespace/Psi/releases/latest/download/Phi.apk";
+    private volatile boolean updateInProgress = false;
 
     public final class PsiAndroidBridge {
         @JavascriptInterface
@@ -106,6 +121,20 @@ public final class MainActivity extends Activity {
                 try {
                     if (keepOn) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                     else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                } catch (Throwable ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public void setZoomEnabled(boolean enabled) {
+            runOnUiThread(() -> {
+                try {
+                    if (webView != null) {
+                        WebSettings ws = webView.getSettings();
+                        ws.setSupportZoom(enabled);
+                        ws.setBuiltInZoomControls(enabled);
+                        ws.setDisplayZoomControls(false);
+                    }
                 } catch (Throwable ignored) {}
             });
         }
@@ -133,6 +162,33 @@ public final class MainActivity extends Activity {
                     startActivityForResult(intent, REQ_EXPORT_JSON);
                 } catch (Throwable ignored) {}
             });
+        }
+
+        @JavascriptInterface
+        public String getAppVersion() {
+            try {
+                JSONObject obj = new JSONObject();
+                obj.put("versionName", getInstalledVersionName());
+                obj.put("versionCode", getInstalledVersionCode());
+                return obj.toString();
+            } catch (Throwable ignored) {
+                return "{\"versionName\":\"1.0.0\",\"versionCode\":1}";
+            }
+        }
+
+        @JavascriptInterface
+        public void checkForAppUpdate() {
+            startUpdateCheck();
+        }
+
+        @JavascriptInterface
+        public void downloadAndInstallUpdate(String apkUrl, String expectedSha256) {
+            startUpdateDownload(apkUrl, expectedSha256);
+        }
+
+        @JavascriptInterface
+        public void installDownloadedUpdate() {
+            runOnUiThread(() -> triggerApkInstall(new File(new File(getFilesDir(), "updates"), UpdateFileProvider.UPDATE_FILE_NAME)));
         }
     }
 
@@ -162,8 +218,8 @@ public final class MainActivity extends Activity {
             ws.setMediaPlaybackRequiresUserGesture(false);
             ws.setUseWideViewPort(true);
             ws.setLoadWithOverviewMode(true);
-            ws.setSupportZoom(true);
-            ws.setBuiltInZoomControls(true);
+            ws.setSupportZoom(false);
+            ws.setBuiltInZoomControls(false);
             ws.setDisplayZoomControls(false);
             ws.setSupportMultipleWindows(false);
             ws.setOffscreenPreRaster(true);
@@ -508,6 +564,426 @@ public final class MainActivity extends Activity {
             );
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
             return WindowInsets.CONSUMED;
+        }
+    }
+
+    private static final class Api28Compat {
+        static long getVersionCode(PackageInfo pi) {
+            return pi.getLongVersionCode();
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private long getInstalledVersionCode() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            if (Build.VERSION.SDK_INT >= 28) {
+                return Api28Compat.getVersionCode(pi);
+            }
+            return (long) pi.versionCode;
+        } catch (Throwable ignored) {
+            return 1L;
+        }
+    }
+
+    private String getInstalledVersionName() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            if (pi.versionName != null && !pi.versionName.trim().isEmpty()) {
+                return pi.versionName.trim();
+            }
+        } catch (Throwable ignored) {}
+        return "1.0.0";
+    }
+
+    private static boolean isAllowedUpdateHost(String host) {
+        if (host == null) return false;
+        String h = host.toLowerCase(Locale.US);
+        return "github.com".equals(h)
+            || "api.github.com".equals(h)
+            || "objects.githubusercontent.com".equals(h)
+            || "release-assets.githubusercontent.com".equals(h)
+            || h.endsWith(".githubusercontent.com");
+    }
+
+    private static HttpURLConnection openUpdateConnection(
+            String urlStr,
+            String acceptHeader,
+            int connectTimeoutMs,
+            int readTimeoutMs
+    ) throws Exception {
+        String current = urlStr;
+        for (int hop = 0; hop < 6; hop++) {
+            URL url = new URL(current);
+            if (!"https".equalsIgnoreCase(url.getProtocol())) {
+                throw new SecurityException("Only HTTPS update URLs are allowed");
+            }
+            if (!isAllowedUpdateHost(url.getHost())) {
+                throw new SecurityException("Untrusted update host: " + url.getHost());
+            }
+            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+            conn.setInstanceFollowRedirects(false);
+            conn.setConnectTimeout(connectTimeoutMs);
+            conn.setReadTimeout(readTimeoutMs);
+            conn.setRequestMethod("GET");
+            conn.setRequestProperty("User-Agent", "Phi-Android-Updater/1.0");
+            if (acceptHeader != null && !acceptHeader.isEmpty()) {
+                conn.setRequestProperty("Accept", acceptHeader);
+            }
+            int code = conn.getResponseCode();
+            if (code == HttpURLConnection.HTTP_MOVED_PERM
+                    || code == HttpURLConnection.HTTP_MOVED_TEMP
+                    || code == HttpURLConnection.HTTP_SEE_OTHER
+                    || code == 307
+                    || code == 308) {
+                String loc = conn.getHeaderField("Location");
+                conn.disconnect();
+                if (loc == null || loc.trim().isEmpty()) {
+                    throw new Exception("Redirect missing Location header");
+                }
+                URL next = new URL(url, loc.trim());
+                current = next.toString();
+                continue;
+            }
+            return conn;
+        }
+        throw new Exception("Too many redirects while fetching update");
+    }
+
+    private static String readUpdateBodyUtf8(InputStream in) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream(4096);
+        byte[] buf = new byte[4096];
+        int total = 0;
+        int n;
+        while ((n = in.read(buf)) != -1) {
+            total += n;
+            if (total > 512 * 1024) {
+                throw new Exception("Update metadata too large");
+            }
+            out.write(buf, 0, n);
+        }
+        return new String(out.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    private static String stripVersionPrefix(String v) {
+        if (v == null) return "";
+        String s = v.trim();
+        if (s.startsWith("v") || s.startsWith("V")) s = s.substring(1);
+        int dash = s.indexOf('-');
+        if (dash >= 0) s = s.substring(0, dash);
+        return s.trim();
+    }
+
+    private static int compareVersionNames(String a, String b) {
+        String[] pa = stripVersionPrefix(a).split("\\.");
+        String[] pb = stripVersionPrefix(b).split("\\.");
+        int len = Math.max(pa.length, pb.length);
+        for (int i = 0; i < len; i++) {
+            int na = 0;
+            int nb = 0;
+            if (i < pa.length) {
+                try { na = Integer.parseInt(pa[i].replaceAll("[^0-9]", "")); } catch (Throwable ignored) {}
+            }
+            if (i < pb.length) {
+                try { nb = Integer.parseInt(pb[i].replaceAll("[^0-9]", "")); } catch (Throwable ignored) {}
+            }
+            if (na != nb) return na > nb ? 1 : -1;
+        }
+        return 0;
+    }
+
+    private static String bytesToHexLower(byte[] bytes) {
+        char[] hex = "0123456789abcdef".toCharArray();
+        char[] out = new char[bytes.length * 2];
+        for (int i = 0; i < bytes.length; i++) {
+            int v = bytes[i] & 0xFF;
+            out[i * 2] = hex[v >>> 4];
+            out[i * 2 + 1] = hex[v & 0x0F];
+        }
+        return new String(out);
+    }
+
+    private void emitUpdateCheckJson(JSONObject payload) {
+        final String js = "window.__onPhiUpdateCheck && window.__onPhiUpdateCheck(" + payload.toString() + ");";
+        runOnUiThread(() -> {
+            try {
+                if (webView != null) webView.evaluateJavascript(js, null);
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    private void emitUpdateProgress(int pct, long done, long total, String status, String message) {
+        final String safeStatus = JSONObject.quote(status == null ? "" : status);
+        final String safeMsg = JSONObject.quote(message == null ? "" : message);
+        final String js = "window.__onPhiUpdateProgress && window.__onPhiUpdateProgress("
+            + pct + "," + done + "," + total + "," + safeStatus + "," + safeMsg + ");";
+        runOnUiThread(() -> {
+            try {
+                if (webView != null) webView.evaluateJavascript(js, null);
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    private void startUpdateCheck() {
+        new Thread(() -> {
+            String installedName = getInstalledVersionName();
+            long installedCode = getInstalledVersionCode();
+            JSONObject result = new JSONObject();
+            try {
+                result.put("installedVersion", installedName);
+                result.put("installedCode", installedCode);
+
+                String latestName = "";
+                long latestCode = 0L;
+                String apkUrl = "";
+                String sha256 = "";
+                String notes = "";
+                String publishedAt = "";
+                boolean parsed = false;
+
+                // 1) Try direct version.json release asset first
+                HttpURLConnection conn = null;
+                try {
+                    conn = openUpdateConnection(UPDATE_VERSION_JSON_URL, "application/json", 10000, 10000);
+                    int code = conn.getResponseCode();
+                    if (code >= 200 && code < 300) {
+                        try (InputStream in = conn.getInputStream()) {
+                            JSONObject meta = new JSONObject(readUpdateBodyUtf8(in));
+                            latestName = meta.optString("versionName", meta.optString("version", meta.optString("tag", "")));
+                            latestCode = meta.optLong("versionCode", 0L);
+                            apkUrl = meta.optString("apkUrl", UPDATE_DEFAULT_APK_URL);
+                            sha256 = meta.optString("sha256", "").trim();
+                            notes = meta.optString("notes", meta.optString("changelog", ""));
+                            publishedAt = meta.optString("publishedAt", "");
+                            parsed = !latestName.trim().isEmpty();
+                        }
+                    }
+                } catch (Throwable ignored) {
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+
+                // 2) Fallback to GitHub Releases API
+                if (!parsed) {
+                    HttpURLConnection apiConn = null;
+                    try {
+                        apiConn = openUpdateConnection(UPDATE_API_LATEST_URL, "application/vnd.github+json", 10000, 10000);
+                        int code = apiConn.getResponseCode();
+                        if (code == HttpURLConnection.HTTP_NOT_FOUND) {
+                            result.put("ok", true);
+                            result.put("updateAvailable", false);
+                            result.put("noReleases", true);
+                            result.put("message", "No published GitHub releases yet.");
+                            emitUpdateCheckJson(result);
+                            return;
+                        }
+                        if (code < 200 || code >= 300) {
+                            throw new Exception("GitHub returned HTTP " + code);
+                        }
+                        try (InputStream in = apiConn.getInputStream()) {
+                            JSONObject rel = new JSONObject(readUpdateBodyUtf8(in));
+                            latestName = rel.optString("tag_name", rel.optString("name", ""));
+                            notes = rel.optString("body", "");
+                            publishedAt = rel.optString("published_at", "");
+                            JSONArray assets = rel.optJSONArray("assets");
+                            if (assets != null) {
+                                String fallbackApk = "";
+                                for (int i = 0; i < assets.length(); i++) {
+                                    JSONObject a = assets.optJSONObject(i);
+                                    if (a == null) continue;
+                                    String aName = a.optString("name", "");
+                                    String aUrl = a.optString("browser_download_url", "");
+                                    if ("Phi.apk".equalsIgnoreCase(aName) && !aUrl.isEmpty()) {
+                                        apkUrl = aUrl;
+                                        break;
+                                    }
+                                    if (fallbackApk.isEmpty() && aName.toLowerCase(Locale.US).endsWith(".apk") && !aUrl.isEmpty()) {
+                                        fallbackApk = aUrl;
+                                    }
+                                }
+                                if (apkUrl.isEmpty()) apkUrl = fallbackApk;
+                            }
+                            parsed = !latestName.trim().isEmpty();
+                        }
+                    } finally {
+                        if (apiConn != null) apiConn.disconnect();
+                    }
+                }
+
+                if (!parsed) {
+                    throw new Exception("Could not read latest release information.");
+                }
+                if (apkUrl == null || apkUrl.trim().isEmpty()) {
+                    throw new Exception("Latest release does not include an APK asset.");
+                }
+                URL parsedApkUrl = new URL(apkUrl.trim());
+                if (!"https".equalsIgnoreCase(parsedApkUrl.getProtocol()) || !isAllowedUpdateHost(parsedApkUrl.getHost())) {
+                    throw new SecurityException("Blocked untrusted APK download URL.");
+                }
+
+                String cleanLatest = stripVersionPrefix(latestName);
+                boolean available;
+                if (latestCode > 0L && installedCode > 0L) {
+                    available = latestCode > installedCode;
+                } else {
+                    available = compareVersionNames(cleanLatest, installedName) > 0;
+                }
+
+                result.put("ok", true);
+                result.put("updateAvailable", available);
+                result.put("latestVersion", cleanLatest.isEmpty() ? latestName : cleanLatest);
+                result.put("latestCode", latestCode);
+                result.put("apkUrl", apkUrl.trim());
+                result.put("sha256", sha256);
+                result.put("notes", notes);
+                result.put("publishedAt", publishedAt);
+                emitUpdateCheckJson(result);
+            } catch (Throwable e) {
+                try {
+                    result.put("ok", false);
+                    result.put("updateAvailable", false);
+                    result.put("error", e.getMessage() != null ? e.getMessage() : e.toString());
+                } catch (Throwable ignored) {}
+                emitUpdateCheckJson(result);
+            }
+        }, "phi-update-check").start();
+    }
+
+    private void startUpdateDownload(String apkUrl, String expectedSha256) {
+        if (updateInProgress) {
+            emitUpdateProgress(0, 0L, 0L, "error", "An update download is already in progress.");
+            return;
+        }
+        final String targetUrl = apkUrl == null ? "" : apkUrl.trim();
+        final String expectedHex = expectedSha256 == null ? "" : expectedSha256.trim().toLowerCase(Locale.US);
+        try {
+            URL u = new URL(targetUrl);
+            if (!"https".equalsIgnoreCase(u.getProtocol()) || !isAllowedUpdateHost(u.getHost())) {
+                emitUpdateProgress(0, 0L, 0L, "error", "Blocked untrusted update download URL.");
+                return;
+            }
+        } catch (Throwable t) {
+            emitUpdateProgress(0, 0L, 0L, "error", "Invalid update download URL.");
+            return;
+        }
+
+        updateInProgress = true;
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            File updatesDir = new File(getFilesDir(), "updates");
+            if (!updatesDir.exists()) updatesDir.mkdirs();
+            File tmpFile = new File(updatesDir, UpdateFileProvider.UPDATE_FILE_NAME + ".tmp");
+            File finalFile = new File(updatesDir, UpdateFileProvider.UPDATE_FILE_NAME);
+            if (tmpFile.exists()) tmpFile.delete();
+
+            try {
+                emitUpdateProgress(0, 0L, 0L, "downloading", "Connecting to GitHub Releases...");
+                conn = openUpdateConnection(targetUrl, "application/octet-stream", 15000, 30000);
+                int code = conn.getResponseCode();
+                if (code < 200 || code >= 300) {
+                    throw new Exception("Download failed (HTTP " + code + ")");
+                }
+                long total = conn.getContentLengthLong();
+                long done = 0L;
+                long lastEmitMs = 0L;
+                MessageDigest digest = MessageDigest.getInstance("SHA-256");
+
+                try (InputStream in = new BufferedInputStream(conn.getInputStream(), 16384);
+                     FileOutputStream out = new FileOutputStream(tmpFile)) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = in.read(buf)) != -1) {
+                        out.write(buf, 0, n);
+                        digest.update(buf, 0, n);
+                        done += n;
+                        long now = System.currentTimeMillis();
+                        if (now - lastEmitMs >= 150L) {
+                            int pct = total > 0 ? (int) Math.min(99L, (done * 100L) / total) : 0;
+                            emitUpdateProgress(pct, done, total, "downloading", "Downloading update...");
+                            lastEmitMs = now;
+                        }
+                    }
+                    out.flush();
+                }
+
+                emitUpdateProgress(100, done, total > 0 ? total : done, "verifying", "Verifying update package...");
+                if (done < 100L * 1024L) {
+                    throw new Exception("Downloaded APK is unexpectedly small.");
+                }
+                byte[] magic = new byte[4];
+                try (FileInputStream fin = new FileInputStream(tmpFile)) {
+                    if (fin.read(magic) != 4 || magic[0] != 'P' || magic[1] != 'K' || magic[2] != 0x03 || magic[3] != 0x04) {
+                        throw new Exception("Downloaded file is not a valid APK package.");
+                    }
+                }
+                if (!expectedHex.isEmpty()) {
+                    String actualHex = bytesToHexLower(digest.digest());
+                    if (!expectedHex.equals(actualHex)) {
+                        throw new Exception("SHA-256 verification failed. Update discarded.");
+                    }
+                }
+
+                if (finalFile.exists()) finalFile.delete();
+                if (!tmpFile.renameTo(finalFile)) {
+                    try (FileInputStream fis = new FileInputStream(tmpFile);
+                         FileOutputStream fos = new FileOutputStream(finalFile)) {
+                        byte[] buf = new byte[16384];
+                        int n;
+                        while ((n = fis.read(buf)) != -1) {
+                            fos.write(buf, 0, n);
+                        }
+                        fos.flush();
+                    }
+                    tmpFile.delete();
+                }
+
+                final long finalDone = done;
+                final long finalTotal = total > 0 ? total : done;
+                runOnUiThread(() -> triggerApkInstall(finalFile, finalDone, finalTotal));
+            } catch (Throwable e) {
+                try { if (tmpFile.exists()) tmpFile.delete(); } catch (Throwable ignored) {}
+                String msg = e.getMessage() != null ? e.getMessage() : e.toString();
+                emitUpdateProgress(0, 0L, 0L, "error", msg);
+            } finally {
+                if (conn != null) conn.disconnect();
+                updateInProgress = false;
+            }
+        }, "phi-update-download").start();
+    }
+
+    private void triggerApkInstall(File apkFile) {
+        long len = (apkFile != null && apkFile.isFile()) ? apkFile.length() : 0L;
+        triggerApkInstall(apkFile, len, len);
+    }
+
+    private void triggerApkInstall(File apkFile, long done, long total) {
+        try {
+            if (apkFile == null || !apkFile.isFile()) {
+                emitUpdateProgress(0, 0L, 0L, "error", "Downloaded update file not found. Please download again.");
+                return;
+            }
+            if (!getPackageManager().canRequestPackageInstalls()) {
+                emitUpdateProgress(100, done, total, "permission_required",
+                    "Allow 'Install unknown apps' for Phi, then tap Install Update.");
+                try {
+                    Intent perm = new Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName())
+                    );
+                    perm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(perm);
+                } catch (Throwable ignored) {}
+                return;
+            }
+            Uri contentUri = Uri.parse("content://" + UpdateFileProvider.AUTHORITY + "/" + UpdateFileProvider.UPDATE_FILE_NAME);
+            Intent install = new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(contentUri, "application/vnd.android.package-archive");
+            install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(install);
+            emitUpdateProgress(100, done, total, "installing", "Opening Android installer...");
+        } catch (Throwable e) {
+            emitUpdateProgress(100, done, total, "error",
+                "Could not open installer: " + (e.getMessage() != null ? e.getMessage() : e.toString()));
         }
     }
 

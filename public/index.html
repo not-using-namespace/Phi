@@ -1,19 +1,87 @@
 <!doctype html>
-<html lang="en" data-theme="yotsuba-dark">
+<html lang="en" data-theme="oled-blue" data-mode="dark" data-fluid-anim="false"
+  data-ui-typography="proto-a"
+  data-ui-buttons="proto-a"
+  data-ui-cards="proto-a"
+  data-ui-chips="proto-a"
+  data-ui-episodes="proto-a"
+  data-ui-heroes="proto-a"
+  data-ui-loaders="01-skeleton-pulse"
+  data-ui-modals="proto-a"
+  data-ui-navbars="proto-a"
+  data-ui-player="proto-a"
+  data-ui-search="proto-a"
+  data-icon-default="01-outline"
+  data-icon-active="01-outline"
+  data-icon-play="01-outline"
+  data-icon-nav="01-outline"
+  data-icon-player="01-outline"
+  data-pc-app-root="a"
+  data-pc-bottom-nav="b"
+  data-pc-chapters-dialog="c"
+  data-pc-chip-group="a"
+  data-pc-control-row="c"
+  data-pc-detail-panel="b"
+  data-pc-download-dialog="b"
+  data-pc-empty-state="a"
+  data-pc-episode-grid="b"
+  data-pc-filter-bar="a"
+  data-pc-grid-catalog="a"
+  data-pc-hero="c"
+  data-pc-hero-backdrop="c"
+  data-pc-hero-content="a"
+  data-pc-hero-poster="a"
+  data-pc-loading-screen="a"
+  data-pc-media-card="c"
+  data-pc-media-info="c"
+  data-pc-media-thumb="c"
+  data-pc-modal-body="a"
+  data-pc-modal-card="a"
+  data-pc-modal-dialog="a"
+  data-pc-modal-header="a"
+  data-pc-player-controls="a"
+  data-pc-player-overlay="a"
+  data-pc-player-shell="a"
+  data-pc-rail="a"
+  data-pc-reader-canvas="a"
+  data-pc-reader-hud="b"
+  data-pc-reader-paged="b"
+  data-pc-reader-progress="c"
+  data-pc-reader-settings-dialog="a"
+  data-pc-reader-side-dock="a"
+  data-pc-reader-strip="a"
+  data-pc-reader-toolbar="a"
+  data-pc-reader-top-pill="a"
+  data-pc-search-bar="a"
+  data-pc-search-suggestions="c"
+  data-pc-search-wrap="a"
+  data-pc-section-block="a"
+  data-pc-section-header="b"
+  data-pc-settings-dialog="b"
+  data-pc-settings-list="b"
+  data-pc-stream-select="a"
+  data-pc-toast-stack="c"
+  data-pc-topbar="a"
+  data-pc-topbar-actions="a"
+  data-pc-topbar-inner="c"
+  data-pc-watch-layout="a">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#140f0a">
   <title>Phi — Anime, Manga &amp; Manhwa</title>
   <link rel="icon" type="image/png" href="/logo.png">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/ui-prototypes.css">
+  <link rel="stylesheet" href="/phi-containers.css">
+  <link rel="stylesheet" href="/phi-proto-a.css">
   <script src="/vendor/hls.min.js"></script>
 </head>
 <body>
   <header class="topbar" id="topbar">
     <div class="topbar-inner">
       <button class="brand" id="brandBtn" type="button" title="Phi Home">
-        <img class="brand-logo-img" src="/logo.png" alt="Phi Logo">
+        <img class="brand-logo-img" src="/logo-nav.png" alt="Phi Logo">
         <span class="brand-text">
           <strong>Phi</strong>
           <small>Anime · Comics</small>
@@ -48,11 +116,15 @@
       </div>
 
       <div class="topbar-actions">
+        <button class="icon-tool-btn mobile-only" id="mobileSearchToggleBtn" type="button" title="Search" aria-label="Toggle Search" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+        </button>
+
         <button class="icon-tool-btn mobile-only" id="mobileScheduleBtn" type="button" title="Schedule" aria-label="Release Schedule">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
         </button>
 
-        <button class="theme-toggle-btn" id="themeToggleBtn" type="button" title="Switch Yotsuba Light / Dark Theme" aria-label="Switch Theme">
+        <button class="theme-toggle-btn" id="themeToggleBtn" type="button" title="Toggle Light / Dark Theme (more themes in Settings)" aria-label="Switch Theme">
           <span class="theme-icon" id="themeIcon" aria-hidden="true">☀</span>
           <span class="hide-mobile-label" id="themeToggleLabel">Yotsuba</span>
         </button>
@@ -60,7 +132,7 @@
         <button class="bridge-status-btn" id="openSettingsBtn" type="button" title="Phi Settings" aria-label="Settings">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           <span class="hide-mobile-label" id="engineBadgeText">Settings</span>
-          <span class="status-dot" id="engineDot" aria-hidden="true"></span>
+          <span class="status-dot" id="engineDot" aria-hidden="true" hidden></span>
         </button>
       </div>
     </div>
@@ -154,6 +226,8 @@
     </div>
   </dialog>
 
+  <script src="/theme-default.js"></script>
+  <script src="/ui-config.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

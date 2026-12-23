@@ -78,7 +78,7 @@ Get-ChildItem "$proj\src\*.java" | ForEach-Object {
     $dstText = "package app.psi.reader;`r`n" + $srcText
     [System.IO.File]::WriteAllText("$buildDir\gen_src\app\psi\reader\$($_.Name)", $dstText, $utf8NoBom)
 }
-Copy-Item -Force "$androidDir\src\app\psi\reader\MainActivity.java" "$buildDir\gen_src\app\psi\reader\MainActivity.java"
+Copy-Item -Force "$androidDir\src\app\psi\reader\*.java" "$buildDir\gen_src\app\psi\reader\"
 
 Write-Host "[2/6] Compiling Android resources & linking APK base..."
 & $aapt2 compile --dir "$androidDir\res" -o "$buildDir\res.zip"

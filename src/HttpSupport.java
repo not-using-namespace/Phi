@@ -23,7 +23,7 @@ public final class HttpSupport {
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
     public static final String APP_UA = "PhiReader/1.0";
 
-    private static final int MAX_PROXY_ENTRIES = 6000;
+    private static final int MAX_PROXY_ENTRIES = 24000;
     private static final long MAX_IMG_CACHE_BYTES = 16L * 1024 * 1024;
     private static final long IMG_CACHE_TTL_MS = 10 * 60 * 1000L;
     private static final Map<String, ProxyTarget> TOKEN_TO_TARGET = new ConcurrentHashMap<>();
@@ -387,7 +387,7 @@ public final class HttpSupport {
         }
     }
 
-    private static boolean hasImageMagic(byte[] b, int len) {
+    static boolean hasImageMagic(byte[] b, int len) {
         if (len < 4) return false;
         // JPEG
         if ((b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF) return true;
@@ -854,14 +854,20 @@ public final class HttpSupport {
         if (lower.endsWith(".png")) return "image/png";
         if (lower.endsWith(".gif")) return "image/gif";
         if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".avif")) return "image/avif";
         if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
         if (lower.endsWith(".vtt")) return "text/vtt; charset=utf-8";
         return "application/octet-stream";
     }
 
     public static byte[] readAll(InputStream in) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream(8192);
-        byte[] buf = new byte[8192];
+        return readAll(in, 16384);
+    }
+
+    public static byte[] readAll(InputStream in, int sizeHint) throws IOException {
+        int init = sizeHint > 0 && sizeHint <= 16 * 1024 * 1024 ? sizeHint : 16384;
+        ByteArrayOutputStream out = new ByteArrayOutputStream(init);
+        byte[] buf = new byte[16384];
         int n;
         while ((n = in.read(buf)) != -1) {
             out.write(buf, 0, n);

@@ -39,10 +39,193 @@
     }
   }
 
+  const PHI_THEMES = [
+    {
+      id: 'yotsuba',
+      name: 'Yotsuba',
+      dark:  { bg: '#14100d', card: '#281f1a', bar: '#c8b2a2', pill: '#4a362a', s1: '#f6d167', s2: '#f29f8f', dot: '#f47200' },
+      light: { bg: '#fff8ee', card: '#f4e1cc', bar: '#664c3a', pill: '#dec2a2', s1: '#d95b00', s2: '#4d7c2b', dot: '#d95b00' },
+    },
+    {
+      id: 'tokyo-night',
+      name: 'Tokyo Night',
+      dark:  { bg: '#16161e', card: '#24283b', bar: '#9aa5ce', pill: '#343b58', s1: '#bb9af7', s2: '#7dcfff', dot: '#7aa2f7' },
+      light: { bg: '#e6e7ed', card: '#d5d6db', bar: '#50587a', pill: '#c0c2cc', s1: '#5a4a78', s2: '#0f4b6e', dot: '#34548a' },
+    },
+    {
+      id: 'monochrome',
+      name: 'Monochrome',
+      dark:  { bg: '#000000', card: '#181818', bar: '#d4d4d4', pill: '#2e2e2e', s1: '#7a7a7a', s2: '#ffffff', dot: '#ffffff' },
+      light: { bg: '#ffffff', card: '#e8e8e8', bar: '#222222', pill: '#cfcfcf', s1: '#737373', s2: '#000000', dot: '#000000' },
+    },
+    {
+      id: 'lavender',
+      name: 'Lavender',
+      dark:  { bg: '#110e1c', card: '#251e3a', bar: '#beb0e6', pill: '#3a2f5c', s1: '#7b46af', s2: '#cbb2ff', dot: '#a177ff' },
+      light: { bg: '#f6f3ff', card: '#e0d7f7', bar: '#58467a', pill: '#cbbce9', s1: '#7b46af', s2: '#a177ff', dot: '#7b46af' },
+    },
+    {
+      id: 'midnight-dusk',
+      name: 'Midnight Dusk',
+      dark:  { bg: '#16151d', card: '#2a2736', bar: '#c2b6ca', pill: '#3d384d', s1: '#2ed965', s2: '#f02475', dot: '#f02475' },
+      light: { bg: '#fff5f8', card: '#f2d9e3', bar: '#664958', pill: '#e3becd', s1: '#2c7a26', s2: '#bb0054', dot: '#bb0054' },
+    },
+    {
+      id: 'nord',
+      name: 'Nord',
+      dark:  { bg: '#242933', card: '#3b4252', bar: '#c2cad8', pill: '#4c566a', s1: '#81a1c1', s2: '#88c0d0', dot: '#88c0d0' },
+      light: { bg: '#eceff4', card: '#d8dee9', bar: '#4c566a', pill: '#c0c9da', s1: '#5e81ac', s2: '#88c0d0', dot: '#5e81ac' },
+    },
+    {
+      id: 'strawberry',
+      name: 'Strawberry Daiquiri',
+      dark:  { bg: '#1b1316', card: '#34242a', bar: '#d6b6be', pill: '#4c353e', s1: '#f4c26b', s2: '#ff6e8c', dot: '#ff6e8c' },
+      light: { bg: '#fff5f7', card: '#f4d8df', bar: '#6c4751', pill: '#e7bfc9', s1: '#d99a26', s2: '#b61e40', dot: '#b61e40' },
+    },
+    {
+      id: 'tako',
+      name: 'Tako',
+      dark:  { bg: '#1b1b26', card: '#2f2f43', bar: '#c4bed6', pill: '#44445e', s1: '#8e84d6', s2: '#f3b375', dot: '#f3b375' },
+      light: { bg: '#f7f5f9', card: '#e3dde9', bar: '#584e69', pill: '#cfc6da', s1: '#66577e', s2: '#f3b375', dot: '#66577e' },
+    },
+    {
+      id: 'teal-turquoise',
+      name: 'Teal & Turquoise',
+      dark:  { bg: '#0c1718', card: '#1b3133', bar: '#a6cfc9', pill: '#29484b', s1: '#bf2828', s2: '#40e0d0', dot: '#40e0d0' },
+      light: { bg: '#effbfa', card: '#cdebe8', bar: '#39615e', pill: '#add8d4', s1: '#bf2828', s2: '#008080', dot: '#008080' },
+    },
+    {
+      id: 'tidal-wave',
+      name: 'Tidal Wave',
+      dark:  { bg: '#071726', card: '#12314d', bar: '#a6cde6', pill: '#1e4a70', s1: '#4ade80', s2: '#38a5ff', dot: '#38a5ff' },
+      light: { bg: '#f0f7ff', card: '#cde2f5', bar: '#395c75', pill: '#afcce8', s1: '#1c8549', s2: '#0066a8', dot: '#0066a8' },
+    },
+    {
+      id: 'yin-yang',
+      name: 'Yin & Yang',
+      dark:  { bg: '#101012', card: '#232327', bar: '#b3b3bd', pill: '#34343a', s1: '#050506', s2: '#ffffff', dot: '#ffffff' },
+      light: { bg: '#fdfdfd', card: '#e6e6ea', bar: '#3f3f46', pill: '#d1d1d6', s1: '#ffffff', s2: '#111113', dot: '#111113' },
+    },
+    {
+      id: 'monokai',
+      name: 'Monokai',
+      dark:  { bg: '#1e1f1c', card: '#35362e', bar: '#c2c2b6', pill: '#494a3f', s1: '#a6e22e', s2: '#f92672', dot: '#f92672' },
+      light: { bg: '#fafafa', card: '#e3e3d8', bar: '#575447', pill: '#cfcfbe', s1: '#5a8a00', s2: '#d61f61', dot: '#d61f61' },
+    },
+    {
+      id: 'manga-ink',
+      name: 'Manga Ink',
+      dark:  { bg: '#111111', card: '#1c1c1c', bar: '#b3b3b3', pill: '#333333', s1: '#eab308', s2: '#ffffff', dot: '#eab308' },
+      light: { bg: '#f6f4ee', card: '#e2dfd4', bar: '#404040', pill: '#c9c4b6', s1: '#111111', s2: '#eab308', dot: '#111111' },
+    },
+    {
+      id: 'oled-crimson',
+      name: 'OLED Crimson',
+      dark:  { bg: '#000000', card: '#121216', bar: '#9a9aa4', pill: '#25252b', s1: '#dc2626', s2: '#f87171', dot: '#dc2626' },
+      light: { bg: '#faf8f5', card: '#e8e3dc', bar: '#52525b', pill: '#cfc8be', s1: '#b91c1c', s2: '#3f3f46', dot: '#b91c1c' },
+    },
+    {
+      id: 'indigo-night',
+      name: 'Indigo Night',
+      dark:  { bg: '#14122b', card: '#211e42', bar: '#c2bde8', pill: '#342f61', s1: '#9e96f5', s2: '#ffb83d', dot: '#ffb83d' },
+      light: { bg: '#f4f3ff', card: '#dcd9f5', bar: '#464270', pill: '#c0bce8', s1: '#3c3591', s2: '#9a6000', dot: '#9a6000' },
+    },
+    {
+      id: 'sakura-day',
+      name: 'Sakura Day',
+      dark:  { bg: '#1e1017', card: '#361e2b', bar: '#d6b2c2', pill: '#4e2b3f', s1: '#f8bbd0', s2: '#f06292', dot: '#f06292' },
+      light: { bg: '#fff5f8', card: '#f7e4ea', bar: '#694456', pill: '#e6c5d0', s1: '#f48fb1', s2: '#c2185b', dot: '#c2185b' },
+    },
+    {
+      id: 'deep-sea',
+      name: 'Deep Sea',
+      dark:  { bg: '#06222b', card: '#0d3440', bar: '#9fd0d6', pill: '#194d5e', s1: '#7ce8ff', s2: '#35d0ba', dot: '#35d0ba' },
+      light: { bg: '#edfcfc', card: '#c8ebea', bar: '#2d5f69', pill: '#a6d6d5', s1: '#0b6482', s2: '#0d7a6c', dot: '#0d7a6c' },
+    },
+    {
+      id: 'manga-print',
+      name: 'Manga Print',
+      dark:  { bg: '#111111', card: '#242424', bar: '#b8b8b8', pill: '#383838', s1: '#f7f7f7', s2: '#d7261e', dot: '#d7261e' },
+      light: { bg: '#ffffff', card: '#f0f0f0', bar: '#444444', pill: '#d4d4d4', s1: '#111111', s2: '#d7261e', dot: '#d7261e' },
+    },
+    {
+      id: 'twilight-plum',
+      name: 'Twilight Plum',
+      dark:  { bg: '#24102f', card: '#371a47', bar: '#d6b6e3', pill: '#4e2763', s1: '#c4a7ff', s2: '#ff7ac6', dot: '#ff7ac6' },
+      light: { bg: '#fcf4ff', card: '#ebd4f5', bar: '#613f73', pill: '#d6b7e6', s1: '#5f2e91', s2: '#a61a6e', dot: '#a61a6e' },
+    },
+    {
+      id: 'forest-spirit',
+      name: 'Forest Spirit',
+      dark:  { bg: '#10211a', card: '#1a3328', bar: '#b6d1ad', pill: '#294d3d', s1: '#7fd4c0', s2: '#a8d86e', dot: '#a8d86e' },
+      light: { bg: '#f3f8f0', card: '#d7e6cf', bar: '#3c5947', pill: '#b8d1ab', s1: '#1f6b5c', s2: '#41701f', dot: '#41701f' },
+    },
+    {
+      id: 'cel-sky',
+      name: 'Cel Sky',
+      dark:  { bg: '#0c1729', card: '#1a2f52', bar: '#a6c1e8', pill: '#274373', s1: '#7dd3fc', s2: '#60a5fa', dot: '#60a5fa' },
+      light: { bg: '#eaf4ff', card: '#d7e8fb', bar: '#3d5880', pill: '#b6d1f0', s1: '#0b6e99', s2: '#1d5fd1', dot: '#1d5fd1' },
+    },
+    {
+      id: 'oled-blue',
+      name: 'OLED Blue',
+      dark:  { bg: '#000000', card: '#141414', bar: '#a6a6a6', pill: '#292929', s1: '#7fd4ff', s2: '#8ab4ff', dot: '#8ab4ff' },
+      light: { bg: '#f7f9fc', card: '#e0e6f0', bar: '#4b5563', pill: '#c3cde0', s1: '#0b6482', s2: '#1a73e8', dot: '#1a73e8' },
+    },
+    {
+      id: 'retro-vhs',
+      name: 'Retro VHS',
+      dark:  { bg: '#1d1b2f', card: '#2d2a47', bar: '#cfc4a9', pill: '#423d66', s1: '#67e8f9', s2: '#ff6b4a', dot: '#ff6b4a' },
+      light: { bg: '#fff9eb', card: '#eae0c9', bar: '#524b63', pill: '#d1c4a7', s1: '#0b6e7d', s2: '#c74022', dot: '#c74022' },
+    },
+    {
+      id: 'paper-mint',
+      name: 'Paper Mint',
+      dark:  { bg: '#0c1c18', card: '#18362f', bar: '#a2d1c1', pill: '#254f45', s1: '#67e8f9', s2: '#34d399', dot: '#34d399' },
+      light: { bg: '#f3faf7', card: '#deefe8', bar: '#3d6359', pill: '#bddcd0', s1: '#0b6482', s2: '#08735c', dot: '#08735c' },
+    },
+  ];
+
+  function loadInitialThemeState() {
+    let themeName = localStorage.getItem('phi_theme_name') || '';
+    let themeMode = localStorage.getItem('phi_theme_mode') || '';
+    let fluidAnim = localStorage.getItem('phi_fluid_anim') === 'true';
+
+    const devDef = window.__PHI_THEME_DEFAULT__;
+    if (devDef && typeof devDef === 'object' && devDef.ts) {
+      const lastAppliedTs = Number(localStorage.getItem('phi_theme_default_ts') || '0');
+      if (Number(devDef.ts) > lastAppliedTs) {
+        if (devDef.name && PHI_THEMES.some((t) => t.id === devDef.name)) themeName = devDef.name;
+        if (['system', 'light', 'dark'].includes(devDef.mode)) themeMode = devDef.mode;
+        if (typeof devDef.anim === 'boolean') fluidAnim = devDef.anim;
+        try { localStorage.setItem('phi_theme_default_ts', String(devDef.ts)); } catch (_) {}
+      }
+    }
+
+    if (!themeName || !themeMode) {
+      const legacy = localStorage.getItem('psi_theme') || '';
+      if (legacy === 'yotsuba-light') {
+        themeName = themeName || 'yotsuba';
+        themeMode = themeMode || 'light';
+      } else if (legacy === 'yotsuba-dark') {
+        themeName = themeName || 'yotsuba';
+        themeMode = themeMode || 'dark';
+      }
+    }
+    if (!PHI_THEMES.some((t) => t.id === themeName)) themeName = 'yotsuba';
+    if (!['system', 'light', 'dark'].includes(themeMode)) themeMode = 'dark';
+    return { themeName, themeMode, fluidAnim };
+  }
+
+  const initTheme = loadInitialThemeState();
+
   const state = {
     route: 'home',
     mangaSource: 'atsu',
-    theme: localStorage.getItem('psi_theme') || 'yotsuba-dark',
+    theme: initTheme.themeName + '-' + initTheme.themeMode,
+    themeName: initTheme.themeName,
+    themeMode: initTheme.themeMode,
+    fluidAnim: initTheme.fluidAnim,
     system: null,
     library: { continueItems: [], bookmarks: [], trackedItems: {}, aniHstsCount: 0 },
     trackers: null,
@@ -460,15 +643,15 @@
           <span class="badge-tl ${badgeClass}">${esc(label)}</span>
           ${score ? `<span class="badge-tr">${esc(score)}</span>` : ''}
           ${badgeLabel ? `<span class="badge-bl">${esc(badgeLabel)}</span>` : ''}
-          ${progressPct > 0 ? `<div class="card-progress"><div class="card-progress-fill" style="width:${progressPct}%"></div></div>` : ''}
-        </div>
-        <div class="media-info">
-          <div class="media-title">${esc(item.title)}</div>
-          <div class="media-sub">
-            <span>${esc(subLeft)}</span>
-            <span>${esc(item.status || '')}</span>
+          <div class="media-info">
+            <div class="media-title">${esc(item.title)}</div>
+            <div class="media-sub">
+              <span>${esc(subLeft)}</span>
+              <span>${esc(item.status || '')}</span>
+            </div>
           </div>
         </div>
+        ${progressPct > 0 ? `<div class="card-progress"><div class="card-progress-fill" style="width:${progressPct}%"></div></div>` : ''}
       </button>
     `;
 
@@ -566,8 +749,8 @@
           </div>
           <p class="hero-desc">${esc(hero.description || '')}</p>
           <div class="btn-row">
-            <button class="btn btn-primary" id="heroWatchBtn" type="button">▶ Watch Now</button>
-            <button class="btn btn-cyan" id="heroSearchMangaBtn" type="button">📖 Read Comics</button>
+            <button class="btn btn-primary" id="heroWatchBtn" type="button">${PHI_PLAY_SVG}<span>Watch Now</span></button>
+            <button class="btn btn-cyan" id="heroSearchMangaBtn" type="button">${PHI_BOOK_SVG}<span>Read Comics</span></button>
           </div>
         </div>
         ${hero.coverUrl ? `<div class="hero-poster"><img src="${esc(hero.coverUrl)}" alt="${esc(hero.title)}"></div>` : ''}
@@ -978,17 +1161,17 @@
           <div class="player-controls-bar">
             <div class="control-row">
               <div class="btn-row">
-                <button class="btn btn-sm" id="prevEpBtn" type="button">⏮ Prev Ep</button>
-                <button class="btn btn-sm btn-primary" id="nextEpBtn" type="button">Next Ep ⏭</button>
+                <button class="btn btn-sm" id="prevEpBtn" type="button">${PHI_PREV_SVG}<span>Prev Ep</span></button>
+                <button class="btn btn-sm btn-primary" id="nextEpBtn" type="button"><span>Next Ep</span>${PHI_NEXT_SVG}</button>
                 <button class="btn btn-sm" id="skipIntroBtn" type="button" title="Skip ~85s opening">+85s Skip OP</button>
-                <button class="btn btn-sm" id="restartEpBtn" type="button" title="Restart current episode from 0:00">↺ Restart Ep</button>
+                <button class="btn btn-sm" id="restartEpBtn" type="button" title="Restart current episode from 0:00">${PHI_RESET_SVG}<span>Restart Ep</span></button>
                 ${w.episodes.length > 1 && w.currentEp !== w.episodes[0]
-                  ? `<button class="btn btn-sm" id="restartSeriesBtn" type="button" title="Start from Episode ${esc(w.episodes[0])}">↺ Ep ${esc(w.episodes[0])}</button>`
+                  ? `<button class="btn btn-sm" id="restartSeriesBtn" type="button" title="Start from Episode ${esc(w.episodes[0])}">${PHI_RESET_SVG}<span>Ep ${esc(w.episodes[0])}</span></button>`
                   : ''}
               </div>
               <div class="btn-row">
-                <button class="btn btn-sm btn-cyan" id="downloadEpBtn" type="button">⬇ Download</button>
-                <button class="btn btn-sm" id="bookmarkAnimeBtn" type="button">${saved ? '★ Saved' : '☆ Save'}</button>
+                <button class="btn btn-sm btn-cyan" id="downloadEpBtn" type="button">${PHI_DL_SVG}<span>Download</span></button>
+                <button class="btn btn-sm" id="bookmarkAnimeBtn" type="button">${saved ? `${PHI_STAR_SVG}<span>Saved</span>` : `${PHI_STAR_OUTLINE_SVG}<span>Save</span>`}</button>
                 <button class="btn btn-sm" id="theaterBtn" type="button">${w.theater ? 'Default View' : 'Theater'}</button>
               </div>
             </div>
@@ -1039,7 +1222,7 @@
               </div>
               <div class="btn-row" id="relationsRow">
                 ${renderRelationButtons(d.relations || [])}
-                <button class="btn btn-sm btn-cyan" id="findMangaMatchBtn" type="button">📖 Read Manga / Manhwa Version</button>
+                <button class="btn btn-sm btn-cyan" id="findMangaMatchBtn" type="button">${PHI_BOOK_SVG}<span>Read Manga / Manhwa Version</span></button>
               </div>
               <div id="watchTrackerMount"></div>
             </div>
@@ -1126,7 +1309,9 @@
         episodeCount: w.episodes.length,
         progressLabel: `EP ${w.currentEp}`,
       });
-      e.target.textContent = isBookmarked(key) ? '★ Saved' : '☆ Save';
+      const isNowSaved = isBookmarked(key);
+      e.currentTarget.innerHTML = isNowSaved ? `${PHI_STAR_SVG}<span>Saved</span>` : `${PHI_STAR_OUTLINE_SVG}<span>Save</span>`;
+      e.currentTarget.classList.toggle('is-saved', isNowSaved);
     });
     document.getElementById('findMangaMatchBtn').addEventListener('click', () => {
       runOmniSearch(w.title, 'all');
@@ -1921,8 +2106,17 @@
     for (const c of chapters) {
       const gid = c.scanId || c.group || 'default';
       const gname = c.group || 'Scanlation';
-      if (!map.has(gid)) map.set(gid, { id: gid, name: gname, count: 0 });
-      map.get(gid).count++;
+      if (!map.has(gid)) map.set(gid, { id: gid, name: gname, count: 0, pageSum: 0, pageHits: 0, avgPages: 0 });
+      const g = map.get(gid);
+      g.count++;
+      const p = Number(c.pages || 0);
+      if (p > 0) {
+        g.pageSum += p;
+        g.pageHits++;
+      }
+    }
+    for (const g of map.values()) {
+      g.avgPages = g.pageHits > 0 ? Math.round(g.pageSum / g.pageHits) : 0;
     }
     return [...map.values()];
   }
@@ -2101,13 +2295,39 @@
     let filtered = groupFilter ? sorted.filter((c) => (c.scanId || c.group) === groupFilter) : sorted;
     // Deduplicate by chapter number when "All groups" is chosen so we don't download 3 copies of Ch.1
     if (!groupFilter) {
-      const seenNum = new Set();
-      filtered = filtered.filter((c) => {
+      const groups = getUniqueGroups(sorted);
+      const maxGrpCount = groups.reduce((m, g) => Math.max(m, g.count), 0);
+      const groupScore = (g) => {
+        let s = 0;
+        if (maxGrpCount > 0 && g.count >= maxGrpCount * 0.6) s += 100;
+        if (g.avgPages >= 4 && g.avgPages <= 45) s += 80;
+        else if (g.avgPages > 45 && g.avgPages <= 80) s += 30;
+        else if (g.avgPages > 80) s -= 20;
+        s += Math.min(20, g.count / 10);
+        return s;
+      };
+      const bestByGrp = new Map(groups.map((g) => [g.id, groupScore(g)]));
+      const byNum = new Map();
+      for (const c of sorted) {
         const k = String(c.chapter || c.id).trim();
-        if (seenNum.has(k)) return false;
-        seenNum.add(k);
-        return true;
-      });
+        const gid = c.scanId || c.group || 'default';
+        const prev = byNum.get(k);
+        if (!prev) {
+          byNum.set(k, c);
+        } else {
+          const prevGid = prev.scanId || prev.group || 'default';
+          const curScore = bestByGrp.get(gid) || 0;
+          const prevScore = bestByGrp.get(prevGid) || 0;
+          if (curScore > prevScore) {
+            byNum.set(k, c);
+          } else if (curScore === prevScore) {
+            const cp = Number(c.pages || 0);
+            const pp = Number(prev.pages || 0);
+            if (cp >= 4 && (pp < 4 || cp < pp)) byNum.set(k, c);
+          }
+        }
+      }
+      filtered = [...byNum.values()].sort((a, b) => parseChapterNum(a.chapter, 0) - parseChapterNum(b.chapter, 0));
     }
     if (rangeMode === 'all') return filtered;
     const unread = filtered.filter((c) => {
@@ -2132,10 +2352,50 @@
     })[src] || src;
   }
 
+  const PHI_DL_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 20h14"/></svg>';
+  const PHI_CHK_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+  const PHI_BOOK_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H12v17H4.5A2.5 2.5 0 0 0 2 22V5.5Z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H12v17h7.5a2.5 2.5 0 0 1 2.5 2.5v-17Z"/></svg>';
+  const PHI_TRASH_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+  const PHI_CLOSE_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+  const PHI_PLAY_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><polygon points="6,4 20,12 6,20"/></svg>';
+  const PHI_PAUSE_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+  const PHI_PREV_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>';
+  const PHI_NEXT_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>';
+  const PHI_RESET_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>';
+  const PHI_SWAP_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16V4m0 0L3 8m4-4l4 4"/><path d="M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>';
+  const PHI_STAR_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+  const PHI_STAR_OUTLINE_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+  const PHI_SUN_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>';
+  const PHI_MOON_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+  const PHI_HELP_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+  const PHI_PHONE_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>';
+  const PHI_SD_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><line x1="8" y1="6" x2="8" y2="9"/><line x1="11" y1="6" x2="11" y2="9"/><line x1="14" y1="6" x2="14" y2="9"/></svg>';
+
+  // Lock zoom strictly to manhwa/manga reader mode
+  let lastZoomState = null;
+  function syncViewportZoom() {
+    const isReader = document.body.classList.contains('reader-immersive');
+    if (lastZoomState === isReader) return;
+    lastZoomState = isReader;
+    const vp = document.querySelector('meta[name="viewport"]');
+    if (vp) {
+      vp.setAttribute('content', isReader
+        ? 'width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover'
+        : 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');
+    }
+    try {
+      window.PsiAndroid?.setZoomEnabled?.(isReader);
+    } catch (_) {}
+  }
+  syncViewportZoom();
+  try {
+    new MutationObserver(syncViewportZoom).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  } catch (_) {}
+
   async function openMangaDownloadModal(detail, initialChapters = []) {
     if (!mangaDownloadDialog || !mangaDownloadBody || !detail) return;
     const titleEl = document.getElementById('dlModalTitle');
-    if (titleEl) titleEl.textContent = detail.title || 'Download Chapters';
+    if (titleEl) titleEl.textContent = `Save ${detail.mediaType === 'manga' ? 'manga' : 'manhwa'}`;
     mangaDownloadBody.innerHTML = `<div class="loading-screen" style="padding:28px"><img class="loading-gif" src="/loading.gif" alt="Loading..."><p>Checking storage &amp; chapter sources...</p></div>`;
     if (!mangaDownloadDialog.open) mangaDownloadDialog.showModal();
 
@@ -2154,6 +2414,8 @@
       chapters: (initialChapters || []).map((c) => ({ ...c, source: detail.source || inferComicSource(detail.mangadexId, c.id) || 'atsu' })),
       groupFilter: state.detailGroupFilter || '',
       rangeMode: 'unread_10',
+      customCount: '10',
+      moreOpen: true,
       storageId: storageRes.defaultStorageId || volumes[0]?.id || 'internal',
       wifiOnly: Boolean(storageRes.wifiOnly),
       dataSaver: Boolean(state.reader.dataSaver),
@@ -2227,96 +2489,147 @@
         ? `Ch.${esc(firstCh)}${picked.length > 1 ? ` – Ch.${esc(lastCh)}` : ''} · <strong>${toDownload} new</strong>${alreadyDone ? ` (${alreadyDone} saved)` : ''}`
         : `No matching unread chapters found`;
 
+      const readableGroups = getUniqueGroups(modalState.chapters.filter((c) => c.readable));
+      const maxGroupReadableCount = readableGroups.length
+        ? Math.max(...readableGroups.map((g) => g.count))
+        : modalState.chapters.filter((c) => c.readable).length;
+      const totalReadableCount = maxGroupReadableCount;
+      const unreadAllCount = buildDownloadModalChapters(modalState.chapters, modalState.groupFilter, 'unread_all', modalState.lastReadNum).length;
+      const isWholeMode = modalState.rangeMode === 'all';
+      const isUnreadAllMode = modalState.rangeMode === 'unread_all';
+      const isCountMode = !isWholeMode && !isUnreadAllMode;
+      const activeGroupObj = groups.find((g) => g.id === modalState.groupFilter);
+      const countNum = String(modalState.customCount || '10');
+
       mangaDownloadBody.innerHTML = `
-        <div class="dl-sheet">
-          <div class="dl-field">
-            <label>Storage Location</label>
-            <div class="dl-storage-cards">
-              ${volumes.map((v) => `
-                <button class="dl-storage-opt ${modalState.storageId === v.id ? 'active' : ''}" type="button" data-dl-vol="${esc(v.id)}" ${v.available === false ? 'disabled' : ''}>
-                  <strong>${v.removable ? '💾 ' : '📱 '}${esc(v.label)}</strong>
-                  <span>${v.freeBytes > 0 ? `${formatBytes(v.freeBytes)} free` : 'Ready'}</span>
-                </button>`).join('')}
-              ${!hasSd ? `
-                <button class="dl-storage-opt" type="button" disabled title="No removable microSD card detected on this device">
-                  <strong>💾 SD Card</strong>
-                  <span>Not detected</span>
-                </button>` : ''}
+        <div class="m3-save-sheet">
+          <div class="m3-save-subtitle">${esc(detail.title || '')}</div>
+
+          <div class="m3-radio-list" role="radiogroup" aria-label="Chapters to download">
+            <button class="m3-radio-row ${isWholeMode ? 'active' : ''}" type="button" data-dl-radio="all" role="radio" aria-checked="${isWholeMode}">
+              <span class="m3-radio-dot" aria-hidden="true"></span>
+              <span class="m3-radio-text">
+                <strong>The whole ${detail.mediaType === 'manga' ? 'manga' : 'manhwa'}</strong>
+                <small>${totalReadableCount} chapters</small>
+              </span>
+            </button>
+
+            <button class="m3-radio-row ${isUnreadAllMode ? 'active' : ''}" type="button" data-dl-radio="unread_all" role="radio" aria-checked="${isUnreadAllMode}">
+              <span class="m3-radio-dot" aria-hidden="true"></span>
+              <span class="m3-radio-text">
+                <strong>All unread${activeGroupObj ? ` (${esc(activeGroupObj.name)})` : ' chapters'}</strong>
+                <small>${unreadAllCount} chapters${modalState.lastReadNum > 0 ? ` after Ch.${esc(modalState.lastReadNum)}` : ''}</small>
+              </span>
+            </button>
+
+            <div class="m3-radio-row ${isCountMode ? 'active' : ''}" data-dl-radio="unread_${esc(countNum)}" role="radio" aria-checked="${isCountMode}" tabindex="0">
+              <span class="m3-radio-dot" aria-hidden="true"></span>
+              <span class="m3-radio-text">
+                <strong>Next ${esc(countNum)} unread chapter${countNum === '1' ? '' : 's'}</strong>
+                <small>${activeGroupObj ? esc(activeGroupObj.name) : 'Auto-deduplicated'}</small>
+              </span>
+              <select class="m3-inline-count" id="dlRangeSelect" aria-label="Chapters count">
+                ${['1', '5', '10', '20', '30', '50', '100'].map((n) => `<option value="unread_${n}" ${modalState.rangeMode === `unread_${n}` || (isCountMode && countNum === n) ? 'selected' : ''}>${n}</option>`).join('')}
+              </select>
             </div>
           </div>
 
-          <div class="dl-field">
-            <label>Manhwa Source</label>
-            <div class="dl-source-row">
-              <select id="dlSourceSelect" aria-label="Download Source">
-                ${['atsu', 'weebcentral', 'mangapill', 'mangadex'].map((s) => `<option value="${s}" ${modalState.source === s ? 'selected' : ''}>${esc(sourceLabelFor(s))}</option>`).join('')}
-              </select>
-            </div>
-            ${modalState.source !== (detail.source || inferComicSource(detail.mangadexId)) ? `
-            <div class="dl-source-row">
-              <input id="dlAltSearchInput" type="search" value="${esc(modalState.searchQuery)}" placeholder="Search title on ${esc(modalState.source)}...">
-              <button class="btn btn-sm" id="dlAltSearchBtn" type="button">Find</button>
-            </div>
-            ${modalState.matches.length ? `
-            <div class="dl-source-row">
-              <select id="dlAltMatchSelect" aria-label="Matched Series">
-                ${modalState.matches.map((m) => `<option value="${esc(m.mangadexId)}" ${modalState.selectedComicId === m.mangadexId ? 'selected' : ''}>${esc(m.title)}</option>`).join('')}
-              </select>
-            </div>` : ''}` : ''}
+          <div class="m3-save-hint">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span>${modalState.loadingSource ? 'Loading chapters from source...' : rangeSummary}${toDownload > 0 ? ` · ~${estTotalMb >= 1024 ? `${(estTotalMb / 1024).toFixed(1)} GB` : `${Math.round(estTotalMb)} MB`}` : ''}</span>
           </div>
 
-          ${groups.length > 1 ? `
-          <div class="dl-field">
-            <label>Scanlation Group</label>
-            <div class="dl-source-row">
-              <select id="dlGroupSelect" aria-label="Scanlation Group">
-                <option value="" ${!modalState.groupFilter ? 'selected' : ''}>Auto (deduplicated per chapter)</option>
-                ${groups.map((g) => `<option value="${esc(g.id)}" ${modalState.groupFilter === g.id ? 'selected' : ''}>${esc(g.name)} (${g.count} ch)</option>`).join('')}
-              </select>
+          <label class="m3-switch-row">
+            <span>Wi-Fi only${storageRes.isWifi === false ? ' (on mobile data)' : ''}</span>
+            <input id="dlWifiOnlyChk" type="checkbox" ${modalState.wifiOnly ? 'checked' : ''}>
+            <span class="m3-switch-track" aria-hidden="true"></span>
+          </label>
+
+          <label class="m3-switch-row">
+            <span>Data Saver (smaller images)</span>
+            <input id="dlDataSaverChk" type="checkbox" ${modalState.dataSaver ? 'checked' : ''}>
+            <span class="m3-switch-track" aria-hidden="true"></span>
+          </label>
+
+          <button class="m3-more-toggle" type="button" id="dlMoreOptionsBtn" aria-expanded="${modalState.moreOpen}">
+            <span>More options</span>
+            <span class="m3-chevron ${modalState.moreOpen ? 'open' : ''}">⌃</span>
+          </button>
+
+          ${modalState.moreOpen ? `
+          <div class="m3-more-body">
+            <div class="dl-field">
+              <label>Destination directory</label>
+              <div class="m3-select-box">
+                <select id="dlStorageSelect" aria-label="Destination directory">
+                  ${volumes.map((v) => `<option value="${esc(v.id)}" ${modalState.storageId === v.id ? 'selected' : ''} ${v.available === false ? 'disabled' : ''}>${esc(v.label)}${v.freeBytes > 0 ? ` (${formatBytes(v.freeBytes)} free)` : ''}</option>`).join('')}
+                  ${!hasSd ? `<option value="" disabled>SD card (Not detected)</option>` : ''}
+                </select>
+              </div>
             </div>
+
+            <div class="dl-field">
+              <label>Manhwa / Manga source</label>
+              <div class="m3-select-box">
+                <select id="dlSourceSelect" aria-label="Download Source">
+                  ${['atsu', 'weebcentral', 'mangapill', 'mangadex'].map((s) => `<option value="${s}" ${modalState.source === s ? 'selected' : ''}>${esc(sourceLabelFor(s))}</option>`).join('')}
+                </select>
+              </div>
+              ${modalState.source !== (detail.source || inferComicSource(detail.mangadexId)) ? `
+              <div class="dl-source-row" style="margin-top:6px">
+                <input id="dlAltSearchInput" type="search" value="${esc(modalState.searchQuery)}" placeholder="Search title on ${esc(modalState.source)}...">
+                <button class="btn btn-sm" id="dlAltSearchBtn" type="button">Find</button>
+              </div>
+              ${modalState.matches.length ? `
+              <div class="m3-select-box" style="margin-top:6px">
+                <select id="dlAltMatchSelect" aria-label="Matched Series">
+                  ${modalState.matches.map((m) => `<option value="${esc(m.mangadexId)}" ${modalState.selectedComicId === m.mangadexId ? 'selected' : ''}>${esc(m.title)}</option>`).join('')}
+                </select>
+              </div>` : ''}` : ''}
+            </div>
+
+            ${groups.length > 1 ? `
+            <div class="dl-field">
+              <label>Scanlation group</label>
+              <div class="m3-select-box">
+                <select id="dlGroupSelect" aria-label="Scanlation Group">
+                  <option value="" ${!modalState.groupFilter ? 'selected' : ''}>Auto (fastest stitched group)</option>
+                  ${groups.map((g) => `<option value="${esc(g.id)}" ${modalState.groupFilter === g.id ? 'selected' : ''}>${esc(g.name)} (${g.count} ch${g.avgPages > 1 ? ` · ~${g.avgPages}p/ch` : ''})</option>`).join('')}
+                </select>
+              </div>
+            </div>` : ''}
           </div>` : ''}
 
-          <div class="dl-field">
-            <label>Chapters to Download ${modalState.lastReadNum > 0 ? `(Last read: Ch.${esc(modalState.lastReadNum)})` : '(Unread from Ch.1)'}</label>
-            <div class="dl-source-row">
-              <select id="dlRangeSelect" aria-label="Chapters count">
-                <option value="unread_1" ${modalState.rangeMode === 'unread_1' ? 'selected' : ''}>Next 1 Unread Chapter</option>
-                <option value="unread_5" ${modalState.rangeMode === 'unread_5' ? 'selected' : ''}>Next 5 Unread Chapters</option>
-                <option value="unread_10" ${modalState.rangeMode === 'unread_10' ? 'selected' : ''}>Next 10 Unread Chapters</option>
-                <option value="unread_20" ${modalState.rangeMode === 'unread_20' ? 'selected' : ''}>Next 20 Unread Chapters</option>
-                <option value="unread_30" ${modalState.rangeMode === 'unread_30' ? 'selected' : ''}>Next 30 Unread Chapters</option>
-                <option value="unread_50" ${modalState.rangeMode === 'unread_50' ? 'selected' : ''}>Next 50 Unread Chapters</option>
-                <option value="unread_100" ${modalState.rangeMode === 'unread_100' ? 'selected' : ''}>Next 100 Unread Chapters</option>
-                <option value="unread_all" ${modalState.rangeMode === 'unread_all' ? 'selected' : ''}>All Unread Chapters</option>
-                <option value="all" ${modalState.rangeMode === 'all' ? 'selected' : ''}>Whole Manhwa / Manga (All Chapters)</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="dl-preview-box">
-            <span>${modalState.loadingSource ? 'Loading chapters from source...' : rangeSummary}</span>
-            <span>${toDownload > 0 ? `~${estTotalMb >= 1024 ? `${(estTotalMb / 1024).toFixed(1)} GB` : `${Math.round(estTotalMb)} MB`} est.` : ''}</span>
-          </div>
-
-          <div class="dl-toggle-row">
-            <label><input id="dlWifiOnlyChk" type="checkbox" ${modalState.wifiOnly ? 'checked' : ''}> Wi-Fi only ${storageRes.isWifi === false ? '(on mobile data)' : ''}</label>
-            <label><input id="dlDataSaverChk" type="checkbox" ${modalState.dataSaver ? 'checked' : ''}> Data Saver (smaller images on Server 4)</label>
-          </div>
-
-          <div class="btn-row" style="justify-content:flex-end;margin-top:4px">
-            <button class="btn btn-sm" id="dlOpenOfflineTabBtn" type="button">Manage Offline Queue</button>
-            <button class="btn btn-primary" id="dlConfirmBtn" type="button" ${modalState.loadingSource || toDownload <= 0 ? 'disabled' : ''}>
-              ⬇ Download ${toDownload > 0 ? `${toDownload} Chapter${toDownload === 1 ? '' : 's'}` : ''}
+          <div class="m3-dialog-actions">
+            <button class="m3-text-btn" id="dlOpenOfflineTabBtn" type="button">Queue</button>
+            <button class="m3-text-btn" id="dlCancelBtn" type="button">Cancel</button>
+            <button class="m3-text-btn m3-text-primary" id="dlConfirmBtn" type="button" ${modalState.loadingSource || toDownload <= 0 ? 'disabled' : ''}>
+              Save${toDownload > 0 ? ` (${toDownload})` : ''}
             </button>
           </div>
         </div>
       `;
 
-      mangaDownloadBody.querySelectorAll('[data-dl-vol]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          modalState.storageId = btn.dataset.dlVol;
+      mangaDownloadBody.querySelectorAll('[data-dl-radio]').forEach((row) => {
+        row.addEventListener('click', (e) => {
+          if (e.target.closest('select')) return;
+          const mode = row.dataset.dlRadio;
+          modalState.rangeMode = mode;
           renderDlSheet();
         });
+      });
+      document.getElementById('dlMoreOptionsBtn')?.addEventListener('click', () => {
+        modalState.moreOpen = !modalState.moreOpen;
+        renderDlSheet();
+      });
+      document.getElementById('dlStorageSelect')?.addEventListener('change', (e) => {
+        if (e.target.value) {
+          modalState.storageId = e.target.value;
+          renderDlSheet();
+        }
+      });
+      document.getElementById('dlCancelBtn')?.addEventListener('click', () => {
+        mangaDownloadDialog.close();
       });
       document.getElementById('dlSourceSelect')?.addEventListener('change', (e) => {
         loadSourceMatchesAndChapters(e.target.value, '', true);
@@ -2334,6 +2647,7 @@
       });
       document.getElementById('dlRangeSelect')?.addEventListener('change', (e) => {
         modalState.rangeMode = e.target.value;
+        modalState.customCount = String(e.target.value).replace('unread_', '');
         renderDlSheet();
       });
       document.getElementById('dlWifiOnlyChk')?.addEventListener('change', (e) => {
@@ -2504,79 +2818,126 @@
           : `<button class="btn btn-cyan" id="checkAnimeAdaptBtn" type="button">▶ Watch Anime (${esc(adapt.format || 'TV')})</button>`)
       : `<span class="tag" style="padding:9px 14px">No Anime Adaptation</span>`;
 
+    const sourceLabel = ({ atsu: 'Server 1 (Atsu)', weebcentral: 'Server 2 (WeebCentral)', mangapill: 'Server 3 (MangaPill)', mangadex: 'Server 4 (MangaDex)' })[d.source] || 'Server 1';
+    const scoreDisplay = d.averageScore ? (d.averageScore / 10).toFixed(1) : '';
+    const maxGroupTotal = groups.length ? Math.max(...groups.map((g) => g.count)) : allChapters.length;
+    const readableByGroup = getUniqueGroups(allChapters.filter((c) => c.readable));
+    const maxGroupReadable = readableByGroup.length ? Math.max(...readableByGroup.map((g) => g.count)) : allChapters.filter((c) => c.readable).length;
+    const displayTotalChapters = state.detailGroupFilter ? chapters.length : maxGroupTotal;
+    const displayReadableChapters = state.detailGroupFilter ? hosted.length : maxGroupReadable;
+    const primaryReadBtn = resumeCh
+      ? `<button class="btn btn-primary sheet-read-cta" id="resumeDetailBtn" type="button">${PHI_PLAY_SVG}<span>Resume Ch.${esc(resumeCh.chapter || contEntry.chapter || '?')}</span></button>`
+      : (hosted.length
+          ? `<button class="btn btn-primary sheet-read-cta" id="startReadingBtn" type="button">${PHI_PLAY_SVG}<span>Read ${hosted[0].chapter ? `Ch.${esc(hosted[0].chapter)}` : 'First'}</span></button>`
+          : '');
+    const secondaryStartBtn = (resumeCh && hosted.length)
+      ? `<button class="btn btn-sm sheet-icon-btn" id="startReadingBtn" type="button" title="Start from Ch.${esc(hosted[0].chapter || '1')}" aria-label="Start from first chapter">${PHI_RESET_SVG}</button>`
+      : '';
+
     root.innerHTML = `
-      <section class="manga-header">
-        ${d.coverUrl ? `<img src="${esc(d.coverUrl)}" alt="${esc(d.title)}">` : '<div></div>'}
-        <div>
-          <span class="eyebrow" style="color:${d.mediaType === 'manhwa' ? 'var(--emerald)' : 'var(--cyan)'}">
-            ${esc((d.mediaType || 'manhwa').toUpperCase())} • ${esc(d.status || '')} ${d.seasonYear ? `• ${d.seasonYear}` : ''}
-          </span>
-          <h1 style="font-family:var(--font-display);margin:8px 0 8px">${esc(d.title)}</h1>
-          ${d.authors?.length ? `<p style="color:var(--text-muted);font-size:13px;margin:0 0 10px">By ${esc(d.authors.join(', '))}</p>` : ''}
-          <p style="color:var(--text-muted);font-size:14px;line-height:1.6;margin:0 0 12px">${esc(d.description || 'No synopsis available.')}</p>
-          <div class="tag-list">
-            ${(d.genres || []).slice(0, 12).map((g) => `<span class="tag">${esc(g)}</span>`).join('')}
-          </div>
-          <div class="btn-row" style="margin-top:14px">
-            ${resumeCh
-              ? `<button class="btn btn-primary" id="resumeDetailBtn" type="button">▶ Resume Ch.${esc(resumeCh.chapter || contEntry.chapter || '?')}</button>`
-              : ''}
-            ${hosted.length
-              ? `<button class="btn ${resumeCh ? '' : 'btn-primary'}" id="startReadingBtn" type="button">${resumeCh ? `↺ Start Ch.${esc(hosted[0].chapter || '1')}` : `📖 Read ${hosted[0].chapter ? `Chapter ${esc(hosted[0].chapter)}` : 'First Chapter'}`}</button>`
-              : ''}
-            ${adaptBtnHtml}
-            <button class="btn btn-cyan" id="downloadMangaBtn" type="button">⬇ Download</button>
-            <button class="btn" id="bookmarkMangaBtn" type="button">${saved ? '★ Saved' : '☆ Save'}</button>
-          </div>
-          <div id="mangaTrackerMount"></div>
-        </div>
-      </section>
-
-      <div class="section-header" style="flex-wrap:wrap">
-        <h2>Chapters (${chapters.length}) <span class="eyebrow">${hosted.length} readable · ${esc(({ atsu: 'Server 1', weebcentral: 'Server 2', mangapill: 'Server 3', mangadex: 'Server 4' })[d.source] || 'Server 1')}</span></h2>
-        <div class="btn-row">
-          ${groups.length > 1 ? `
-            <select class="select-pill" id="detailGroupSelect" style="width:auto;max-width:210px" aria-label="Filter Scanlation Group">
-              <option value="">All groups (${allChapters.length})</option>
-              ${groups.map((g) => `<option value="${esc(g.id)}" ${state.detailGroupFilter === g.id ? 'selected' : ''}>${esc(g.name)} (${g.count})</option>`).join('')}
-            </select>` : ''}
-          <button class="btn btn-sm" id="reverseChBtn" type="button">⇅ Reverse Order</button>
-          ${d.source === 'mangadex' || !d.source ? `<button class="btn btn-sm" id="loadAllLangChBtn" type="button">Include All Languages</button>` : ''}
-        </div>
-      </div>
-
-      ${chapters.length === 0 ? `<div class="empty-state">No chapters found for this title on ${esc(d.source || 'this source')}.</div>` : `
-      <div class="chapter-list">
-        ${visibleChapters.map((ch) => {
-          const origIdx = chIndexMap.get(ch) ?? -1;
-          const relTime = formatRelativeTime(ch.createdAt);
-          return `
-          <div class="chapter-row" data-ch-idx="${origIdx}">
-            <div>
-              <strong>${ch.chapter ? `Ch.${esc(ch.chapter)}` : 'Oneshot'}${ch.title ? ` — ${esc(ch.title)}` : ''}</strong>
-              <div style="font-size:12px;color:var(--text-muted);margin-top:2px">
-                ${esc(ch.group)}${relTime ? ` · ${esc(relTime)}` : ''} · ${ch.readable ? `${ch.pages} pages` : 'External Link'}
+      <div class="manga-detail-shell">
+        ${d.coverUrl ? `<div class="detail-blur-bg" style="background-image:url('${esc(d.coverUrl)}')"></div>` : ''}
+        <section class="manga-header manga-sample-header">
+          <div class="manga-hero-row">
+            ${d.coverUrl ? `<img class="manga-cover-img" src="${esc(d.coverUrl)}" alt="${esc(d.title)}">` : '<div class="manga-cover-placeholder"></div>'}
+            <div class="manga-hero-info">
+              <h1>${esc(d.title)}</h1>
+              <div class="manga-hero-actions">
+                <button class="btn manga-fav-pill ${saved ? 'is-saved' : ''}" id="bookmarkMangaBtn" type="button">${saved ? `${PHI_STAR_SVG}<span>Saved</span>` : `${PHI_STAR_OUTLINE_SVG}<span>Save</span>`}</button>
+                <div class="manga-hero-badges">
+                  ${scoreDisplay ? `<span class="manga-score-pill">★ ${esc(scoreDisplay)}</span>` : ''}
+                  <button class="btn manga-round-icon-btn" id="downloadMangaBtn" type="button" title="Download chapters" aria-label="Download chapters">${PHI_DL_SVG}</button>
+                </div>
+              </div>
+              <div class="manga-adapt-row">
+                ${adaptBtnHtml}
               </div>
             </div>
-            ${ch.readable
-              ? (() => {
-                  const dlSt = offlineMap.get(ch.id)?.status || '';
-                  const dlIcon = dlSt === 'completed' ? '✓' : (dlSt === 'downloading' || dlSt === 'queued' ? '…' : '⬇');
-                  const dlCls = dlSt === 'completed' ? 'is-done' : '';
-                  return `<div class="ch-row-actions">
-                    <button class="ch-dl-btn ${dlCls}" type="button" data-dl-ch-idx="${origIdx}" title="${dlSt === 'completed' ? 'Saved offline' : 'Download this chapter'}">${dlIcon}</button>
-                    <span class="btn btn-sm btn-primary">Read →</span>
-                  </div>`;
-                })()
-              : `<a class="btn btn-sm btn-cyan" href="${esc(ch.externalUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Official Site ↗</a>`}
-          </div>`;
-        }).join('')}
+          </div>
+
+          <div class="manga-meta-card">
+            <div class="meta-kv-row"><span class="meta-k">Source</span><span class="meta-v">${esc(sourceLabel)}</span></div>
+            ${d.authors?.length ? `<div class="meta-kv-row"><span class="meta-k">Author</span><span class="meta-v meta-v-accent">${esc(d.authors.join(', '))}</span></div>` : ''}
+            <div class="meta-kv-row"><span class="meta-k">Type</span><span class="meta-v">${esc((d.mediaType || 'manhwa').toUpperCase())}${d.seasonYear ? ` · ${esc(d.seasonYear)}` : ''}</span></div>
+            <div class="meta-kv-row"><span class="meta-k">State</span><span class="meta-v">${esc(d.status || 'Unknown')}</span></div>
+            <div class="meta-kv-row"><span class="meta-k">Chapters</span><span class="meta-v">${displayTotalChapters} chapters (${displayReadableChapters} readable)</span></div>
+          </div>
+
+          <div class="manga-desc-block">
+            <div class="manga-desc-head"><span>Description</span></div>
+            <p>${esc(d.description || 'No synopsis available.')}</p>
+          </div>
+
+          ${(d.genres || []).length ? `
+          <div class="tag-list manga-genre-pills">
+            ${(d.genres || []).slice(0, 12).map((g) => `<span class="tag">${esc(g)}</span>`).join('')}
+          </div>` : ''}
+
+          <div id="mangaTrackerMount"></div>
+        </section>
+
+        <section class="chapter-sheet">
+          <div class="sheet-grab-handle" aria-hidden="true"></div>
+          <div class="chapter-sheet-bar">
+            <div class="sheet-left-actions">
+              <button class="btn btn-sm sheet-icon-btn" id="reverseChBtn" type="button" title="Reverse Order" aria-label="Reverse chapter order">${PHI_SWAP_SVG}</button>
+              ${d.source === 'mangadex' || !d.source ? `<button class="btn btn-sm" id="loadAllLangChBtn" type="button">All Lang</button>` : ''}
+              ${groups.length > 1 ? `
+                <select class="select-pill sheet-group-select" id="detailGroupSelect" aria-label="Filter Scanlation Group">
+                  <option value="">All (${maxGroupTotal})</option>
+                  ${groups.map((g) => `<option value="${esc(g.id)}" ${state.detailGroupFilter === g.id ? 'selected' : ''}>${esc(g.name)} (${g.count})</option>`).join('')}
+                </select>` : ''}
+              ${secondaryStartBtn}
+            </div>
+            <div class="sheet-right-cta">
+              ${primaryReadBtn}
+            </div>
+          </div>
+
+          ${groups.length > 1 ? `
+          <div class="group-chip-strip" role="tablist" aria-label="Scanlation Groups">
+            <button class="group-chip ${!state.detailGroupFilter ? 'active' : ''}" type="button" data-group-chip="">
+              ${!state.detailGroupFilter ? '✓ ' : ''}All <span>${maxGroupTotal}</span>
+            </button>
+            ${groups.map((g) => `
+              <button class="group-chip ${state.detailGroupFilter === g.id ? 'active' : ''}" type="button" data-group-chip="${esc(g.id)}">
+                ${state.detailGroupFilter === g.id ? '✓ ' : ''}${esc(g.name)} <span>${g.count}</span>
+              </button>`).join('')}
+          </div>` : ''}
+
+          ${chapters.length === 0 ? `<div class="empty-state">No chapters found for this title on ${esc(d.source || 'this source')}.</div>` : `
+          <div class="chapter-list">
+            ${visibleChapters.map((ch) => {
+              const origIdx = chIndexMap.get(ch) ?? -1;
+              const relTime = formatRelativeTime(ch.createdAt);
+              return `
+              <div class="chapter-row" data-ch-idx="${origIdx}">
+                <div>
+                  <strong>${ch.chapter ? `Chapter ${esc(ch.chapter)}` : 'Oneshot'}${ch.title ? ` — ${esc(ch.title)}` : ''}</strong>
+                  <div class="chapter-row-meta">
+                    ${ch.chapter ? `#${esc(ch.chapter)} · ` : ''}${relTime ? `${esc(relTime)} · ` : ''}${esc(ch.group)}${ch.readable ? ` · ${ch.pages}p` : ' · External'}
+                  </div>
+                </div>
+                ${ch.readable
+                  ? (() => {
+                      const dlSt = offlineMap.get(ch.id)?.status || '';
+                      const dlIcon = dlSt === 'completed' ? PHI_CHK_SVG : (dlSt === 'downloading' || dlSt === 'queued' ? '…' : PHI_DL_SVG);
+                      const dlCls = dlSt === 'completed' ? 'is-done' : '';
+                      return `<div class="ch-row-actions">
+                        <button class="ch-dl-btn ${dlCls}" type="button" data-dl-ch-idx="${origIdx}" title="${dlSt === 'completed' ? 'Saved offline' : 'Download this chapter'}">${dlIcon}</button>
+                      </div>`;
+                    })()
+                  : `<a class="btn btn-sm btn-cyan" href="${esc(ch.externalUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Official ↗</a>`}
+              </div>`;
+            }).join('')}
+          </div>
+          ${remainingChapters > 0 ? `
+          <div class="btn-row" style="justify-content:center;margin-top:14px">
+            <button class="btn btn-sm" id="loadMoreChBtn" type="button">Show More (+${Math.min(200, remainingChapters)})</button>
+            <button class="btn btn-sm" id="showAllChBtn" type="button">Show All (${chapters.length})</button>
+          </div>` : ''}`}
+        </section>
       </div>
-      ${remainingChapters > 0 ? `
-      <div class="btn-row" style="justify-content:center;margin-top:14px">
-        <button class="btn btn-sm" id="loadMoreChBtn" type="button">Show More (+${Math.min(200, remainingChapters)})</button>
-        <button class="btn btn-sm" id="showAllChBtn" type="button">Show All (${chapters.length})</button>
-      </div>` : ''}`}
     `;
 
     document.getElementById('resumeDetailBtn')?.addEventListener('click', () => {
@@ -2605,6 +2966,12 @@
     document.getElementById('detailGroupSelect')?.addEventListener('change', (e) => {
       state.detailGroupFilter = e.target.value;
       renderMangaDetailView(chRes);
+    });
+    root.querySelectorAll('[data-group-chip]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.detailGroupFilter = btn.dataset.groupChip || '';
+        renderMangaDetailView(chRes);
+      });
     });
     document.getElementById('startReadingBtn')?.addEventListener('click', () => {
       const target = chapters.find((c) => c.readable);
@@ -2638,7 +3005,9 @@
         coverUrl: d.coverUrl || '',
         lastChapter: d.lastChapter || '',
       });
-      e.target.textContent = isBookmarked(key) ? '★ Saved' : '☆ Save';
+      const isNowSaved = isBookmarked(key);
+      e.currentTarget.innerHTML = isNowSaved ? `${PHI_STAR_SVG}<span>Saved</span>` : `${PHI_STAR_OUTLINE_SVG}<span>Save</span>`;
+      e.currentTarget.classList.toggle('is-saved', isNowSaved);
     });
     document.getElementById('reverseChBtn')?.addEventListener('click', () => {
       state.mangaChapters = [...state.mangaChapters].reverse();
@@ -3009,6 +3378,11 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
           </button>
         </aside>
+
+        <div class="reader-hint-pill" aria-live="polite">
+          <span class="reader-hint-icon">${PHI_HELP_SVG}</span>
+          <span>Double-tap screen to hide/show controls</span>
+        </div>
       </div>
     `;
 
@@ -3054,15 +3428,18 @@
     });
 
     let lastTapMs = 0;
-    const toggleHud = () => {
-      state.reader.hudVisible = !state.reader.hudVisible;
+    const setHudVisible = (visible) => {
+      state.reader.hudVisible = !!visible;
       document.getElementById('readerHud')?.classList.toggle('is-hidden', !state.reader.hudVisible);
     };
+    const toggleHud = () => setHudVisible(!state.reader.hudVisible);
 
+    // Double-tap toggles overlay in manhwa strip mode (default).
+    // If user explicitly switched to single-tap in Reader Settings, honor single-tap.
     if (p.hideMode === 'single') {
       canvas.addEventListener('click', (e) => {
-        if (r.mode !== 'strip') return;
         if (e.target.closest('#readerHud')) return;
+        if (r.mode !== 'strip') return;
         toggleHud();
       });
     } else {
@@ -3084,8 +3461,20 @@
     }
 
     document.getElementById('pagedCanvas')?.addEventListener('click', (e) => {
+      if (e.target.closest('#readerHud')) return;
+      // If HUD is visible, tapping the page dismisses it immediately instead of turning page
+      if (state.reader.hudVisible) {
+        setHudVisible(false);
+        return;
+      }
       const rect = e.currentTarget.getBoundingClientRect();
-      const leftHalf = (e.clientX - rect.left) < rect.width / 2;
+      const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+      // Center zone (32%-68%) opens HUD; left/right edge flips page
+      if (relX > 0.32 && relX < 0.68) {
+        setHudVisible(true);
+        return;
+      }
+      const leftHalf = relX < 0.5;
       const forward = r.rtl ? leftHalf : !leftHalf;
       stepReaderPage(forward ? 1 : -1);
     });
@@ -3304,9 +3693,9 @@
       </label>
 
       <div class="btn-row" style="margin-bottom:10px">
-        <button class="btn btn-sm" id="modalRestartChBtn" type="button">↺ Restart Ch.${esc(activeCh?.chapter || '?')}</button>
-        <button class="btn btn-sm" id="modalRestartSeriesBtn" type="button">↺ Start Ch. 1</button>
-        <button class="btn btn-sm btn-cyan" id="modalDlSeriesBtn" type="button">⬇ Download</button>
+        <button class="btn btn-sm" id="modalRestartChBtn" type="button">${PHI_RESET_SVG}<span>Restart Ch.${esc(activeCh?.chapter || '?')}</span></button>
+        <button class="btn btn-sm" id="modalRestartSeriesBtn" type="button">${PHI_RESET_SVG}<span>Start Ch. 1</span></button>
+        <button class="btn btn-sm btn-cyan" id="modalDlSeriesBtn" type="button">${PHI_DL_SVG}<span>Download</span></button>
       </div>
 
       <div class="chapters-modal-list">
@@ -3333,10 +3722,19 @@
     `;
 
     document.getElementById('chModalSearch').addEventListener('input', (e) => {
-      state.reader.modalSearch = e.target.value;
+      const inp = e.target;
+      const selStart = typeof inp.selectionStart === 'number' ? inp.selectionStart : inp.value.length;
+      const selEnd = typeof inp.selectionEnd === 'number' ? inp.selectionEnd : selStart;
+      state.reader.modalSearch = inp.value;
       state.reader.modalPage = 1;
       renderReaderChaptersModalBody();
-      document.getElementById('chModalSearch')?.focus();
+      const nextInp = document.getElementById('chModalSearch');
+      if (nextInp) {
+        nextInp.focus();
+        try {
+          nextInp.setSelectionRange(selStart, selEnd);
+        } catch (_) {}
+      }
     });
     document.getElementById('chModalGroup').addEventListener('change', (e) => {
       state.reader.modalGroupFilter = e.target.value;
@@ -3939,7 +4337,7 @@
     }
     const sub = (data.subtitles || []).find((s) => s.isDefault) || (data.subtitles || [])[0];
     const btn = document.getElementById('downloadEpBtn');
-    if (btn) { btn.disabled = true; btn.textContent = '⬇ Starting...'; }
+    if (btn) { btn.disabled = true; btn.innerHTML = `${PHI_DL_SVG}<span>Starting...</span>`; }
     try {
       await api('/api/downloads/start', {
         method: 'POST',
@@ -3963,7 +4361,7 @@
       refreshDownloadButtonState();
     } catch (e) {
       toast(`Download failed: ${e.message}`);
-      if (btn) { btn.disabled = false; btn.textContent = '⬇ Download'; }
+      if (btn) { btn.disabled = false; btn.innerHTML = `${PHI_DL_SVG}<span>Download</span>`; }
     }
   }
 
@@ -3979,19 +4377,23 @@
       );
       if (!match) {
         btn.disabled = false;
-        btn.textContent = '⬇ Download';
+        btn.innerHTML = `${PHI_DL_SVG}<span>Download</span>`;
         return;
       }
       if (match.status === 'completed') {
         btn.disabled = false;
-        btn.textContent = '✓ Downloaded';
+        btn.innerHTML = `${PHI_CHK_SVG}<span>Downloaded</span>`;
+      } else if (match.status === 'downloading' && Number(match.percent || 0) >= 100) {
+        btn.disabled = false;
+        btn.innerHTML = `${PHI_CHK_SVG}<span>Downloaded</span>`;
+        setTimeout(refreshDownloadButtonState, 1200);
       } else if (match.status === 'downloading') {
         btn.disabled = true;
-        btn.textContent = `⬇ ${match.percent || 0}%`;
+        btn.innerHTML = `${PHI_DL_SVG}<span>${match.percent || 0}%</span>`;
         setTimeout(refreshDownloadButtonState, 1200);
       } else {
         btn.disabled = false;
-        btn.textContent = '↻ Retry Download';
+        btn.innerHTML = `${PHI_RESET_SVG}<span>Retry Download</span>`;
       }
     } catch (_) {}
   }
@@ -4013,17 +4415,19 @@
           <div style="font-size:12px;color:var(--text-muted);margin-top:2px">
             EP ${esc(dl.episode)} · ${esc(String(dl.mode || 'sub').toUpperCase())} · ${esc(dl.quality || '')} · ${formatBytes(dl.bytes)}
           </div>
-          ${dl.status === 'downloading' ? `
+          ${(dl.status === 'completed' || (dl.status === 'downloading' && Number(dl.percent || 0) >= 100)) ? `
+            <div class="phi-done-badge">${PHI_CHK_SVG}<span>Downloaded</span>${dl.format ? ` · ${esc(String(dl.format).toUpperCase())}` : ''}</div>
+          ` : dl.status === 'downloading' ? `
             <div class="progress-track"><div class="progress-fill" style="width:${dl.percent || 0}%"></div></div>
             <div style="font-family:var(--font-mono);font-size:11px;color:var(--cyan)">Downloading ${dl.doneSegments || 0}/${dl.totalSegments || '?'} (${dl.percent || 0}%)</div>
           ` : dl.status === 'failed' ? `
             <div style="font-size:11px;color:var(--crimson);margin:6px 0">Failed: ${esc(dl.error || 'Unknown error')}</div>
           ` : `
-            <div style="font-family:var(--font-mono);font-size:11px;color:var(--emerald);margin:6px 0">● READY OFFLINE (${esc(String(dl.format || '').toUpperCase())})</div>
+            <div class="phi-done-badge">${PHI_CHK_SVG}<span>Downloaded</span></div>
           `}
           <div class="btn-row" style="margin-top:8px">
-            ${dl.status === 'completed' ? `<button class="btn btn-sm btn-primary" data-play-local="${esc(dl.id)}" type="button">▶ Watch Locally</button>` : ''}
-            <button class="btn btn-sm" data-del-local="${esc(dl.id)}" type="button">Delete</button>
+            ${dl.status === 'completed' ? `<button class="btn btn-sm btn-primary" data-play-local="${esc(dl.id)}" type="button">${PHI_PLAY_SVG}<span>Watch Locally</span></button>` : ''}
+            <button class="btn btn-sm m3-dl-del-btn" data-del-local="${esc(dl.id)}" type="button">${PHI_TRASH_SVG}<span>Delete</span></button>
           </div>
         </div>
       </div>
@@ -4039,9 +4443,22 @@
     });
     container.querySelectorAll('[data-del-local]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        await api(`/api/downloads/delete?id=${encodeURIComponent(btn.dataset.delLocal)}`, { method: 'DELETE' });
-        toast('Removed local download');
-        refreshFn();
+        if (btn.disabled) return;
+        const origHtml = btn.innerHTML;
+        const card = btn.closest('.download-card');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="phi-mini-spin" aria-hidden="true"></span><span>Deleting...</span>';
+        if (card) card.classList.add('is-deleting');
+        try {
+          await api(`/api/downloads/delete?id=${encodeURIComponent(btn.dataset.delLocal)}`, { method: 'DELETE' });
+          toast('Removed local download');
+          refreshFn();
+        } catch (err) {
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+          if (card) card.classList.remove('is-deleting');
+          toast(`Delete failed: ${err.message}`);
+        }
       });
     });
   }
@@ -4165,7 +4582,7 @@
             return `
               <div class="storage-vol-card">
                 <div class="storage-vol-head">
-                  <strong>${v.removable ? '💾 ' : '📱 '}${esc(v.label)}</strong>
+                  <strong>${v.removable ? `${PHI_SD_SVG} ` : `${PHI_PHONE_SVG} `}${esc(v.label)}</strong>
                   <span style="color:var(--text-muted);font-family:var(--font-mono)">${formatBytes(v.freeBytes)} free</span>
                 </div>
                 <div class="storage-meter"><span style="width:${usedPct}%"></span></div>
@@ -4180,7 +4597,7 @@
           </label>
           <div class="btn-row">
             ${(hasActiveComic || (comicRes.pausedCount || 0) > 0) ? `
-              <button class="btn btn-sm" id="queuePauseResumeBtn" type="button">${comicRes.queuePaused || ((comicRes.activeCount || 0) === 0 && (comicRes.pausedCount || 0) > 0) ? '▶ Resume Queue' : '⏸ Pause Queue'}</button>` : ''}
+              <button class="btn btn-sm" id="queuePauseResumeBtn" type="button">${comicRes.queuePaused || ((comicRes.activeCount || 0) === 0 && (comicRes.pausedCount || 0) > 0) ? `${PHI_PLAY_SVG}<span>Resume Queue</span>` : `${PHI_PAUSE_SVG}<span>Pause Queue</span>`}</button>` : ''}
             ${(comicRes.failedCount || 0) > 0 ? `<button class="btn btn-sm btn-cyan" id="queueRetryBtn" type="button">↻ Retry Failed (${comicRes.failedCount})</button>` : ''}
           </div>
         </div>
@@ -4193,45 +4610,47 @@
             ${comicSeries.map((s) => {
               const expanded = state.offlineExpandedKeys.has(s.seriesKey);
               const pct = s.chapterCount > 0 ? Math.round((s.completedCount / s.chapterCount) * 100) : 0;
+              const isAllDone = s.chapterCount > 0 && s.completedCount >= s.chapterCount && !s.downloadingCount && !s.queuedCount && !s.pausedCount && !s.failedCount;
               const isSd = String(s.storageId || '').startsWith('sd');
               const chRows = s.chapters || [];
               return `
-                <article class="comic-dl-card">
+                <article class="comic-dl-card m3-dl-card">
                   <div class="comic-dl-top">
                     <img src="${esc(s.localCoverUrl || s.coverUrl || '/logo.png')}" alt="${esc(s.title)}" loading="lazy">
                     <div class="comic-dl-meta">
-                      <div class="comic-dl-title">${esc(s.title)}</div>
-                      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-                        <span class="storage-badge ${isSd ? 'sd' : ''}">${isSd ? 'SD CARD' : 'INTERNAL'}</span>
-                        <span style="font-size:11.5px;color:var(--text-muted);font-family:var(--font-mono)">${esc((s.mediaType || 'manhwa').toUpperCase())}</span>
+                      <div class="m3-dl-head-row">
+                        <div class="comic-dl-title">${esc(s.title)}</div>
+                        <button class="m3-expand-btn" type="button" data-toggle-ch-list="${esc(s.seriesKey)}" aria-label="${expanded ? 'Collapse' : 'Expand'} chapters">${expanded ? '⌃' : '⌄'}</button>
                       </div>
-                      <div style="font-size:12px;color:var(--text-muted);font-family:var(--font-mono)">
-                        ${s.completedCount}/${s.chapterCount} ch saved · ${formatBytes(s.totalBytes || 0)}
+                      <div class="m3-dl-sub ${isAllDone ? 'is-done' : ''}">
+                        ${isAllDone ? 'Downloaded' : (s.downloadingCount ? 'Downloading...' : (s.pausedCount ? 'Paused' : (s.failedCount ? `${s.failedCount} failed` : 'Saved offline')))}
                       </div>
-                      ${s.downloadingCount || s.queuedCount || s.failedCount || s.pausedCount ? `
-                        <div class="dl-prog-track"><span style="width:${pct}%"></span></div>
-                        <div style="font-size:11px;color:var(--text-muted)">
-                          ${s.downloadingCount ? `${s.downloadingCount} downloading · ` : ''}${s.queuedCount ? `${s.queuedCount} queued · ` : ''}${s.pausedCount ? `${s.pausedCount} paused · ` : ''}${s.failedCount ? `<span style="color:#f87171">${s.failedCount} failed</span>` : ''}
-                        </div>` : ''}
+                      <div class="m3-dl-stat-row">
+                        <span>${s.completedCount}/${s.chapterCount} ch · ${formatBytes(s.totalBytes || 0)}${isSd ? ' · SD' : ''}</span>
+                        ${isAllDone
+                          ? `<span class="phi-done-badge">${PHI_CHK_SVG}<span>Downloaded</span></span>`
+                          : `<strong>${pct.toFixed(1)}%</strong>`}
+                      </div>
                     </div>
                   </div>
-                  <div class="btn-row">
-                    <button class="btn btn-sm btn-primary" type="button" data-read-offline="${esc(s.seriesKey)}" ${s.completedCount > 0 ? '' : 'disabled'}>📖 Read Offline</button>
-                    <button class="btn btn-sm" type="button" data-toggle-ch-list="${esc(s.seriesKey)}">${expanded ? 'Hide' : 'Chapters'} (${chRows.length})</button>
-                    <button class="btn btn-sm" type="button" data-del-comic-series="${esc(s.seriesKey)}" title="Delete all chapters">🗑</button>
-                  </div>
+                  ${isAllDone ? '' : `<div class="m3-dl-track"><span style="width:${pct}%"></span></div>`}
                   ${expanded ? `
-                    <div class="comic-dl-ch-list">
-                      ${chRows.map((c) => `
-                        <div class="comic-dl-ch-item">
-                          <span class="ch-info">Ch.${esc(c.chapter || '?')}${c.group ? ` · ${esc(c.group)}` : ''} — ${c.status === 'completed' ? `${c.donePages}p` : `${esc(c.status)}${c.status === 'downloading' ? ` ${c.percent}%` : ''}`}</span>
-                          <div class="btn-row" style="gap:4px">
-                            ${c.status === 'completed' ? `<button class="btn btn-sm" style="padding:3px 8px" type="button" data-read-off-ch="${esc(s.seriesKey)}" data-ch-id="${esc(c.chapterId)}">Read</button>` : ''}
-                            ${c.status === 'failed' || c.status === 'paused' ? `<button class="btn btn-sm" style="padding:3px 8px" type="button" data-resume-job="${esc(c.id)}">↻</button>` : ''}
-                            <button class="btn btn-sm" style="padding:3px 8px" type="button" data-del-comic-ch="${esc(c.id)}">✕</button>
+                    <div class="comic-dl-ch-list m3-dl-ch-list">
+                      ${chRows.map((c, idx) => `
+                        <div class="comic-dl-ch-item m3-dl-ch-row">
+                          <span class="m3-ch-num ${c.status === 'completed' ? 'is-done' : ''}">${esc(c.chapter || String(idx + 1))}</span>
+                          <span class="ch-info">Chapter ${esc(c.chapter || '?')}${c.status === 'downloading' ? ` · ${c.percent}%` : (c.status !== 'completed' ? ` · ${esc(c.status)}` : '')}</span>
+                          <div class="btn-row" style="gap:4px;flex-wrap:nowrap">
+                            ${c.status === 'completed' ? `<button class="m3-ch-icon-btn is-done" type="button" data-read-off-ch="${esc(s.seriesKey)}" data-ch-id="${esc(c.chapterId)}" title="Read offline">${PHI_CHK_SVG}</button>` : ''}
+                            ${c.status === 'failed' || c.status === 'paused' ? `<button class="btn btn-sm" style="padding:3px 8px;min-height:32px" type="button" data-resume-job="${esc(c.id)}">↻</button>` : ''}
+                            <button class="m3-ch-icon-btn" type="button" data-del-comic-ch="${esc(c.id)}" title="Delete chapter" aria-label="Delete chapter">${PHI_TRASH_SVG}</button>
                           </div>
                         </div>`).join('')}
                     </div>` : ''}
+                  <div class="m3-dl-card-actions">
+                    <button class="m3-text-btn m3-dl-del-btn" type="button" data-del-comic-series="${esc(s.seriesKey)}">${PHI_TRASH_SVG}<span>Remove</span></button>
+                    <button class="m3-text-btn m3-text-primary" type="button" data-read-offline="${esc(s.seriesKey)}" ${s.completedCount > 0 ? '' : 'disabled'}>Read</button>
+                  </div>
                 </article>`;
             }).join('')}
           </div>
@@ -4304,16 +4723,42 @@
     });
     root.querySelectorAll('[data-del-comic-ch]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        await api(`/api/manga-downloads/delete?chapterId=${encodeURIComponent(btn.dataset.delComicCh)}`, { method: 'DELETE' });
-        toast('Deleted offline chapter');
-        renderDownloadedView();
+        if (btn.disabled) return;
+        const origHtml = btn.innerHTML;
+        const row = btn.closest('.comic-dl-ch-item');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="phi-mini-spin" aria-hidden="true"></span>';
+        if (row) row.classList.add('is-deleting');
+        try {
+          await api(`/api/manga-downloads/delete?chapterId=${encodeURIComponent(btn.dataset.delComicCh)}`, { method: 'DELETE' });
+          toast('Deleted offline chapter');
+          renderDownloadedView();
+        } catch (err) {
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+          if (row) row.classList.remove('is-deleting');
+          toast(`Delete failed: ${err.message}`);
+        }
       });
     });
     root.querySelectorAll('[data-del-comic-series]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        await api(`/api/manga-downloads/delete?seriesKey=${encodeURIComponent(btn.dataset.delComicSeries)}`, { method: 'DELETE' });
-        toast('Deleted downloaded series');
-        renderDownloadedView();
+        if (btn.disabled) return;
+        const origHtml = btn.innerHTML;
+        const card = btn.closest('.comic-dl-card');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="phi-mini-spin" aria-hidden="true"></span><span>Deleting...</span>';
+        if (card) card.classList.add('is-deleting');
+        try {
+          await api(`/api/manga-downloads/delete?seriesKey=${encodeURIComponent(btn.dataset.delComicSeries)}`, { method: 'DELETE' });
+          toast('Deleted downloaded series');
+          renderDownloadedView();
+        } catch (err) {
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+          if (card) card.classList.remove('is-deleting');
+          toast(`Delete failed: ${err.message}`);
+        }
       });
     });
 
@@ -4366,7 +4811,7 @@
         <div class="btn-row">
           <button class="btn btn-sm btn-primary" id="openTrackersBtn" type="button">🔗 Trackers &amp; Sync</button>
           ${anyConnected ? `<button class="btn btn-sm" id="syncAllTrackersBtn" type="button">↻ Sync All</button>` : ''}
-          <button class="btn btn-sm" id="exportLibBtn" type="button">⬇ Export JSON</button>
+          <button class="btn btn-sm" id="exportLibBtn" type="button">${PHI_DL_SVG}<span>Export JSON</span></button>
           <button class="btn btn-sm" id="importLibBtn" type="button">⬆ Import JSON</button>
           <input type="file" id="importLibFile" accept=".json,application/json" hidden>
           <button class="btn btn-sm" id="clearHistBtn" type="button">Clear History</button>
@@ -4599,7 +5044,7 @@
   }
 
   async function openTrackersModal() {
-    settingsDialog.classList.remove('fg-wide');
+    settingsDialog.classList.remove('fg-wide', 'settings-wide');
     const hdr = settingsDialog.querySelector('.modal-header');
     if (hdr) {
       const eb = hdr.querySelector('.eyebrow');
@@ -4810,6 +5255,7 @@
   }
 
   async function openFortiGuardModal() {
+    settingsDialog.classList.remove('settings-wide');
     settingsDialog.classList.add('fg-wide');
     const hdr = settingsDialog.querySelector('.modal-header');
     if (hdr) {
@@ -5017,7 +5463,7 @@
 
       document.getElementById('fgBackBtn')?.addEventListener('click', openSettingsModal);
       document.getElementById('fgOfflineBtn')?.addEventListener('click', () => {
-        settingsDialog.classList.remove('fg-wide');
+        settingsDialog.classList.remove('fg-wide', 'settings-wide');
         settingsDialog.close();
         navigate('downloaded');
       });
@@ -5153,12 +5599,13 @@
   }
 
   async function openSettingsModal() {
-    settingsDialog.classList.remove('fg-wide');
+    settingsDialog.classList.remove('fg-wide', 'settings-wide');
+    settingsDialog.classList.add('settings-wide');
     const hdr = settingsDialog.querySelector('.modal-header');
     if (hdr) {
       const eb = hdr.querySelector('.eyebrow');
       const h2 = hdr.querySelector('h2');
-      if (eb) eb.textContent = 'Playback & Reader';
+      if (eb) eb.textContent = 'Appearance & Playback';
       if (h2) h2.textContent = 'Phi Settings';
     }
     await refreshSystemAndLibrary();
@@ -5168,7 +5615,51 @@
     const linked = getConnectedTrackerNames();
     const fgLabel = nc.gatewayActive ? 'Gateway Active' : (nc.diagnosticsEnabled ? 'Diagnostics On' : 'Off');
     const fgCls = nc.gatewayActive ? 'warn' : (nc.diagnosticsEnabled ? 'ok' : '');
+    const effMode = getEffectiveThemeMode();
+    const themeCardsHtml = PHI_THEMES.map((t) => {
+      const p = effMode === 'light' ? t.light : t.dark;
+      const isActive = t.id === state.themeName;
+      return `
+        <button class="theme-card ${isActive ? 'active' : ''}" type="button" data-theme-pick="${esc(t.id)}" aria-pressed="${isActive}">
+          <span class="theme-mockup" style="background:${p.bg}">
+            <span class="tm-check" aria-hidden="true">✓</span>
+            <span class="tm-topbar" style="background:${p.bar}"></span>
+            <span class="tm-card" style="background:${p.card}">
+              <span class="tm-swatch"><i style="background:${p.s1}"></i><i style="background:${p.s2}"></i></span>
+            </span>
+            <span class="tm-bottom" style="background:${p.card}">
+              <i class="tm-dot" style="background:${p.dot}"></i>
+              <i class="tm-pill" style="background:${p.pill}"></i>
+            </span>
+          </span>
+          <span class="theme-card-name">${esc(t.name)}</span>
+        </button>
+      `;
+    }).join('');
     settingsModalBody.innerHTML = `
+      <div class="appearance-section">
+        <span class="appearance-label">Theme</span>
+        <div class="theme-mode-seg" role="group" aria-label="Color Mode">
+          ${[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([m, label]) => `
+            <button class="theme-mode-btn ${state.themeMode === m ? 'active' : ''}" type="button" data-theme-mode="${m}" aria-pressed="${state.themeMode === m}">
+              ${state.themeMode === m ? '✓ ' : ''}${label}
+            </button>
+          `).join('')}
+        </div>
+        <div class="theme-grid" id="themePickerGrid" role="radiogroup" aria-label="Color Themes">
+          ${themeCardsHtml}
+        </div>
+        <label class="anim-toggle-row" for="fluidAnimToggle">
+          <div>
+            <strong>Fluid Smooth Animations</strong>
+            <small>Smooth spring transitions on tabs, modals, toolbars, and toasts</small>
+          </div>
+          <span class="phi-switch">
+            <input type="checkbox" id="fluidAnimToggle" ${state.fluidAnim ? 'checked' : ''}>
+            <span class="phi-switch-track"></span>
+          </span>
+        </label>
+      </div>
       <form id="settingsConfigForm">
         <div class="form-grid">
           <div class="field">
@@ -5208,6 +5699,7 @@
             </div>
             <span class="fg-badge ${fgCls}">${esc(fgLabel)}</span>
           </button>
+          ${renderUpdateCardHtml()}
         </div>
         <div class="btn-row" style="justify-content:space-between;margin-top:16px">
           <button class="btn btn-sm" id="settingsTrackersBtn" type="button">
@@ -5219,6 +5711,57 @@
     `;
     document.getElementById('settingsTrackersBtn').addEventListener('click', openTrackersModal);
     document.getElementById('settingsFortiGuardBtn').addEventListener('click', openFortiGuardModal);
+    bindUpdateCardEvents();
+
+    const refreshThemePickerCards = () => {
+      const m = getEffectiveThemeMode();
+      settingsModalBody.querySelectorAll('[data-theme-mode]').forEach((b) => {
+        const active = b.dataset.themeMode === state.themeMode;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        const label = b.dataset.themeMode === 'system' ? 'System' : (b.dataset.themeMode === 'light' ? 'Light' : 'Dark');
+        b.textContent = (active ? '✓ ' : '') + label;
+      });
+      settingsModalBody.querySelectorAll('[data-theme-pick]').forEach((card) => {
+        const t = PHI_THEMES.find((x) => x.id === card.dataset.themePick);
+        if (!t) return;
+        const p = m === 'light' ? t.light : t.dark;
+        const active = t.id === state.themeName;
+        card.classList.toggle('active', active);
+        card.setAttribute('aria-pressed', active ? 'true' : 'false');
+        const mock = card.querySelector('.theme-mockup');
+        if (mock) mock.style.background = p.bg;
+        const bar = card.querySelector('.tm-topbar');
+        if (bar) bar.style.background = p.bar;
+        const inner = card.querySelector('.tm-card');
+        if (inner) inner.style.background = p.card;
+        const sw = card.querySelectorAll('.tm-swatch > i');
+        if (sw[0]) sw[0].style.background = p.s1;
+        if (sw[1]) sw[1].style.background = p.s2;
+        const bot = card.querySelector('.tm-bottom');
+        if (bot) bot.style.background = p.card;
+        const dot = card.querySelector('.tm-dot');
+        if (dot) dot.style.background = p.dot;
+        const pill = card.querySelector('.tm-pill');
+        if (pill) pill.style.background = p.pill;
+      });
+    };
+
+    settingsModalBody.querySelectorAll('[data-theme-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyTheme(state.themeName, btn.dataset.themeMode, state.fluidAnim);
+        refreshThemePickerCards();
+      });
+    });
+    settingsModalBody.querySelectorAll('[data-theme-pick]').forEach((card) => {
+      card.addEventListener('click', () => {
+        applyTheme(card.dataset.themePick, state.themeMode, state.fluidAnim);
+        refreshThemePickerCards();
+      });
+    });
+    document.getElementById('fluidAnimToggle')?.addEventListener('change', (e) => {
+      applyTheme(state.themeName, state.themeMode, Boolean(e.target.checked));
+    });
 
     document.getElementById('settingsConfigForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -5291,18 +5834,62 @@
     else if (route === 'library') safeRun(() => renderLibraryView());
   }
 
-  function applyTheme(theme) {
-    state.theme = theme === 'yotsuba-light' ? 'yotsuba-light' : 'yotsuba-dark';
-    document.documentElement.setAttribute('data-theme', state.theme);
-    localStorage.setItem('psi_theme', state.theme);
-    const lbl = document.getElementById('themeToggleLabel');
-    const icon = document.getElementById('themeIcon');
-    if (icon) icon.textContent = state.theme === 'yotsuba-light' ? '☾' : '☀';
-    if (lbl) lbl.textContent = 'Yotsuba';
+  const sysColorSchemeMq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+
+  function getEffectiveThemeMode() {
+    if (state.themeMode === 'system') {
+      return sysColorSchemeMq?.matches ? 'light' : 'dark';
+    }
+    return state.themeMode === 'light' ? 'light' : 'dark';
   }
 
+  function applyTheme(themeName = state.themeName, themeMode = state.themeMode, fluidAnim = state.fluidAnim) {
+    // Backwards-compatible handling if called with legacy 'yotsuba-light' / 'yotsuba-dark'
+    if (themeName === 'yotsuba-light') { themeName = 'yotsuba'; themeMode = 'light'; }
+    else if (themeName === 'yotsuba-dark') { themeName = 'yotsuba'; themeMode = 'dark'; }
+
+    const validTheme = PHI_THEMES.find((t) => t.id === themeName) || PHI_THEMES[0];
+    const validMode = ['system', 'light', 'dark'].includes(themeMode) ? themeMode : 'dark';
+    const anim = Boolean(fluidAnim);
+
+    state.themeName = validTheme.id;
+    state.themeMode = validMode;
+    state.fluidAnim = anim;
+    const effMode = getEffectiveThemeMode();
+    state.theme = `${validTheme.id}-${effMode}`;
+
+    const rootEl = document.documentElement;
+    rootEl.setAttribute('data-theme', validTheme.id);
+    rootEl.setAttribute('data-mode', effMode);
+    rootEl.setAttribute('data-fluid-anim', anim ? 'true' : 'false');
+    rootEl.removeAttribute('data-style');
+
+    try {
+      localStorage.setItem('phi_theme_name', validTheme.id);
+      localStorage.setItem('phi_theme_mode', validMode);
+      localStorage.setItem('phi_fluid_anim', anim ? 'true' : 'false');
+      localStorage.removeItem('phi_design_style');
+      localStorage.setItem('psi_theme', state.theme);
+    } catch (_) {}
+
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', (effMode === 'light' ? validTheme.light : validTheme.dark).bg);
+    }
+
+    const lbl = document.getElementById('themeToggleLabel');
+    const icon = document.getElementById('themeIcon');
+    if (icon) icon.innerHTML = effMode === 'light' ? PHI_MOON_SVG : PHI_SUN_SVG;
+    if (lbl) lbl.textContent = validTheme.name.split(' ')[0];
+  }
+
+  sysColorSchemeMq?.addEventListener?.('change', () => {
+    if (state.themeMode === 'system') applyTheme(state.themeName, 'system', state.fluidAnim);
+  });
+
   document.getElementById('themeToggleBtn')?.addEventListener('click', () => {
-    applyTheme(state.theme === 'yotsuba-light' ? 'yotsuba-dark' : 'yotsuba-light');
+    const nextMode = getEffectiveThemeMode() === 'light' ? 'dark' : 'light';
+    applyTheme(state.themeName, nextMode, state.fluidAnim);
   });
 
   mainNav?.querySelectorAll('.nav-pill').forEach((btn) => {
@@ -5441,6 +6028,36 @@
   }
 
   omniInput.addEventListener('input', scheduleSuggestions);
+  const mobileSearchToggleBtn = document.getElementById('mobileSearchToggleBtn');
+  if (mobileSearchToggleBtn) {
+    const closeMobileSearch = () => {
+      topbar.classList.remove('is-search-open');
+      mobileSearchToggleBtn.setAttribute('aria-expanded', 'false');
+    };
+    mobileSearchToggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = !topbar.classList.contains('is-search-open');
+      topbar.classList.toggle('is-search-open', willOpen);
+      mobileSearchToggleBtn.setAttribute('aria-expanded', String(willOpen));
+      if (willOpen) {
+        setTimeout(() => omniInput.focus(), 80);
+      } else {
+        omniInput.blur();
+      }
+    });
+    document.getElementById('omniSearchForm')?.addEventListener('submit', () => {
+      if (window.innerWidth <= 768) closeMobileSearch();
+    });
+    document.addEventListener('click', (e) => {
+      if (window.innerWidth > 768) return;
+      if (!topbar.classList.contains('is-search-open')) return;
+      if (e.target.closest('#topbar')) return;
+      closeMobileSearch();
+    });
+    omniInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && window.innerWidth <= 768) closeMobileSearch();
+    });
+  }
   omniInput.addEventListener('focus', () => {
     if ((omniInput.value || '').trim().length >= 2) fetchLiveSuggestions();
   });
@@ -5476,7 +6093,7 @@
   });
   document.getElementById('openSettingsBtn').addEventListener('click', openSettingsModal);
   document.getElementById('closeSettingsBtn').addEventListener('click', () => {
-    settingsDialog.classList.remove('fg-wide');
+    settingsDialog.classList.remove('fg-wide', 'settings-wide');
     settingsDialog.close();
   });
   document.getElementById('closeReaderChaptersBtn').addEventListener('click', () => readerChaptersDialog.close());
@@ -5579,8 +6196,222 @@
     }
   });
 
+  // ---------- In-App OTA Updater (Android) ----------
+  const PHI_UPDATE_CHECK_KEY = 'phi_last_update_check';
+  const phiUpdate = {
+    manual: false,
+    checking: false,
+    downloading: false,
+    installedVersion: '1.0.0',
+    installedCode: 1,
+    available: false,
+    latestVersion: '',
+    latestCode: 0,
+    apkUrl: '',
+    sha256: '',
+    notes: '',
+    progressPct: 0,
+    doneBytes: 0,
+    totalBytes: 0,
+    status: 'idle',
+    message: '',
+  };
+
+  function isPhiAndroidUpdaterAvailable() {
+    return Boolean(window.PsiAndroid && typeof window.PsiAndroid.checkForAppUpdate === 'function');
+  }
+
+  function syncInstalledVersionFromBridge() {
+    if (!window.PsiAndroid || typeof window.PsiAndroid.getAppVersion !== 'function') return;
+    try {
+      const info = JSON.parse(window.PsiAndroid.getAppVersion() || '{}');
+      if (info.versionName) phiUpdate.installedVersion = String(info.versionName);
+      if (info.versionCode) phiUpdate.installedCode = Number(info.versionCode) || 1;
+    } catch (_) {}
+  }
+
+  function formatUpdateBytes(bytes) {
+    const b = Number(bytes) || 0;
+    if (b <= 0) return '0 B';
+    if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`;
+    return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function getUpdateStatusLine() {
+    if (phiUpdate.status === 'checking') return 'Checking GitHub Releases...';
+    if (phiUpdate.status === 'downloading') {
+      const sizeTxt = phiUpdate.totalBytes > 0
+        ? `${formatUpdateBytes(phiUpdate.doneBytes)} / ${formatUpdateBytes(phiUpdate.totalBytes)} (${phiUpdate.progressPct}%)`
+        : `${formatUpdateBytes(phiUpdate.doneBytes)}`;
+      return `Downloading v${phiUpdate.latestVersion || ''} — ${sizeTxt}`;
+    }
+    if (phiUpdate.status === 'verifying') return 'Verifying SHA-256 checksum...';
+    if (phiUpdate.status === 'permission_required') {
+      return phiUpdate.message || "Allow 'Install unknown apps' for Phi, then tap Install Update.";
+    }
+    if (phiUpdate.status === 'installing') return 'Opening Android installer...';
+    if (phiUpdate.status === 'available') {
+      return `Update available: v${phiUpdate.latestVersion} (installed v${phiUpdate.installedVersion})`;
+    }
+    if (phiUpdate.status === 'latest') {
+      return phiUpdate.message || `You're on the latest version (v${phiUpdate.installedVersion})`;
+    }
+    if (phiUpdate.status === 'error') {
+      return phiUpdate.message || 'Unable to check for updates.';
+    }
+    return `Installed version: v${phiUpdate.installedVersion}`;
+  }
+
+  function renderUpdateCardHtml() {
+    syncInstalledVersionFromBridge();
+    const supported = isPhiAndroidUpdaterAvailable();
+    const badgeCls = phiUpdate.available ? 'warn' : (phiUpdate.status === 'latest' ? 'ok' : '');
+    const badgeTxt = phiUpdate.available
+      ? `v${phiUpdate.latestVersion} ready`
+      : (phiUpdate.status === 'latest' ? 'Up to date' : `v${phiUpdate.installedVersion}`);
+    const showBar = phiUpdate.status === 'downloading' || phiUpdate.status === 'verifying';
+    const barPct = phiUpdate.status === 'verifying' ? 100 : Math.max(0, Math.min(100, phiUpdate.progressPct || 0));
+    const showInstallBtn = supported && (phiUpdate.status === 'permission_required');
+    const showUpdateBtn = supported && phiUpdate.available && !phiUpdate.downloading && !showInstallBtn;
+    const checkLabel = phiUpdate.checking ? 'Checking...' : 'Check for Updates';
+    return `
+      <div class="phi-update-card" id="phiUpdateCard">
+        <div class="phi-update-head">
+          <div>
+            <strong>App Updates</strong>
+            <small id="phiUpdateStatusText">${esc(supported ? getUpdateStatusLine() : 'Automatic OTA updates run inside the Phi Android app.')}</small>
+          </div>
+          <span class="fg-badge ${badgeCls}" id="phiUpdateBadge">${esc(badgeTxt)}</span>
+        </div>
+        ${showBar ? `
+          <div class="phi-update-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${barPct}">
+            <div class="phi-update-progress-fill" style="width:${barPct}%"></div>
+          </div>
+        ` : ''}
+        ${supported ? `
+          <div class="phi-update-actions">
+            <button class="btn btn-sm" id="phiCheckUpdateBtn" type="button" ${phiUpdate.checking || phiUpdate.downloading ? 'disabled' : ''}>${esc(checkLabel)}</button>
+            ${showUpdateBtn ? `<button class="btn btn-sm btn-primary" id="phiDownloadUpdateBtn" type="button">Update Now</button>` : ''}
+            ${showInstallBtn ? `<button class="btn btn-sm btn-primary" id="phiInstallUpdateBtn" type="button">Install Update</button>` : ''}
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }
+
+  function syncUpdateCardUi() {
+    const existing = document.getElementById('phiUpdateCard');
+    if (!existing) return;
+    const wrap = document.createElement('div');
+    wrap.innerHTML = renderUpdateCardHtml().trim();
+    const next = wrap.firstElementChild;
+    if (next) {
+      existing.replaceWith(next);
+      bindUpdateCardEvents();
+    }
+  }
+
+  function triggerPhiUpdateCheck(manual) {
+    if (!isPhiAndroidUpdaterAvailable() || phiUpdate.checking || phiUpdate.downloading) return;
+    phiUpdate.manual = Boolean(manual);
+    phiUpdate.checking = true;
+    phiUpdate.status = 'checking';
+    phiUpdate.message = '';
+    syncUpdateCardUi();
+    try {
+      localStorage.setItem(PHI_UPDATE_CHECK_KEY, String(Date.now()));
+    } catch (_) {}
+    try {
+      window.PsiAndroid.checkForAppUpdate();
+    } catch (e) {
+      phiUpdate.checking = false;
+      phiUpdate.status = 'error';
+      phiUpdate.message = e?.message || String(e);
+      syncUpdateCardUi();
+    }
+  }
+
+  function bindUpdateCardEvents() {
+    document.getElementById('phiCheckUpdateBtn')?.addEventListener('click', () => triggerPhiUpdateCheck(true));
+    document.getElementById('phiDownloadUpdateBtn')?.addEventListener('click', () => {
+      if (!isPhiAndroidUpdaterAvailable() || !phiUpdate.apkUrl || phiUpdate.downloading) return;
+      phiUpdate.downloading = true;
+      phiUpdate.status = 'downloading';
+      phiUpdate.progressPct = 0;
+      phiUpdate.doneBytes = 0;
+      phiUpdate.totalBytes = 0;
+      phiUpdate.message = 'Connecting to GitHub Releases...';
+      syncUpdateCardUi();
+      try {
+        window.PsiAndroid.downloadAndInstallUpdate(phiUpdate.apkUrl, phiUpdate.sha256 || '');
+      } catch (e) {
+        phiUpdate.downloading = false;
+        phiUpdate.status = 'error';
+        phiUpdate.message = e?.message || String(e);
+        syncUpdateCardUi();
+      }
+    });
+    document.getElementById('phiInstallUpdateBtn')?.addEventListener('click', () => {
+      if (!window.PsiAndroid || typeof window.PsiAndroid.installDownloadedUpdate !== 'function') return;
+      try {
+        window.PsiAndroid.installDownloadedUpdate();
+      } catch (e) {
+        phiUpdate.status = 'error';
+        phiUpdate.message = e?.message || String(e);
+        syncUpdateCardUi();
+      }
+    });
+  }
+
+  window.__onPhiUpdateCheck = (payload) => {
+    const p = payload || {};
+    phiUpdate.checking = false;
+    if (p.installedVersion) phiUpdate.installedVersion = String(p.installedVersion);
+    if (p.installedCode) phiUpdate.installedCode = Number(p.installedCode) || phiUpdate.installedCode;
+    if (p.ok) {
+      if (p.updateAvailable) {
+        phiUpdate.available = true;
+        phiUpdate.latestVersion = String(p.latestVersion || '');
+        phiUpdate.latestCode = Number(p.latestCode) || 0;
+        phiUpdate.apkUrl = String(p.apkUrl || '');
+        phiUpdate.sha256 = String(p.sha256 || '');
+        phiUpdate.notes = String(p.notes || '');
+        phiUpdate.status = 'available';
+        phiUpdate.message = '';
+        toast(`Phi v${phiUpdate.latestVersion} is available — open Settings to update`);
+      } else {
+        phiUpdate.available = false;
+        phiUpdate.status = 'latest';
+        phiUpdate.message = p.message || `You're on the latest version (v${phiUpdate.installedVersion})`;
+        if (phiUpdate.manual) toast(phiUpdate.message);
+      }
+    } else {
+      phiUpdate.available = false;
+      phiUpdate.status = 'error';
+      phiUpdate.message = p.error || 'Could not check for updates.';
+      if (phiUpdate.manual) toast(phiUpdate.message);
+    }
+    phiUpdate.manual = false;
+    syncUpdateCardUi();
+  };
+
+  window.__onPhiUpdateProgress = (pct, done, total, status, message) => {
+    phiUpdate.progressPct = Number(pct) || 0;
+    phiUpdate.doneBytes = Number(done) || 0;
+    phiUpdate.totalBytes = Number(total) || 0;
+    phiUpdate.status = String(status || 'downloading');
+    phiUpdate.message = String(message || '');
+    if (phiUpdate.status === 'error' || phiUpdate.status === 'permission_required' || phiUpdate.status === 'installing') {
+      phiUpdate.downloading = false;
+      if (phiUpdate.status === 'error' || phiUpdate.status === 'permission_required') {
+        toast(phiUpdate.message || 'Update interrupted');
+      }
+    }
+    syncUpdateCardUi();
+  };
+
   (async function init() {
-    applyTheme(state.theme);
+    applyTheme(state.themeName, state.themeMode, state.fluidAnim);
     try {
       const hash = window.location.hash || '';
       if (hash.includes('access_token=')) {
@@ -5599,6 +6430,13 @@
       }
       refreshSystemAndLibrary().catch(() => {});
       await renderHome();
+      if (isPhiAndroidUpdaterAvailable()) {
+        syncInstalledVersionFromBridge();
+        const lastCheck = Number(localStorage.getItem(PHI_UPDATE_CHECK_KEY) || 0);
+        if (!lastCheck || (Date.now() - lastCheck > 24 * 60 * 60 * 1000)) {
+          setTimeout(() => triggerPhiUpdateCheck(false), 3500);
+        }
+      }
     } catch (err) {
       root.innerHTML = `<div class="empty-state"><h3>Startup Error</h3><p>${esc(err.message)}</p></div>`;
     }

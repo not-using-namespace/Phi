@@ -29,6 +29,8 @@ public final class ComicDownloadManager {
     }
 
     private static final long MIN_FREE_BYTES = 5L * 1024L * 1024L;
+    private static final int MAX_CONCURRENT_CHAPTERS = 3;
+    private static final int PAGES_PER_CHAPTER = 4;
     private static final Pattern SAFE_SLUG = Pattern.compile("[^a-z0-9_-]+");
 
     private final Path projectRoot;
@@ -73,16 +75,16 @@ public final class ComicDownloadManager {
         this.mangaPill = mangaPill;
         this.mangaDex = mangaDex;
 
-        this.chapterPool = Executors.newFixedThreadPool(2, r -> {
+        this.chapterPool = Executors.newFixedThreadPool(MAX_CONCURRENT_CHAPTERS, r -> {
             Thread t = new Thread(r, "psi-comic-dl-ch");
             t.setDaemon(true);
-            t.setPriority(Math.max(Thread.MIN_PRIORITY, Thread.NORM_PRIORITY - 2));
+            t.setPriority(Math.max(Thread.MIN_PRIORITY, Thread.NORM_PRIORITY - 1));
             return t;
         });
-        this.pagePool = Executors.newFixedThreadPool(4, r -> {
+        this.pagePool = Executors.newFixedThreadPool(MAX_CONCURRENT_CHAPTERS * PAGES_PER_CHAPTER, r -> {
             Thread t = new Thread(r, "psi-comic-dl-pg");
             t.setDaemon(true);
-            t.setPriority(Math.max(Thread.MIN_PRIORITY, Thread.NORM_PRIORITY - 2));
+            t.setPriority(Math.max(Thread.MIN_PRIORITY, Thread.NORM_PRIORITY - 1));
             return t;
         });
 
@@ -700,7 +702,7 @@ public final class ComicDownloadManager {
     private void dispatchLoop() {
         while (running) {
             try {
-                if (queuePaused || activeWorkers.get() >= 2) {
+                if (queuePaused || activeWorkers.get() >= MAX_CONCURRENT_CHAPTERS) {
                     synchronized (this) { wait(350L); }
                     continue;
                 }
@@ -780,64 +782,123 @@ public final class ComicDownloadManager {
                 throw new IOException("Source returned 0 pages for Ch." + Json.str(job, "chapter"));
             }
 
+            long startFree = vol.rootDir().toFile().getUsableSpace();
+            if (startFree > 0 && startFree < MIN_FREE_BYTES) {
+                throw new IOException("Storage full (< 5 MB left on " + vol.label() + ")");
+            }
+
             List<String> pageFiles = new ArrayList<>(Collections.nCopies(rawPages.size(), ""));
             job.put("totalPages", rawPages.size());
             AtomicInteger done = new AtomicInteger(0);
             AtomicLong bytes = new AtomicLong(0L);
-            Semaphore pageSem = new Semaphore(3);
-            List<Future<?>> futures = new ArrayList<>(rawPages.size());
+            List<String> currentRawPages = new ArrayList<>(rawPages.size());
+            for (Object rp : rawPages) currentRawPages.add(Json.str(rp));
 
-            for (int i = 0; i < rawPages.size(); i++) {
-                final int idx = i;
-                final String pageRef = Json.str(rawPages.get(i));
-                futures.add(pagePool.submit(() -> {
-                    pageSem.acquire();
-                    try {
+            List<Integer> pending = new ArrayList<>(currentRawPages.size());
+            for (int i = 0; i < currentRawPages.size(); i++) pending.add(i);
+
+            String firstFailureMsg = null;
+            for (int pass = 0; pass < 2 && !pending.isEmpty(); pass++) {
+                if (pass == 1) {
+                    if (cancelledIds.contains(jobId) || queuePaused || (wifiOnly && !isWifiConnected())) break;
+                    try { Thread.sleep(450L); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); break; }
+                }
+                List<Integer> failedThisPass = Collections.synchronizedList(new ArrayList<>());
+                java.util.concurrent.atomic.AtomicReference<String> passErr = new java.util.concurrent.atomic.AtomicReference<>(null);
+                java.util.concurrent.atomic.AtomicBoolean tokenRefreshed = new java.util.concurrent.atomic.AtomicBoolean(false);
+                ExecutorCompletionService<Void> ecs = new ExecutorCompletionService<>(pagePool);
+
+                int nextIdx = 0;
+                int inFlight = 0;
+                while (nextIdx < pending.size() || inFlight > 0) {
+                    while (inFlight < PAGES_PER_CHAPTER && nextIdx < pending.size()) {
                         if (cancelledIds.contains(jobId) || queuePaused || (wifiOnly && !isWifiConnected())) {
-                            return null;
+                            nextIdx = pending.size();
+                            break;
                         }
-                        // Resume shortcut: skip already-downloaded valid page file
-                        String existingFn = findExistingPageFile(chDir, idx + 1);
-                        if (existingFn != null) {
-                            long sz = Files.size(chDir.resolve(existingFn));
-                            if (sz > 512L) {
-                                pageFiles.set(idx, existingFn);
-                                bytes.addAndGet(sz);
+                        final int idx = pending.get(nextIdx++);
+                        inFlight++;
+                        ecs.submit(() -> {
+                            try {
+                                if (cancelledIds.contains(jobId) || queuePaused || (wifiOnly && !isWifiConnected())) {
+                                    return null;
+                                }
+                                String existingFn = findExistingPageFile(chDir, idx + 1);
+                                if (existingFn != null) {
+                                    long sz = Files.size(chDir.resolve(existingFn));
+                                    if (sz >= 12L) {
+                                        pageFiles.set(idx, existingFn);
+                                        bytes.addAndGet(sz);
+                                        int d = done.incrementAndGet();
+                                        job.put("donePages", d);
+                                        job.put("bytes", bytes.get());
+                                        job.put("percent", Math.min(99, (d * 100) / currentRawPages.size()));
+                                        return null;
+                                    }
+                                }
+                                if (idx > 0 && idx % 20 == 0) {
+                                    long free = vol.rootDir().toFile().getUsableSpace();
+                                    if (free > 0 && free < MIN_FREE_BYTES) {
+                                        throw new IOException("Storage full (< 5 MB left on " + vol.label() + ")");
+                                    }
+                                }
+
+                                String pageRef = currentRawPages.get(idx);
+                                String[] targetInfo = resolvePageTarget(pageRef);
+                                if (!targetInfo[0].startsWith("http://") && !targetInfo[0].startsWith("https://")) {
+                                    if (tokenRefreshed.compareAndSet(false, true)) {
+                                        Map<String, Object> refreshed = switch (source) {
+                                            case "weebcentral" -> weebCentral.pages(chId);
+                                            case "mangapill" -> mangaPill.pages(chId);
+                                            case "mangadex" -> mangaDex.pages(chId, dataSaver);
+                                            default -> atsu.pages(chId);
+                                        };
+                                        List<Object> rps = Json.asList(refreshed.get("pages"));
+                                        if (rps.size() == currentRawPages.size()) {
+                                            for (int r = 0; r < rps.size(); r++) {
+                                                currentRawPages.set(r, Json.str(rps.get(r)));
+                                            }
+                                            pageRef = currentRawPages.get(idx);
+                                            targetInfo = resolvePageTarget(pageRef);
+                                        }
+                                    }
+                                    if (!targetInfo[0].startsWith("http://") && !targetInfo[0].startsWith("https://")) {
+                                        throw new IOException("Expired page proxy token on page " + (idx + 1));
+                                    }
+                                }
+
+                                DownloadedImage img = fetchImageWithRetry(targetInfo[0], targetInfo[1], targetInfo[2], 3);
+                                String fileName = String.format(Locale.ROOT, "page_%04d.%s", idx + 1, img.ext());
+                                Path finalPath = chDir.resolve(fileName);
+                                Path tmpPath = chDir.resolve(fileName + ".tmp");
+                                Files.write(tmpPath, img.bytes());
+                                try {
+                                    Files.move(tmpPath, finalPath, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                                } catch (IOException moveEx) {
+                                    Files.move(tmpPath, finalPath, StandardCopyOption.REPLACE_EXISTING);
+                                }
+                                pageFiles.set(idx, fileName);
+                                bytes.addAndGet(img.bytes().length);
                                 int d = done.incrementAndGet();
                                 job.put("donePages", d);
                                 job.put("bytes", bytes.get());
-                                job.put("percent", Math.min(99, (d * 100) / rawPages.size()));
-                                return null;
+                                job.put("percent", Math.min(99, (d * 100) / currentRawPages.size()));
+                            } catch (Exception pageEx) {
+                                failedThisPass.add(idx);
+                                String pm = pageEx.getMessage() != null ? pageEx.getMessage() : pageEx.toString();
+                                passErr.compareAndSet(null, "Page " + (idx + 1) + ": " + pm);
                             }
-                        }
-
-                        long free = vol.rootDir().toFile().getUsableSpace();
-                        if (free > 0 && free < MIN_FREE_BYTES) {
-                            throw new IOException("Storage full (< 5 MB left on " + vol.label() + ")");
-                        }
-
-                        String[] targetInfo = resolvePageTarget(pageRef);
-                        DownloadedImage img = fetchImageWithRetry(targetInfo[0], targetInfo[1], targetInfo[2], 2);
-                        String fileName = String.format(Locale.ROOT, "page_%04d.%s", idx + 1, img.ext());
-                        Files.write(chDir.resolve(fileName), img.bytes());
-                        pageFiles.set(idx, fileName);
-                        bytes.addAndGet(img.bytes().length);
-                        int d = done.incrementAndGet();
-                        job.put("donePages", d);
-                        job.put("bytes", bytes.get());
-                        job.put("percent", Math.min(99, (d * 100) / rawPages.size()));
-                    } finally {
-                        pageSem.release();
+                            return null;
+                        });
                     }
-                    return null;
-                }));
-            }
-
-            try {
-                for (Future<?> f : futures) f.get();
-            } catch (Exception e) {
-                for (Future<?> f : futures) f.cancel(true);
-                throw e;
+                    if (inFlight > 0) {
+                        Future<Void> finished = ecs.take();
+                        inFlight--;
+                        try { finished.get(); } catch (Exception ignored) {}
+                    }
+                }
+                pending = failedThisPass;
+                if (passErr.get() != null) firstFailureMsg = passErr.get();
             }
 
             if (cancelledIds.contains(jobId) || queuePaused || (wifiOnly && !isWifiConnected())) {
@@ -852,8 +913,11 @@ public final class ComicDownloadManager {
             for (String fn : pageFiles) {
                 if (fn != null && !fn.isEmpty()) finalFiles.add(fn);
             }
-            if (finalFiles.size() != rawPages.size()) {
-                throw new IOException("Incomplete chapter (" + finalFiles.size() + "/" + rawPages.size() + " pages)");
+            if (finalFiles.size() != currentRawPages.size()) {
+                job.put("donePages", finalFiles.size());
+                job.put("bytes", bytes.get());
+                throw new IOException("Incomplete chapter (" + finalFiles.size() + "/" + currentRawPages.size() + " pages)"
+                    + (firstFailureMsg != null ? " — " + firstFailureMsg : ""));
             }
 
             job.put("pageFiles", finalFiles);
@@ -895,34 +959,99 @@ public final class ComicDownloadManager {
 
     private static DownloadedImage fetchImageWithRetry(String url, String referer, String origin, int retries) throws IOException {
         IOException last = null;
+        long[] backoffs = { 250L, 650L, 1400L, 2200L };
         for (int i = 0; i <= retries; i++) {
             HttpURLConnection conn = null;
+            boolean closeOnError = false;
+            long retryAfterMs = 0L;
             try {
                 String ua = url.contains("atsu.moe") ? HttpSupport.APP_UA : HttpSupport.BROWSER_UA;
-                conn = HttpSupport.openFollowingRedirects(url, "GET", ua, referer, origin, null, Duration.ofSeconds(18));
+                conn = HttpSupport.openFollowingRedirects(url, "GET", ua, referer, origin, null, Duration.ofSeconds(15));
                 int code = conn.getResponseCode();
-                if (code >= 400) throw new IOException("HTTP " + code + " fetching page");
                 String ct = conn.getContentType();
-                try (InputStream in = conn.getInputStream()) {
-                    byte[] data = in != null ? HttpSupport.readAll(in) : new byte[0];
-                    if (data.length < 200) throw new IOException("Image response too small (" + data.length + " bytes)");
-                    if (ct != null && ct.toLowerCase(Locale.ROOT).contains("text/html")) {
-                        String sample = new String(data, 0, Math.min(data.length, 4096), StandardCharsets.UTF_8);
-                        String fg = NetworkCompatManager.detectFortiGuardSignature(conn.getHeaderFields(), HttpSupport.hostOf(url), sample, ct);
-                        if (fg != null) throw new IOException(fg);
-                        String cf = NetworkCompatManager.detectBotProtection(conn.getHeaderFields(), HttpSupport.hostOf(url), sample, code);
-                        if (cf != null) throw new IOException(cf);
-                        throw new IOException("Unsupported format: received HTML instead of image");
+                int cl = conn.getContentLength();
+                if (code >= 400) {
+                    closeOnError = true;
+                    String errBody = "";
+                    try (InputStream es = conn.getErrorStream()) {
+                        if (es != null) {
+                            byte[] eb = HttpSupport.readAll(es, 4096);
+                            errBody = new String(eb, 0, Math.min(eb.length, 4096), StandardCharsets.UTF_8);
+                        }
+                    } catch (IOException ignored) {}
+                    String fg = NetworkCompatManager.detectFortiGuardSignature(conn.getHeaderFields(), HttpSupport.hostOf(url), errBody, ct);
+                    if (fg != null) throw new NonRetryableImageException(fg);
+                    String cf = NetworkCompatManager.detectBotProtection(conn.getHeaderFields(), HttpSupport.hostOf(url), errBody, code);
+                    if (cf != null) throw new NonRetryableImageException(cf);
+                    if (code == 429 || code == 503) {
+                        retryAfterMs = parseRetryAfterMs(conn.getHeaderField("Retry-After"));
                     }
-                    return new DownloadedImage(data, guessExt(url, ct));
+                    if (code == 404 || code == 410 || (code == 403 && !url.contains("mangadex"))) {
+                        throw new NonRetryableImageException("HTTP " + code + " fetching page");
+                    }
+                    throw new IOException("HTTP " + code + " fetching page");
                 }
+                byte[] data;
+                try (InputStream in = conn.getInputStream()) {
+                    data = in != null ? HttpSupport.readAll(in, cl) : new byte[0];
+                }
+                if (cl > 0 && data.length < cl) {
+                    closeOnError = true;
+                    throw new IOException("Truncated image response (" + data.length + "/" + cl + " bytes)");
+                }
+                if (data.length == 0) {
+                    closeOnError = true;
+                    throw new IOException("Empty image response (0 bytes)");
+                }
+                String ctLow = ct == null ? "" : ct.toLowerCase(Locale.ROOT);
+                if (ctLow.contains("text/html") || ctLow.contains("application/xhtml")) {
+                    closeOnError = true;
+                    String sample = new String(data, 0, Math.min(data.length, 4096), StandardCharsets.UTF_8);
+                    String fg = NetworkCompatManager.detectFortiGuardSignature(conn.getHeaderFields(), HttpSupport.hostOf(url), sample, ct);
+                    if (fg != null) throw new NonRetryableImageException(fg);
+                    String cf = NetworkCompatManager.detectBotProtection(conn.getHeaderFields(), HttpSupport.hostOf(url), sample, code);
+                    if (cf != null) throw new NonRetryableImageException(cf);
+                    throw new NonRetryableImageException("Unsupported format: received HTML instead of image");
+                }
+                boolean validMagic = HttpSupport.hasImageMagic(data, data.length);
+                boolean validImgMime = ctLow.startsWith("image/");
+                if (!validMagic && !(validImgMime && data.length >= 12)) {
+                    closeOnError = true;
+                    throw new IOException("Invalid image response (" + data.length + " bytes, " + (ctLow.isEmpty() ? "unknown type" : ctLow) + ")");
+                }
+                return new DownloadedImage(data, guessExt(url, ct, data));
+            } catch (NonRetryableImageException nre) {
+                closeOnError = true;
+                throw nre;
             } catch (IOException e) {
+                closeOnError = true;
                 last = e;
+                if (i < retries) {
+                    long delay = retryAfterMs > 0L ? retryAfterMs : backoffs[Math.min(i, backoffs.length - 1)];
+                    try { Thread.sleep(delay); } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        throw e;
+                    }
+                }
             } finally {
-                if (conn != null) conn.disconnect();
+                if (closeOnError && conn != null) conn.disconnect();
             }
         }
         throw last != null ? last : new IOException("Failed to fetch image");
+    }
+
+    private static final class NonRetryableImageException extends IOException {
+        NonRetryableImageException(String msg) { super(msg); }
+    }
+
+    private static long parseRetryAfterMs(String header) {
+        if (header == null || header.isBlank()) return 0L;
+        try {
+            long sec = Long.parseLong(header.trim());
+            return Math.min(4000L, Math.max(250L, sec * 1000L));
+        } catch (NumberFormatException ignored) {
+            return 0L;
+        }
     }
 
     private static String[] resolvePageTarget(String pageRef) {
@@ -953,7 +1082,7 @@ public final class ComicDownloadManager {
 
     private static String findExistingPageFile(Path chDir, int oneBasedIdx) {
         String prefix = String.format(Locale.ROOT, "page_%04d.", oneBasedIdx);
-        for (String ext : new String[]{ "jpg", "webp", "png", "jpeg", "gif" }) {
+        for (String ext : new String[]{ "jpg", "webp", "avif", "png", "jpeg", "gif" }) {
             if (Files.isRegularFile(chDir.resolve(prefix + ext))) {
                 return prefix + ext;
             }
@@ -961,18 +1090,27 @@ public final class ComicDownloadManager {
         return null;
     }
 
-    private static String guessExt(String url, String ct) {
+    private static String guessExt(String url, String ct, byte[] data) {
         if (ct != null) {
             String c = ct.toLowerCase(Locale.ROOT);
             if (c.contains("webp")) return "webp";
+            if (c.contains("avif")) return "avif";
             if (c.contains("png")) return "png";
             if (c.contains("gif")) return "gif";
             if (c.contains("jpeg") || c.contains("jpg")) return "jpg";
+        }
+        if (data != null && data.length >= 12) {
+            if (data[0] == 'R' && data[1] == 'I' && data[2] == 'F' && data[3] == 'F'
+                    && data[8] == 'W' && data[9] == 'E' && data[10] == 'B' && data[11] == 'P') return "webp";
+            if (data[4] == 'f' && data[5] == 't' && data[6] == 'y' && data[7] == 'p') return "avif";
+            if ((data[0] & 0xFF) == 0x89 && data[1] == 'P' && data[2] == 'N' && data[3] == 'G') return "png";
+            if (data[0] == 'G' && data[1] == 'I' && data[2] == 'F') return "gif";
         }
         String lower = url.toLowerCase(Locale.ROOT);
         int q = lower.indexOf('?');
         if (q >= 0) lower = lower.substring(0, q);
         if (lower.endsWith(".webp")) return "webp";
+        if (lower.endsWith(".avif")) return "avif";
         if (lower.endsWith(".png")) return "png";
         if (lower.endsWith(".gif")) return "gif";
         return "jpg";
@@ -1004,7 +1142,7 @@ public final class ComicDownloadManager {
     }
 
     private static String shortTag(String raw) {
-        int h = Math.abs((raw == null ? "" : raw).hashCode());
+        int h = (raw == null ? "" : raw).hashCode() & 0x7fffffff;
         return Integer.toString(h, 36);
     }
 
