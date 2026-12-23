@@ -3800,3 +3800,88 @@ html body .m3-dl-sub.is-done {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+
+/* ==========================================================================
+   Visual Effects / Performance Mode (Auto-enabled on Android 12 or lower)
+   ========================================================================== */
+.perf-mode-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.perf-mode-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.perf-mode-meta strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.perf-mode-meta small {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
+
+/* Always allow smooth dual-axis scroll inside horizontal carousels */
+html body .rail,
+html body .sched-week-bar,
+html body .chip-group {
+  touch-action: pan-x pan-y;
+}
+
+/* Optimized mode: disable expensive live Gaussian blurs & full-screen gradient repaints */
+html[data-perf-mode="lite"] body {
+  background: var(--bg) !important;
+}
+
+html[data-perf-mode="lite"] body .topbar,
+html[data-perf-mode="lite"] body .mobile-bottom-nav,
+html[data-perf-mode="lite"] body .reader-top-pill,
+html[data-perf-mode="lite"] body .reader-side-dock,
+html[data-perf-mode="lite"] body .reader-hint-pill,
+html[data-perf-mode="lite"] body .search-suggestions {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-perf-mode="lite"] body .topbar {
+  background: var(--bg-elevated) !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25) !important;
+}
+
+html[data-perf-mode="lite"] body .mobile-bottom-nav {
+  background: var(--bg-elevated) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.38) !important;
+}
+
+html[data-perf-mode="lite"] body .reader-top-pill,
+html[data-perf-mode="lite"] body .reader-side-dock {
+  background: var(--bg-elevated) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38) !important;
+}
+
+html[data-perf-mode="lite"] body .reader-hint-pill {
+  background: rgba(29, 78, 216, 0.92) !important;
+}
+
+html[data-perf-mode="lite"] body .detail-blur-bg {
+  filter: none !important;
+  opacity: 0.2 !important;
+  transform: none !important;
+}
+
+html[data-perf-mode="lite"] .modal-dialog::backdrop {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: rgba(0, 0, 0, 0.72) !important;
+}

@@ -1134,7 +1134,14 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
-html, body {
+html {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  overflow-x: clip;
+}
+
+body {
   margin: 0;
   padding: 0;
   background: radial-gradient(circle at 12% 0%, var(--glow-1), transparent 40%),
@@ -1143,7 +1150,7 @@ html, body {
   color: var(--text);
   font-family: var(--font-sans);
   min-height: 100vh;
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 

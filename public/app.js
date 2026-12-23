@@ -639,7 +639,7 @@
     const cardHtml = `
       <button class="media-card" type="button" data-open-media="${payload}">
         <div class="media-thumb">
-          ${item.coverUrl ? `<img src="${esc(item.coverUrl)}" alt="${esc(item.title)}" loading="lazy">` : ''}
+          ${item.coverUrl ? `<img src="${esc(item.coverUrl)}" alt="${esc(item.title)}" loading="lazy" decoding="async">` : ''}
           <span class="badge-tl ${badgeClass}">${esc(label)}</span>
           ${score ? `<span class="badge-tr">${esc(score)}</span>` : ''}
           ${badgeLabel ? `<span class="badge-bl">${esc(badgeLabel)}</span>` : ''}
@@ -5659,6 +5659,19 @@
             <span class="phi-switch-track"></span>
           </span>
         </label>
+        <div class="perf-mode-block">
+          <div class="perf-mode-meta">
+            <strong>Visual Effects</strong>
+            <small id="perfModeHint">${esc(getPerfModeHintText())}</small>
+          </div>
+          <div class="theme-mode-seg" role="group" aria-label="Visual Effects Mode">
+            ${[['auto', 'Auto'], ['lite', 'Optimized'], ['full', 'Full']].map(([m, label]) => `
+              <button class="theme-mode-btn ${getStoredPerfMode() === m ? 'active' : ''}" type="button" data-perf-pick="${m}" aria-pressed="${getStoredPerfMode() === m}">
+                ${getStoredPerfMode() === m ? '✓ ' : ''}${label}
+              </button>
+            `).join('')}
+          </div>
+        </div>
       </div>
       <form id="settingsConfigForm">
         <div class="form-grid">
@@ -5761,6 +5774,21 @@
     });
     document.getElementById('fluidAnimToggle')?.addEventListener('change', (e) => {
       applyTheme(state.themeName, state.themeMode, Boolean(e.target.checked));
+    });
+    settingsModalBody.querySelectorAll('[data-perf-pick]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const picked = btn.dataset.perfPick || 'auto';
+        applyPerfMode(picked);
+        settingsModalBody.querySelectorAll('[data-perf-pick]').forEach((b) => {
+          const active = b.dataset.perfPick === picked;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
+          const lbl = b.dataset.perfPick === 'auto' ? 'Auto' : (b.dataset.perfPick === 'lite' ? 'Optimized' : 'Full');
+          b.textContent = (active ? '✓ ' : '') + lbl;
+        });
+        const hintEl = document.getElementById('perfModeHint');
+        if (hintEl) hintEl.textContent = getPerfModeHintText();
+      });
     });
 
     document.getElementById('settingsConfigForm').addEventListener('submit', async (e) => {
@@ -6410,7 +6438,67 @@
     syncUpdateCardUi();
   };
 
+  // ---------- Adaptive Performance Mode (Auto-optimizes Android 12 or lower) ----------
+  const PHI_PERF_MODE_KEY = 'phi_perf_mode';
+
+  function detectAndroidSdkInt() {
+    if (window.PsiAndroid && typeof window.PsiAndroid.getAndroidSdkInt === 'function') {
+      try {
+        const sdk = Number(window.PsiAndroid.getAndroidSdkInt());
+        if (sdk > 0) return sdk;
+      } catch (_) {}
+    }
+    return 0;
+  }
+
+  function isAndroid12OrLower() {
+    const sdk = detectAndroidSdkInt();
+    if (sdk > 0) return sdk <= 32;
+    const ua = navigator.userAgent || '';
+    const m = ua.match(/Android\s+(\d+)/i);
+    if (m) return Number(m[1]) <= 12;
+    return false;
+  }
+
+  function getStoredPerfMode() {
+    try {
+      const m = localStorage.getItem(PHI_PERF_MODE_KEY) || 'auto';
+      return ['auto', 'lite', 'full'].includes(m) ? m : 'auto';
+    } catch (_) {
+      return 'auto';
+    }
+  }
+
+  function getEffectivePerfMode(mode = getStoredPerfMode()) {
+    if (mode === 'lite') return 'lite';
+    if (mode === 'full') return 'full';
+    return isAndroid12OrLower() ? 'lite' : 'full';
+  }
+
+  function getPerfModeHintText() {
+    const mode = getStoredPerfMode();
+    const sdk = detectAndroidSdkInt();
+    if (mode === 'lite') return 'Optimized — disables heavy blurs for smoother scrolling.';
+    if (mode === 'full') return 'Full visuals — frosted glass blur & backdrops enabled.';
+    if (sdk > 0 && sdk <= 32) return `Auto (Android 12 or lower detected, API ${sdk}): Optimized for smoothness.`;
+    if (sdk >= 33) return `Auto (Android 13+ detected, API ${sdk}): Full visuals enabled.`;
+    return isAndroid12OrLower()
+      ? 'Auto (Android 12 or lower detected): Optimized for smoothness.'
+      : 'Auto: Full visuals enabled.';
+  }
+
+  function applyPerfMode(mode = getStoredPerfMode()) {
+    const safeMode = ['auto', 'lite', 'full'].includes(mode) ? mode : 'auto';
+    const eff = getEffectivePerfMode(safeMode);
+    document.documentElement.setAttribute('data-perf-mode', eff);
+    try {
+      localStorage.setItem(PHI_PERF_MODE_KEY, safeMode);
+    } catch (_) {}
+    return eff;
+  }
+
   (async function init() {
+    applyPerfMode();
     applyTheme(state.themeName, state.themeMode, state.fluidAnim);
     try {
       const hash = window.location.hash || '';

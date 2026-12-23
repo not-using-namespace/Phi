@@ -145,6 +145,16 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public int getAndroidSdkInt() {
+            return Build.VERSION.SDK_INT;
+        }
+
+        @JavascriptInterface
+        public boolean isLowApiDevice() {
+            return Build.VERSION.SDK_INT <= 32;
+        }
+
+        @JavascriptInterface
         public boolean isWifiConnected() {
             return checkWifiConnected();
         }
@@ -208,7 +218,7 @@ public final class MainActivity extends Activity {
 
             webView = new WebView(this);
             webView.setBackgroundColor(Color.parseColor("#140f0a"));
-            webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            webView.setLayerType(View.LAYER_TYPE_NONE, null);
 
             WebSettings ws = webView.getSettings();
             ws.setJavaScriptEnabled(true);
@@ -222,7 +232,7 @@ public final class MainActivity extends Activity {
             ws.setBuiltInZoomControls(false);
             ws.setDisplayZoomControls(false);
             ws.setSupportMultipleWindows(false);
-            ws.setOffscreenPreRaster(true);
+            ws.setOffscreenPreRaster(Build.VERSION.SDK_INT >= 33);
             ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
 
             webView.addJavascriptInterface(new PsiAndroidBridge(), "PsiAndroid");
