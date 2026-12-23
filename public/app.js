@@ -16,6 +16,8 @@
   const readerChaptersBody = document.getElementById('readerChaptersBody');
   const readerSettingsDialog = document.getElementById('readerSettingsDialog');
   const readerSettingsBody = document.getElementById('readerSettingsBody');
+  const mangaDownloadDialog = document.getElementById('mangaDownloadDialog');
+  const mangaDownloadBody = document.getElementById('mangaDownloadBody');
 
   function loadReaderPrefs() {
     const defaults = {
@@ -81,6 +83,11 @@
     mangaDetail: null,
     mangaChapters: [],
     mangaScanlators: [],
+    comicDownloads: null,
+    offlineExpandedKeys: new Set(),
+    dlPollTimer: null,
+    dlLastSig: '',
+    netCompatCacheGen: 0,
     detailGroupFilter: '',
     reader: {
       loadSeq: 0,
@@ -167,6 +174,7 @@
       state.hls.destroy();
       state.hls = null;
     }
+    state.watch.fallbackLocked = false;
     stopAutoScroll();
     stopScheduleClock();
     document.body.classList.remove('reader-immersive');
@@ -184,9 +192,17 @@
   function updateEngineBadge() {
     const dot = document.getElementById('engineDot');
     const txt = document.getElementById('engineBadgeText');
+    const btn = document.getElementById('openSettingsBtn');
+    const nc = state.system?.netCompat;
+    const gwActive = Boolean(nc?.gatewayActive);
     if (txt) txt.textContent = 'Settings';
+    if (btn) {
+      btn.title = gwActive
+        ? `Phi Settings · Approved Gateway Active (${nc.gatewayLabel || 'Gateway'})`
+        : 'Phi Settings';
+    }
     if (!dot || !state.system) return;
-    dot.style.background = '#10b981';
+    dot.style.background = gwActive ? '#f59e0b' : '#10b981';
   }
 
   async function refreshSystemAndLibrary() {
@@ -495,7 +511,7 @@
     destroyPlayer();
 
     if (!state.homeData || forceRefresh) {
-      root.innerHTML = `<div class="loading-screen"><div class="spinner"></div><p>Loading trending anime, manhwa &amp; manga...</p></div>`;
+      root.innerHTML = `<div class="loading-screen"><img class="loading-gif" src="/loading.gif" alt="Loading..."><p>Loading trending anime, manhwa &amp; manga...</p></div>`;
       try {
         state.homeData = await api(forceRefresh ? '/api/home?refresh=1' : '/api/home');
         state.library = state.homeData.library || state.library;
@@ -517,12 +533,13 @@
       ${isOffline ? `
       <div class="offline-banner">
         <div>
-          <strong>Connection unavailable</strong>
-          <span>${hasAnyCatalog ? 'Showing cached catalog & saved library.' : 'Turn on Wi-Fi or Mobile Data to load live titles.'}</span>
+          <strong>Connection restricted or unavailable on this network</strong>
+          <span>${hasAnyCatalog ? 'Your library, downloaded content, and cached catalog remain accessible.' : 'Your library and downloaded content remain accessible. Check connectivity or open FortiGuard diagnostics.'}</span>
         </div>
         <div class="btn-row">
           <button class="btn btn-sm btn-primary" id="retryHomeBtn" type="button">↻ Retry</button>
           <button class="btn btn-sm" id="offlineGoDlBtn" type="button">Offline</button>
+          <button class="btn btn-sm" id="offlineOpenFgBtn" type="button">FortiGuard</button>
         </div>
       </div>` : ''}
       ${!hasAnyCatalog ? `
@@ -620,6 +637,7 @@
     document.getElementById('retryHomeBtn')?.addEventListener('click', () => safeRun(() => renderHome(true)));
     document.getElementById('emptyRetryHomeBtn')?.addEventListener('click', () => safeRun(() => renderHome(true)));
     document.getElementById('offlineGoDlBtn')?.addEventListener('click', () => navigate('downloaded'));
+    document.getElementById('offlineOpenFgBtn')?.addEventListener('click', () => openFortiGuardModal());
 
     if (state.homeData?.stale && !forceRefresh && !state.homeRefreshing) {
       state.homeRefreshing = true;
@@ -659,7 +677,7 @@
     setNavActive('anime');
     topbar.classList.remove('reader-hidden');
     destroyPlayer();
-    root.innerHTML = `<div class="loading-screen"><div class="spinner"></div><p>Loading anime catalog...</p></div>`;
+    root.innerHTML = `<div class="loading-screen"><img class="loading-gif" src="/loading.gif" alt="Loading..."><p>Loading anime catalog...</p></div>`;
     const data = await api(`/api/anime/trending?sort=${encodeURIComponent(sort)}&page=${page}`);
     const items = data.items || [];
     root.innerHTML = `
@@ -700,7 +718,7 @@
       mangapill: 'Server 3',
       mangadex: 'Server 4',
     };
-    root.innerHTML = `<div class="loading-screen"><div class="spinner"></div><p>Loading ${esc(type)} catalog from ${esc(sourceLabels[state.mangaSource] || state.mangaSource)}...</p></div>`;
+    root.innerHTML = `<div class="loading-screen"><img class="loading-gif" src="/loading.gif" alt="Loading..."><p>Loading ${esc(type)} catalog from ${esc(sourceLabels[state.mangaSource] || state.mangaSource)}...</p></div>`;
 
     const data = await api(`/api/manga/browse?source=${encodeURIComponent(state.mangaSource)}&type=${encodeURIComponent(type)}&sort=${encodeURIComponent(sort)}&page=${page}&q=${encodeURIComponent(query)}`);
     const items = data.items || [];
@@ -758,7 +776,7 @@
     topbar.classList.remove('reader-hidden');
     destroyPlayer();
     setNavActive(scope === 'anime' || scope === 'manga' || scope === 'manhwa' ? scope : '');
-    root.innerHTML = `<div class="loading-screen"><div class="spinner"></div><p>Searching "${esc(q)}"...</p></div>`;
+    root.innerHTML = `<div class="loading-screen"><img class="loading-gif" src="/loading.gif" alt="Loading..."><p>Searching "${esc(q)}"...</p></div>`;
 
     const wantAnime = scope === 'all' || scope === 'anime';
     const wantComics = scope !== 'anime';
@@ -848,7 +866,7 @@
     setNavActive('anime');
     topbar.classList.remove('reader-hidden');
     destroyPlayer();
-    root.innerHTML = `<div class="loading-screen"><div class="spinner"></div><p>Loading episodes for "${esc(meta.title)}"...</p></div>`;
+    root.innerHTML = `<div class="loading-screen"><img class="loading-gif" src="/loading.gif" alt="Loading..."><p>Loading episodes for "${esc(meta.title)}"...</p></div>`;
 
     const params = new URLSearchParams();
     if (meta.miruroId) params.set('id', meta.miruroId);
@@ -1007,6 +1025,7 @@
                 <button class="btn btn-sm btn-cyan" id="launchMpvBtn" type="button" style="display:none">External</button>
               </div>
             </div>
+            <div id="watchSourceDiag"></div>
           </div>
 
           <div class="detail-panel">
@@ -1174,6 +1193,79 @@
     ov.innerHTML = `${showSpinner ? '<div class="spinner"></div>' : ''}<p>${esc(message)}</p>`;
   }
 
+  function reportSourceFailureAsync(payload) {
+    try {
+      fetch('/api/netcompat/source/report-failure', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload || {}),
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
+  function renderNoPlayableSourcesHtml(data, retryBtnId = 'retrySourcesBtn', offlineBtnId = 'emptyOfflineBtn', fgBtnId = 'emptyFgBtn') {
+    const unavailable = data?.unavailableSources || [];
+    const labels = [...new Set(unavailable.map((u) => u.label || u.category).filter(Boolean))];
+    if (!labels.length && data?.primaryLabel) labels.push(data.primaryLabel);
+    const hasFgEvidence = unavailable.some((u) => u.category === 'POSSIBLE_FILTERING');
+    return `
+      <div class="no-sources-box">
+        <h3>No playable sources available</h3>
+        <p>${esc(data?.emptyMessage || 'All registered sources are currently unavailable on this network. A network restriction, provider outage or connection problem may be responsible.')}</p>
+        ${labels.length ? `<div class="no-sources-pills">${labels.slice(0, 5).map((l) => `<span class="fg-badge ${hasFgEvidence && /restriction/i.test(l) ? 'warn' : 'err'}">${esc(l)}</span>`).join('')}</div>` : ''}
+        ${data?.primaryReason ? `<p style="font-size:11.5px;color:var(--text-dim)">${esc(data.primaryReason)}</p>` : ''}
+        <div class="btn-row" style="justify-content:center;margin-top:8px">
+          <button class="btn btn-sm btn-primary" id="${retryBtnId}" type="button">↻ Retry</button>
+          <button class="btn btn-sm" id="${offlineBtnId}" type="button">Offline Library</button>
+          <button class="btn btn-sm" id="${fgBtnId}" type="button">FortiGuard Diagnostics</button>
+        </div>
+        ${unavailable.length ? `
+          <details class="source-diag-note" style="text-align:left;margin-top:12px">
+            <summary>${unavailable.length} unavailable source${unavailable.length === 1 ? '' : 's'} — View diagnostics</summary>
+            <ul class="source-diag-list">
+              ${unavailable.slice(0, 12).map((u) => `<li><strong>${esc(shortServerName(u.server || u.provider || u.host))}</strong> (${esc(u.label || u.category)}): ${esc(u.reason || 'Unavailable')}</li>`).join('')}
+            </ul>
+          </details>` : ''}
+      </div>
+    `;
+  }
+
+  function renderWatchSourceDiag(unavailable) {
+    const mount = document.getElementById('watchSourceDiag');
+    if (!mount) return;
+    const list = (unavailable || []).filter(Boolean);
+    if (!list.length) {
+      mount.innerHTML = '';
+      return;
+    }
+    mount.innerHTML = `
+      <details class="source-diag-note">
+        <summary>${list.length} unavailable mirror${list.length === 1 ? '' : 's'} hidden from selector — View diagnostics</summary>
+        <ul class="source-diag-list">
+          ${list.slice(0, 12).map((u) => `<li><strong>${esc(shortServerName(u.server || u.provider || u.host))}</strong> (${esc(u.label || u.category || 'Unavailable')}): ${esc(u.reason || '')}</li>`).join('')}
+        </ul>
+      </details>
+    `;
+  }
+
+  function showWatchNoPlayableOverlay(data) {
+    const ov = document.getElementById('videoOverlay');
+    if (!ov) return;
+    ov.style.display = 'flex';
+    ov.innerHTML = renderNoPlayableSourcesHtml(data, 'watchRetrySourcesBtn', 'watchOfflineBtn', 'watchFgBtn');
+    document.getElementById('watchRetrySourcesBtn')?.addEventListener('click', () => {
+      loadAnimeEpisode(state.watch.currentEp, { forceRetry: true, resumeTime: state.watch.resumeTime || 0 });
+    });
+    document.getElementById('watchOfflineBtn')?.addEventListener('click', () => navigate('downloaded'));
+    document.getElementById('watchFgBtn')?.addEventListener('click', () => openFortiGuardModal());
+    const serverSelect = document.getElementById('streamServerSelect');
+    if (serverSelect) {
+      serverSelect.innerHTML = `<option value="">No verified sources</option>`;
+      serverSelect.disabled = true;
+    }
+    renderWatchSourceDiag(data?.unavailableSources || []);
+  }
+
   async function loadAnimeEpisode(ep, opts = {}) {
     const w = state.watch;
     const mySeq = ++w.loadSeq;
@@ -1184,6 +1276,9 @@
     w.lastSavedTime = -1;
     w.duration = 0;
     w.triedServers = new Set();
+    w.fallbackLocked = false;
+    w.playerGen = (w.playerGen || 0) + 1;
+    w.bufferStallCount = 0;
     const epIdx = w.episodes.indexOf(w.currentEp);
     if (epIdx >= 0) {
       w.epRangeIdx = Math.floor(epIdx / 50);
@@ -1196,7 +1291,7 @@
     const cmdEl = document.getElementById('cliCmdText');
     if (cmdEl) cmdEl.textContent = buildPreviewCmd();
 
-    setPlayerOverlay(`Loading Episode ${ep} (${w.mode.toUpperCase()})...`, true);
+    setPlayerOverlay(opts.forceRetry ? `Retesting sources for Episode ${ep}...` : `Loading Episode ${ep} (${w.mode.toUpperCase()})...`, true);
     destroyPlayer();
 
     try {
@@ -1210,11 +1305,17 @@
           title: w.title,
           nth: String(w.searchIndex),
         });
+        if (opts.forceRetry) qs.set('forceRetry', '1');
         data = await api(`/api/anime/stream?${qs.toString()}`);
       }
       if (mySeq !== w.loadSeq || myRouteSeq !== state.routeSeq || state.route !== 'watch') return;
       if (data.mode) w.mode = data.mode;
       w.streamData = data;
+      if (data.noPlayableSources || !(data.streams || []).length) {
+        syncAudioModeSelect(data);
+        showWatchNoPlayableOverlay(data);
+        return;
+      }
       applyStreamDataToUi(data);
 
       await recordProgress({
@@ -1267,7 +1368,15 @@
         }, 1200);
       }
     } catch (err) {
-      setPlayerOverlay(`Could not load Episode ${ep}: ${err.message}`);
+      const m = err?.message || String(err);
+      const isFirewall = /FortiGuard|network firewall/i.test(m);
+      const is403 = /HTTP 403/i.test(m) && !isFirewall;
+      const restricted = /UnknownHost|ConnectException|SocketTimeout|SSL|FortiGuard|network firewall|restricted/i.test(m);
+      setPlayerOverlay(is403
+        ? `Access denied by provider (HTTP 403). This was not identified as FortiGuard filtering. Your library and downloaded content remain accessible. (${sanitizeClientDiagText(m)})`
+        : (restricted
+          ? `Connection restricted or unavailable on this network. Your library and downloaded content remain accessible. (${sanitizeClientDiagText(m)})`
+          : `Could not load Episode ${ep}: ${sanitizeClientDiagText(m)}`));
     }
   }
 
@@ -1297,6 +1406,10 @@
     }
   }
 
+  function isVerifiedPlayableStream(s) {
+    return Boolean(s && s.verifiedPlayable === true && s.verifiedFailed !== true);
+  }
+
   function applyStreamDataToUi(data) {
     syncAudioModeSelect(data);
     const streams = data.streams || [];
@@ -1305,21 +1418,37 @@
     const cmdEl = document.getElementById('cliCmdText');
     if (cmdEl) cmdEl.textContent = buildPreviewCmd();
 
+    const verifiedStreams = streams.filter(isVerifiedPlayableStream);
+    if (!verifiedStreams.length) {
+      data.streams = [];
+      data.noPlayableSources = true;
+      showWatchNoPlayableOverlay({
+        noPlayableSources: true,
+        unavailableSources: data.unavailableSources || [],
+        primaryLabel: 'Playback resource unavailable',
+        primaryReason: 'No playback-verified sources were returned for this episode.',
+      });
+      return;
+    }
+    data.streams = verifiedStreams;
     if (serverSelect) {
-      serverSelect.innerHTML = streams.map((s, idx) =>
-        `<option value="${idx}">${esc(s.quality)} · ${esc(shortServerName(s.server))} (${esc(s.format.toUpperCase())})</option>`
-      ).join('');
+      serverSelect.disabled = false;
+      serverSelect.innerHTML = verifiedStreams.map((s, idx) => {
+        const latTag = s.latencyMs ? ` · ${s.latencyMs}ms` : '';
+        return `<option value="${idx}">${esc(s.quality)} · ${esc(shortServerName(s.server))} (${esc(s.format.toUpperCase())}${latTag})</option>`;
+      }).join('');
       let selIdx = -1;
       if (state.watch.preferredServer) {
-        selIdx = streams.findIndex((s) => shortServerName(s.server) === state.watch.preferredServer);
+        selIdx = verifiedStreams.findIndex((s) => shortServerName(s.server) === state.watch.preferredServer);
       }
       if (selIdx < 0) {
-        selIdx = Math.max(0, streams.findIndex((s) => s.proxyUrl === data.selected?.proxyUrl));
+        selIdx = Math.max(0, verifiedStreams.findIndex((s) => s.proxyUrl === data.selected?.proxyUrl));
       }
       serverSelect.value = String(selIdx);
       state.watch.selectedStreamIdx = selIdx;
-      state.watch.preferredServer = shortServerName(streams[selIdx]?.server || '');
+      state.watch.preferredServer = shortServerName(verifiedStreams[selIdx]?.server || '');
     }
+    renderWatchSourceDiag(data.unavailableSources || []);
 
     const subs = data.subtitles || [];
     if (subSelect) {
@@ -1337,11 +1466,55 @@
     refreshDownloadButtonState();
   }
 
+  function sanitizeClientDiagText(text) {
+    return String(text || '')
+      .replace(/https?:\/\/[^\s"'<>),;]+/gi, (u) => {
+        try {
+          const parsed = new URL(u);
+          return `${parsed.protocol}//${parsed.host}/<redacted>`;
+        } catch (_) {
+          return '<redacted-url>';
+        }
+      })
+      .replace(/([?&](?:token|access_token|auth|sig|signature|key|apikey|api_key|secret|password|pass|exp|expires|cookie)=)[^&#\s]+/gi, '$1<redacted>')
+      .slice(0, 220);
+  }
+
   function playSelectedStreamIndex(idx) {
     const data = state.watch.streamData;
     if (!data || !data.streams || !data.streams[idx]) return;
+    const myLoadSeq = state.watch.loadSeq;
+    const myRouteSeq = state.routeSeq;
+    const myPlayerGen = (state.watch.playerGen || 0) + 1;
+    state.watch.playerGen = myPlayerGen;
+    state.watch.fallbackLocked = false;
     state.watch.selectedStreamIdx = idx;
     const stream = data.streams[idx];
+    if (!isVerifiedPlayableStream(stream)) {
+      const filtered = (data.streams || []).filter(isVerifiedPlayableStream);
+      data.streams = filtered;
+      if (filtered.length > 0) {
+        const srvSel = document.getElementById('streamServerSelect');
+        if (srvSel) {
+          srvSel.disabled = false;
+          srvSel.innerHTML = filtered.map((s, i) => {
+            const latTag = s.latencyMs ? ` · ${s.latencyMs}ms` : '';
+            return `<option value="${i}">${esc(s.quality)} · ${esc(shortServerName(s.server))} (${esc(s.format.toUpperCase())}${latTag})</option>`;
+          }).join('');
+          srvSel.value = '0';
+        }
+        playSelectedStreamIndex(0);
+        return;
+      }
+      data.noPlayableSources = true;
+      showWatchNoPlayableOverlay({
+        noPlayableSources: true,
+        unavailableSources: data.unavailableSources || [],
+        primaryLabel: 'Playback resource unavailable',
+        primaryReason: 'Rejected source without explicit playback verification.',
+      });
+      return;
+    }
     state.watch.preferredServer = shortServerName(stream.server);
     const video = document.getElementById('animeVideo');
     if (!video) return;
@@ -1352,6 +1525,17 @@
 
     destroyPlayer();
     setPlayerOverlay('');
+
+    let fallbackTriggeredForGen = false;
+    let mediaRecoveryAttempts = 0;
+    let networkRecoveryAttempts = 0;
+    let lastMediaRecoveryAt = 0;
+    let activeHls = null;
+    const isStalePlayer = () =>
+      myPlayerGen !== state.watch.playerGen
+      || myLoadSeq !== state.watch.loadSeq
+      || myRouteSeq !== state.routeSeq
+      || state.route !== 'watch';
 
     let seekSettled = Number(state.watch.resumeTime || 0) <= 2;
     const applyResumeSeek = () => {
@@ -1471,49 +1655,189 @@
       }
     };
 
+    const serverFailKey = (s) => `${s?.provider || ''}|${shortServerName(s?.server)}`;
+    const triggerRuntimeAnimeFallback = (reasonText, category = 'API_FAILURE', label = 'Playback failed') => {
+      if (isStalePlayer() || fallbackTriggeredForGen || state.watch.fallbackLocked) return;
+      fallbackTriggeredForGen = true;
+      state.watch.fallbackLocked = true;
+
+      const savedPos = Math.max(Number(video.currentTime || 0), Number(state.watch.resumeTime || 0));
+      if (savedPos > 1) {
+        state.watch.resumeTime = savedPos;
+        try { flushActiveProgress(false); } catch (_) {}
+      }
+
+      state.watch.triedServers = state.watch.triedServers || new Set();
+      state.watch.triedServers.add(serverFailKey(stream));
+
+      let safeHost = '';
+      try { safeHost = stream.directUrl ? new URL(stream.directUrl).host : ''; } catch (_) {}
+      const cleanReason = sanitizeClientDiagText(reasonText || 'Stream failed during playback.');
+
+      // Report actual playback failure using host only (never raw signed URL/tokens)
+      reportSourceFailureAsync({
+        miruroId: state.watch.miruroId,
+        ep: state.watch.currentEp,
+        mode: state.watch.mode,
+        host: safeHost,
+        category,
+        reason: `${shortServerName(stream.server)} failed during playback: ${cleanReason}`,
+      });
+
+      data.unavailableSources = data.unavailableSources || [];
+      data.unavailableSources.push({
+        provider: stream.provider || '',
+        server: stream.server || '',
+        host: safeHost,
+        category,
+        label,
+        reason: cleanReason,
+      });
+      const remaining = (data.streams || []).filter((s) =>
+        isVerifiedPlayableStream(s) && !state.watch.triedServers.has(serverFailKey(s))
+      );
+      data.streams = remaining;
+      renderWatchSourceDiag(data.unavailableSources);
+
+      const sel = document.getElementById('streamServerSelect');
+      if (remaining.length > 0) {
+        if (sel) {
+          sel.disabled = false;
+          sel.innerHTML = remaining.map((s, i) => {
+            const latTag = s.latencyMs ? ` · ${s.latencyMs}ms` : '';
+            return `<option value="${i}">${esc(s.quality)} · ${esc(shortServerName(s.server))} (${esc(s.format.toUpperCase())}${latTag})</option>`;
+          }).join('');
+          sel.value = '0';
+        }
+        toast(`${shortServerName(stream.server)} unavailable — switching to ${shortServerName(remaining[0].server)}${savedPos > 2 ? ` at ${formatClock(savedPos)}` : ''}`);
+        state.watch.fallbackLocked = false;
+        playSelectedStreamIndex(0);
+      } else {
+        state.watch.fallbackLocked = false;
+        showWatchNoPlayableOverlay({
+          noPlayableSources: true,
+          unavailableSources: data.unavailableSources,
+          primaryLabel: label || 'Playback resource unavailable',
+          primaryReason: cleanReason || 'All verified mirrors failed during playback.',
+          emptyMessage: 'All registered sources are currently unavailable on this network. A network restriction, provider outage or connection problem may be responsible.',
+        });
+      }
+    };
+
+    video.onerror = () => {
+      if (isStalePlayer()) return;
+      if (stream.format !== 'hls') {
+        const mediaErrCode = video.error?.code || 0;
+        if (mediaErrCode === 3 || mediaErrCode === 4) {
+          triggerRuntimeAnimeFallback('Unsupported media format or decode failure.', 'UNSUPPORTED_FORMAT', 'Unsupported format');
+        } else {
+          triggerRuntimeAnimeFallback('Media element network error during playback.', 'API_FAILURE', 'Playback failed');
+        }
+      }
+    };
+
     if (stream.format === 'hls') {
       if (window.Hls && window.Hls.isSupported()) {
         const hls = new window.Hls({
           enableWorker: true,
           lowLatencyMode: false,
-          manifestLoadingTimeOut: 4000,
-          manifestLoadingMaxRetry: 0,
-          levelLoadingTimeOut: 4000,
-          levelLoadingMaxRetry: 0,
-          fragLoadingTimeOut: 4500,
-          fragLoadingMaxRetry: 0,
+          maxBufferLength: 24,
+          maxMaxBufferLength: 48,
+          backBufferLength: 30,
+          manifestLoadingTimeOut: 4500,
+          manifestLoadingMaxRetry: 2,
+          manifestLoadingRetryDelay: 450,
+          manifestLoadingMaxRetryTimeout: 2200,
+          levelLoadingTimeOut: 4500,
+          levelLoadingMaxRetry: 2,
+          levelLoadingRetryDelay: 450,
+          levelLoadingMaxRetryTimeout: 2200,
+          fragLoadingTimeOut: 6000,
+          fragLoadingMaxRetry: 3,
+          fragLoadingRetryDelay: 500,
+          fragLoadingMaxRetryTimeout: 3000,
         });
+        activeHls = hls;
         state.hls = hls;
         hls.loadSource(stream.proxyUrl);
         hls.attachMedia(video);
         hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+          if (isStalePlayer() || state.hls !== activeHls) return;
           selectPreferredHlsAudio(hls);
           video.play().catch(() => {});
         });
         hls.on(window.Hls.Events.AUDIO_TRACKS_UPDATED, () => {
+          if (isStalePlayer() || state.hls !== activeHls) return;
           selectPreferredHlsAudio(hls);
         });
-        const serverFailKey = (s) => `${s?.provider || ''}|${shortServerName(s?.server)}`;
         hls.on(window.Hls.Events.ERROR, (_, errData) => {
-          if (errData.fatal) {
-            state.watch.triedServers = state.watch.triedServers || new Set();
-            state.watch.triedServers.add(serverFailKey(stream));
-            let nextIdx = data.streams.findIndex((s, i) => i > idx && !state.watch.triedServers.has(serverFailKey(s)));
-            if (nextIdx < 0) {
-              nextIdx = data.streams.findIndex((s) => !state.watch.triedServers.has(serverFailKey(s)));
+          if (isStalePlayer() || state.hls !== activeHls) return;
+          const details = String(errData?.details || '');
+          const httpCode = Number(errData?.response?.code || 0);
+
+          // Non-fatal stalls/interruptions: let hls.js exponential backoff handle them without abandoning a working source
+          if (!errData.fatal) {
+            if (/bufferStalled|bufferNudge/i.test(details)) {
+              state.watch.bufferStallCount = (state.watch.bufferStallCount || 0) + 1;
             }
-            if (nextIdx >= 0) {
-              toast(`Mirror ${shortServerName(stream.server)} unavailable, switching server...`);
-              const sel = document.getElementById('streamServerSelect');
-              if (sel) sel.value = String(nextIdx);
-              playSelectedStreamIndex(nextIdx);
-            } else {
-              setPlayerOverlay('Stream error on all mirrors. Try another quality or external MPV.');
-            }
+            return;
           }
+
+          // Unsupported format / codec errors: fail fast to next verified source
+          if (/bufferAddCodecError|manifestIncompatibleCodecsError|manifestParsingError/i.test(details)) {
+            triggerRuntimeAnimeFallback(`Unsupported format (${details})`, 'UNSUPPORTED_FORMAT', 'Unsupported format');
+            return;
+          }
+
+          // Media decoding error: attempt recovery before abandoning source
+          if (errData.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
+            const now = Date.now();
+            if (mediaRecoveryAttempts < 2 && (now - lastMediaRecoveryAt > 1200)) {
+              mediaRecoveryAttempts++;
+              lastMediaRecoveryAt = now;
+              try {
+                if (mediaRecoveryAttempts === 2 && typeof hls.swapAudioCodec === 'function') {
+                  hls.swapAudioCodec();
+                }
+                hls.recoverMediaError();
+                return;
+              } catch (_) {}
+            }
+            triggerRuntimeAnimeFallback(`Media decoding error (${details || 'decode'})`, 'UNSUPPORTED_FORMAT', 'Decoding error');
+            return;
+          }
+
+          // Network error: distinguish temporary interruption vs provider HTTP rejection (403/404/410/5xx)
+          if (errData.type === window.Hls.ErrorTypes.NETWORK_ERROR) {
+            const isHardProviderFail = httpCode === 403 || httpCode === 404 || httpCode === 410 || httpCode >= 500;
+            if (!isHardProviderFail && networkRecoveryAttempts < 1) {
+              networkRecoveryAttempts++;
+              const backoffMs = 550;
+              setTimeout(() => {
+                if (isStalePlayer() || state.hls !== activeHls) return;
+                try { hls.startLoad(); } catch (_) {
+                  triggerRuntimeAnimeFallback(`Network recovery failed (${details})`, 'TIMEOUT', 'Connection timeout');
+                }
+              }, backoffMs);
+              return;
+            }
+            const cat = httpCode === 404 || httpCode === 410 ? 'MISSING_CONTENT'
+              : (httpCode >= 500 ? 'PROVIDER_DOWN'
+                : (httpCode === 403 ? 'HTTP_ERROR' : 'TIMEOUT'));
+            const lbl = httpCode === 403 ? 'HTTP 403'
+              : (httpCode >= 500 ? 'Provider unavailable'
+                : (httpCode === 404 || httpCode === 410 ? 'Resource unavailable' : 'Connection timeout'));
+            triggerRuntimeAnimeFallback(httpCode ? `HTTP ${httpCode} (${details})` : (details || 'Network error'), cat, lbl);
+            return;
+          }
+
+          triggerRuntimeAnimeFallback(details || errData.type || 'Fatal HLS error', 'API_FAILURE', 'Playback failed');
         });
       } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
         video.src = stream.proxyUrl;
+        video.onerror = () => {
+          if (!isStalePlayer()) triggerRuntimeAnimeFallback('Native HLS playback failed.', 'API_FAILURE', 'Playback failed');
+        };
         video.play().catch(() => {});
       } else {
         setPlayerOverlay('HLS playback is unsupported in this browser.');
@@ -1524,6 +1848,7 @@
     }
 
     video.onended = () => {
+      if (isStalePlayer()) return;
       flushActiveProgress(false);
       if (state.watch.autoNext) stepEpisode(1);
     };
@@ -1648,7 +1973,7 @@
     topbar.classList.remove('reader-hidden');
     destroyPlayer();
     state.detailChapterLimit = 120;
-    root.innerHTML = `<div class="loading-screen"><div class="spinner"></div><p>Resuming "${esc(meta.title)}"...</p></div>`;
+    root.innerHTML = `<div class="loading-screen"><img class="loading-gif" src="/loading.gif" alt="Loading..."><p>Resuming "${esc(meta.title)}"...</p></div>`;
 
     const [detail, chResInit] = await Promise.all([
       api(`/api/manga/detail?id=${encodeURIComponent(comicId)}`),
@@ -1707,12 +2032,13 @@
     topbar.classList.remove('reader-hidden');
     destroyPlayer();
     state.detailChapterLimit = 120;
-    root.innerHTML = `<div class="loading-screen"><div class="spinner"></div><p>Loading chapters &amp; scanlation groups...</p></div>`;
+    root.innerHTML = `<div class="loading-screen"><img class="loading-gif" src="/loading.gif" alt="Loading..."><p>Loading chapters &amp; scanlation groups...</p></div>`;
 
     const myRouteSeq = ++state.routeSeq;
     const [detail, chRes] = await Promise.all([
       api(`/api/manga/detail?id=${encodeURIComponent(id)}`),
       api(`/api/manga/chapters?id=${encodeURIComponent(id)}&lang=en&order=asc`),
+      refreshComicDownloadsQuiet(),
     ]);
     if (myRouteSeq !== state.routeSeq) return;
 
@@ -1725,7 +2051,430 @@
     renderMangaDetailView(chRes);
   }
 
-  function renderMangaDetailView(chRes) {
+  async function refreshComicDownloadsQuiet() {
+    try {
+      state.comicDownloads = await api('/api/manga-downloads');
+      return state.comicDownloads;
+    } catch (_) {
+      return state.comicDownloads;
+    }
+  }
+
+  function buildOfflineJobMap() {
+    const map = new Map();
+    const jobs = state.comicDownloads?.jobs || [];
+    for (const j of jobs) {
+      if (j && j.chapterId) map.set(j.chapterId, j);
+    }
+    return map;
+  }
+
+  function findOfflineChapterStatus(chapterId) {
+    const jobs = state.comicDownloads?.jobs || [];
+    return jobs.find((j) => j.chapterId === chapterId) || null;
+  }
+
+  function getLastReadChapterNum(detail) {
+    if (!detail) return 0;
+    const key = `${detail.mediaType || 'manhwa'}:${detail.mangadexId}`;
+    const cont = (state.library?.continueItems || []).find((c) => c.key === key);
+    if (cont && (cont.chapter || cont.progressValue)) {
+      const n = Number.parseFloat(cont.chapter || cont.progressValue);
+      if (!Number.isNaN(n) && n > 0) return n;
+    }
+    const tr = (state.library?.trackedItems || {})[key];
+    if (tr && Number(tr.progress || 0) > 0) return Number(tr.progress);
+    const titleLow = String(detail.title || '').trim().toLowerCase();
+    if (titleLow) {
+      const byTitle = (state.library?.continueItems || []).find((c) => String(c.title || '').trim().toLowerCase() === titleLow && c.mediaType !== 'anime');
+      if (byTitle && (byTitle.chapter || byTitle.progressValue)) {
+        const n = Number.parseFloat(byTitle.chapter || byTitle.progressValue);
+        if (!Number.isNaN(n) && n > 0) return n;
+      }
+    }
+    return 0;
+  }
+
+  function buildDownloadModalChapters(sourceChapters, groupFilter, rangeMode, lastReadNum) {
+    const readable = (sourceChapters || []).filter((c) => c && c.readable !== false);
+    const sorted = [...readable].sort((a, b) => parseChapterNum(a.chapter, 0) - parseChapterNum(b.chapter, 0));
+    let filtered = groupFilter ? sorted.filter((c) => (c.scanId || c.group) === groupFilter) : sorted;
+    // Deduplicate by chapter number when "All groups" is chosen so we don't download 3 copies of Ch.1
+    if (!groupFilter) {
+      const seenNum = new Set();
+      filtered = filtered.filter((c) => {
+        const k = String(c.chapter || c.id).trim();
+        if (seenNum.has(k)) return false;
+        seenNum.add(k);
+        return true;
+      });
+    }
+    if (rangeMode === 'all') return filtered;
+    const unread = filtered.filter((c) => {
+      const n = parseChapterNum(c.chapter, -1);
+      return lastReadNum > 0 ? n > lastReadNum : true;
+    });
+    if (rangeMode === 'unread_all') return unread;
+    const m = /^unread_(\d+)$/.exec(rangeMode);
+    if (m) {
+      const count = Number(m[1]);
+      return unread.slice(0, count);
+    }
+    return unread;
+  }
+
+  function sourceLabelFor(src) {
+    return ({
+      atsu: 'Server 1 · Atsu (Multi-Scan)',
+      weebcentral: 'Server 2 · WeebCentral',
+      mangapill: 'Server 3 · MangaPill',
+      mangadex: 'Server 4 · MangaDex',
+    })[src] || src;
+  }
+
+  async function openMangaDownloadModal(detail, initialChapters = []) {
+    if (!mangaDownloadDialog || !mangaDownloadBody || !detail) return;
+    const titleEl = document.getElementById('dlModalTitle');
+    if (titleEl) titleEl.textContent = detail.title || 'Download Chapters';
+    mangaDownloadBody.innerHTML = `<div class="loading-screen" style="padding:28px"><img class="loading-gif" src="/loading.gif" alt="Loading..."><p>Checking storage &amp; chapter sources...</p></div>`;
+    if (!mangaDownloadDialog.open) mangaDownloadDialog.showModal();
+
+    const [storageRes] = await Promise.all([
+      api('/api/storage/info').catch(() => ({ volumes: [{ id: 'internal', label: 'Internal Storage', freeBytes: 0, totalBytes: 0, removable: false, available: true }], defaultStorageId: 'internal', wifiOnly: false, isWifi: true })),
+      refreshComicDownloadsQuiet(),
+    ]);
+
+    const volumes = storageRes.volumes || [];
+    const hasSd = volumes.some((v) => v.removable);
+    const modalState = {
+      source: detail.source || inferComicSource(detail.mangadexId) || 'atsu',
+      searchQuery: detail.title || '',
+      matches: [{ mangadexId: detail.mangadexId, title: detail.title, source: detail.source || 'atsu' }],
+      selectedComicId: detail.mangadexId || '',
+      chapters: (initialChapters || []).map((c) => ({ ...c, source: detail.source || inferComicSource(detail.mangadexId, c.id) || 'atsu' })),
+      groupFilter: state.detailGroupFilter || '',
+      rangeMode: 'unread_10',
+      storageId: storageRes.defaultStorageId || volumes[0]?.id || 'internal',
+      wifiOnly: Boolean(storageRes.wifiOnly),
+      dataSaver: Boolean(state.reader.dataSaver),
+      loadingSource: false,
+      lastReadNum: getLastReadChapterNum(detail),
+    };
+
+    const loadSourceMatchesAndChapters = async (src, qOverride = '', autoPickFirst = true) => {
+      modalState.loadingSource = true;
+      modalState.source = src;
+      renderDlSheet();
+      try {
+        if (src === (detail.source || inferComicSource(detail.mangadexId)) && !qOverride && initialChapters.length) {
+          modalState.matches = [{ mangadexId: detail.mangadexId, title: detail.title, source: src }];
+          modalState.selectedComicId = detail.mangadexId;
+          modalState.chapters = initialChapters.map((c) => ({ ...c, source: src }));
+          modalState.groupFilter = state.detailGroupFilter || '';
+        } else {
+          const query = (qOverride || modalState.searchQuery || detail.title || '').trim();
+          modalState.searchQuery = query;
+          const browse = await api(`/api/manga/browse?source=${encodeURIComponent(src)}&type=all&q=${encodeURIComponent(query)}&limit=10`);
+          const items = browse.items || [];
+          modalState.matches = items;
+          if (autoPickFirst && items.length) {
+            modalState.selectedComicId = items[0].mangadexId;
+            const chData = await api(`/api/manga/chapters?id=${encodeURIComponent(items[0].mangadexId)}&lang=en&order=asc`);
+            modalState.chapters = (chData.chapters || []).map((c) => ({ ...c, source: src }));
+          } else if (!items.length) {
+            modalState.selectedComicId = '';
+            modalState.chapters = [];
+          }
+          modalState.groupFilter = '';
+        }
+      } catch (err) {
+        toast(`Source error: ${err.message}`);
+        modalState.chapters = [];
+      } finally {
+        modalState.loadingSource = false;
+        renderDlSheet();
+      }
+    };
+
+    const loadChaptersForComicId = async (cid) => {
+      modalState.loadingSource = true;
+      modalState.selectedComicId = cid;
+      renderDlSheet();
+      try {
+        const chData = await api(`/api/manga/chapters?id=${encodeURIComponent(cid)}&lang=en&order=asc`);
+        modalState.chapters = (chData.chapters || []).map((c) => ({ ...c, source: modalState.source }));
+        modalState.groupFilter = '';
+      } catch (err) {
+        toast(`Could not load chapters: ${err.message}`);
+        modalState.chapters = [];
+      } finally {
+        modalState.loadingSource = false;
+        renderDlSheet();
+      }
+    };
+
+    const renderDlSheet = () => {
+      const groups = getUniqueGroups(modalState.chapters);
+      const picked = buildDownloadModalChapters(modalState.chapters, modalState.groupFilter, modalState.rangeMode, modalState.lastReadNum);
+      const offlineMap = buildOfflineJobMap();
+      const alreadyDone = picked.filter((c) => offlineMap.get(c.id)?.status === 'completed').length;
+      const toDownload = picked.length - alreadyDone;
+      const estMbPerCh = modalState.dataSaver && modalState.source === 'mangadex' ? 1.8 : 4.2;
+      const estTotalMb = Math.max(0, toDownload * estMbPerCh);
+      const firstCh = picked[0]?.chapter;
+      const lastCh = picked[picked.length - 1]?.chapter;
+      const rangeSummary = picked.length
+        ? `Ch.${esc(firstCh)}${picked.length > 1 ? ` – Ch.${esc(lastCh)}` : ''} · <strong>${toDownload} new</strong>${alreadyDone ? ` (${alreadyDone} saved)` : ''}`
+        : `No matching unread chapters found`;
+
+      mangaDownloadBody.innerHTML = `
+        <div class="dl-sheet">
+          <div class="dl-field">
+            <label>Storage Location</label>
+            <div class="dl-storage-cards">
+              ${volumes.map((v) => `
+                <button class="dl-storage-opt ${modalState.storageId === v.id ? 'active' : ''}" type="button" data-dl-vol="${esc(v.id)}" ${v.available === false ? 'disabled' : ''}>
+                  <strong>${v.removable ? '💾 ' : '📱 '}${esc(v.label)}</strong>
+                  <span>${v.freeBytes > 0 ? `${formatBytes(v.freeBytes)} free` : 'Ready'}</span>
+                </button>`).join('')}
+              ${!hasSd ? `
+                <button class="dl-storage-opt" type="button" disabled title="No removable microSD card detected on this device">
+                  <strong>💾 SD Card</strong>
+                  <span>Not detected</span>
+                </button>` : ''}
+            </div>
+          </div>
+
+          <div class="dl-field">
+            <label>Manhwa Source</label>
+            <div class="dl-source-row">
+              <select id="dlSourceSelect" aria-label="Download Source">
+                ${['atsu', 'weebcentral', 'mangapill', 'mangadex'].map((s) => `<option value="${s}" ${modalState.source === s ? 'selected' : ''}>${esc(sourceLabelFor(s))}</option>`).join('')}
+              </select>
+            </div>
+            ${modalState.source !== (detail.source || inferComicSource(detail.mangadexId)) ? `
+            <div class="dl-source-row">
+              <input id="dlAltSearchInput" type="search" value="${esc(modalState.searchQuery)}" placeholder="Search title on ${esc(modalState.source)}...">
+              <button class="btn btn-sm" id="dlAltSearchBtn" type="button">Find</button>
+            </div>
+            ${modalState.matches.length ? `
+            <div class="dl-source-row">
+              <select id="dlAltMatchSelect" aria-label="Matched Series">
+                ${modalState.matches.map((m) => `<option value="${esc(m.mangadexId)}" ${modalState.selectedComicId === m.mangadexId ? 'selected' : ''}>${esc(m.title)}</option>`).join('')}
+              </select>
+            </div>` : ''}` : ''}
+          </div>
+
+          ${groups.length > 1 ? `
+          <div class="dl-field">
+            <label>Scanlation Group</label>
+            <div class="dl-source-row">
+              <select id="dlGroupSelect" aria-label="Scanlation Group">
+                <option value="" ${!modalState.groupFilter ? 'selected' : ''}>Auto (deduplicated per chapter)</option>
+                ${groups.map((g) => `<option value="${esc(g.id)}" ${modalState.groupFilter === g.id ? 'selected' : ''}>${esc(g.name)} (${g.count} ch)</option>`).join('')}
+              </select>
+            </div>
+          </div>` : ''}
+
+          <div class="dl-field">
+            <label>Chapters to Download ${modalState.lastReadNum > 0 ? `(Last read: Ch.${esc(modalState.lastReadNum)})` : '(Unread from Ch.1)'}</label>
+            <div class="dl-source-row">
+              <select id="dlRangeSelect" aria-label="Chapters count">
+                <option value="unread_1" ${modalState.rangeMode === 'unread_1' ? 'selected' : ''}>Next 1 Unread Chapter</option>
+                <option value="unread_5" ${modalState.rangeMode === 'unread_5' ? 'selected' : ''}>Next 5 Unread Chapters</option>
+                <option value="unread_10" ${modalState.rangeMode === 'unread_10' ? 'selected' : ''}>Next 10 Unread Chapters</option>
+                <option value="unread_20" ${modalState.rangeMode === 'unread_20' ? 'selected' : ''}>Next 20 Unread Chapters</option>
+                <option value="unread_30" ${modalState.rangeMode === 'unread_30' ? 'selected' : ''}>Next 30 Unread Chapters</option>
+                <option value="unread_50" ${modalState.rangeMode === 'unread_50' ? 'selected' : ''}>Next 50 Unread Chapters</option>
+                <option value="unread_100" ${modalState.rangeMode === 'unread_100' ? 'selected' : ''}>Next 100 Unread Chapters</option>
+                <option value="unread_all" ${modalState.rangeMode === 'unread_all' ? 'selected' : ''}>All Unread Chapters</option>
+                <option value="all" ${modalState.rangeMode === 'all' ? 'selected' : ''}>Whole Manhwa / Manga (All Chapters)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="dl-preview-box">
+            <span>${modalState.loadingSource ? 'Loading chapters from source...' : rangeSummary}</span>
+            <span>${toDownload > 0 ? `~${estTotalMb >= 1024 ? `${(estTotalMb / 1024).toFixed(1)} GB` : `${Math.round(estTotalMb)} MB`} est.` : ''}</span>
+          </div>
+
+          <div class="dl-toggle-row">
+            <label><input id="dlWifiOnlyChk" type="checkbox" ${modalState.wifiOnly ? 'checked' : ''}> Wi-Fi only ${storageRes.isWifi === false ? '(on mobile data)' : ''}</label>
+            <label><input id="dlDataSaverChk" type="checkbox" ${modalState.dataSaver ? 'checked' : ''}> Data Saver (smaller images on Server 4)</label>
+          </div>
+
+          <div class="btn-row" style="justify-content:flex-end;margin-top:4px">
+            <button class="btn btn-sm" id="dlOpenOfflineTabBtn" type="button">Manage Offline Queue</button>
+            <button class="btn btn-primary" id="dlConfirmBtn" type="button" ${modalState.loadingSource || toDownload <= 0 ? 'disabled' : ''}>
+              ⬇ Download ${toDownload > 0 ? `${toDownload} Chapter${toDownload === 1 ? '' : 's'}` : ''}
+            </button>
+          </div>
+        </div>
+      `;
+
+      mangaDownloadBody.querySelectorAll('[data-dl-vol]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          modalState.storageId = btn.dataset.dlVol;
+          renderDlSheet();
+        });
+      });
+      document.getElementById('dlSourceSelect')?.addEventListener('change', (e) => {
+        loadSourceMatchesAndChapters(e.target.value, '', true);
+      });
+      document.getElementById('dlAltSearchBtn')?.addEventListener('click', () => {
+        const q = document.getElementById('dlAltSearchInput')?.value || detail.title;
+        loadSourceMatchesAndChapters(modalState.source, q, true);
+      });
+      document.getElementById('dlAltMatchSelect')?.addEventListener('change', (e) => {
+        loadChaptersForComicId(e.target.value);
+      });
+      document.getElementById('dlGroupSelect')?.addEventListener('change', (e) => {
+        modalState.groupFilter = e.target.value;
+        renderDlSheet();
+      });
+      document.getElementById('dlRangeSelect')?.addEventListener('change', (e) => {
+        modalState.rangeMode = e.target.value;
+        renderDlSheet();
+      });
+      document.getElementById('dlWifiOnlyChk')?.addEventListener('change', (e) => {
+        modalState.wifiOnly = e.target.checked;
+      });
+      document.getElementById('dlDataSaverChk')?.addEventListener('change', (e) => {
+        modalState.dataSaver = e.target.checked;
+        renderDlSheet();
+      });
+      document.getElementById('dlOpenOfflineTabBtn')?.addEventListener('click', () => {
+        mangaDownloadDialog.close();
+        navigate('downloaded');
+      });
+      document.getElementById('dlConfirmBtn')?.addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        btn.textContent = 'Queuing...';
+        try {
+          const payload = {
+            seriesKey: `${detail.mediaType || 'manhwa'}:${detail.mangadexId}`,
+            mangadexId: detail.mangadexId || modalState.selectedComicId,
+            title: detail.title,
+            mediaType: detail.mediaType || 'manhwa',
+            coverUrl: detail.coverUrl || '',
+            source: modalState.source,
+            storageId: modalState.storageId,
+            wifiOnly: modalState.wifiOnly,
+            dataSaver: modalState.dataSaver,
+            chapters: picked.map((c) => ({
+              id: c.id,
+              chapter: c.chapter || '',
+              title: c.title || '',
+              group: c.group || '',
+              pages: Number(c.pages || 0),
+              source: modalState.source,
+            })),
+          };
+          const res = await api('/api/manga-downloads/enqueue', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          state.comicDownloads = res.summary || state.comicDownloads;
+          mangaDownloadDialog.close();
+          toast(`Queued ${res.added || 0} chapter${res.added === 1 ? '' : 's'} to ${res.storageLabel || 'storage'}${res.skipped ? ` (${res.skipped} skipped)` : ''}`);
+          if (state.route === 'manga-detail') renderMangaDetailView({});
+        } catch (err) {
+          toast(`Download error: ${err.message}`);
+          btn.disabled = false;
+          renderDlSheet();
+        }
+      });
+    };
+
+    renderDlSheet();
+  }
+
+  async function quickDownloadSingleChapter(detail, ch) {
+    if (!detail || !ch || !ch.readable) return;
+    try {
+      const source = ch.source || detail.source || inferComicSource(detail.mangadexId, ch.id) || 'atsu';
+      const res = await api('/api/manga-downloads/enqueue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          seriesKey: `${detail.mediaType || 'manhwa'}:${detail.mangadexId}`,
+          mangadexId: detail.mangadexId,
+          title: detail.title,
+          mediaType: detail.mediaType || 'manhwa',
+          coverUrl: detail.coverUrl || '',
+          source,
+          chapters: [{
+            id: ch.id,
+            chapter: ch.chapter || '',
+            title: ch.title || '',
+            group: ch.group || '',
+            pages: Number(ch.pages || 0),
+            source,
+          }],
+        }),
+      });
+      state.comicDownloads = res.summary || state.comicDownloads;
+      toast(`Queued Ch.${ch.chapter || '?'} to ${res.storageLabel || 'storage'}`);
+      if (state.route === 'manga-detail') renderMangaDetailView({});
+    } catch (err) {
+      toast(`Download error: ${err.message}`);
+    }
+  }
+
+  async function openOfflineComicSeries(series, specificChapterId = '') {
+    if (!series) return;
+    const chList = (series.chapters || [])
+      .filter((c) => c.status === 'completed')
+      .map((c) => ({
+        id: c.chapterId,
+        chapter: c.chapter || '',
+        title: c.chapterTitle || '',
+        group: c.group || 'Offline',
+        source: c.source || series.source || 'atsu',
+        pages: Number(c.donePages || c.totalPages || 0),
+        readable: true,
+        offline: true,
+        createdAt: c.completedAt || 0,
+      }))
+      .sort((a, b) => parseChapterNum(a.chapter, 0) - parseChapterNum(b.chapter, 0));
+    if (!chList.length) {
+      toast('No completed offline chapters available yet');
+      return;
+    }
+    state.mangaDetail = {
+      mangadexId: series.mangadexId || series.seriesKey.replace(/^[^:]+:/, ''),
+      mediaType: series.mediaType || 'manhwa',
+      source: series.source || 'atsu',
+      title: series.title || 'Offline Comic',
+      coverUrl: series.localCoverUrl || series.coverUrl || '',
+      lastChapter: chList[chList.length - 1]?.chapter || String(chList.length),
+      description: 'Reading from local offline storage.',
+      authors: [],
+      genres: [],
+    };
+    state.mangaChapters = chList;
+    state.mangaScanlators = getUniqueGroups(chList);
+    state.reader.lockedGroupId = '';
+    state.reader.lockedGroupName = '';
+
+    let targetIdx = 0;
+    if (specificChapterId) {
+      const f = chList.findIndex((c) => c.id === specificChapterId);
+      if (f >= 0) targetIdx = f;
+    } else {
+      const cont = (state.library.continueItems || []).find((c) => c.key === series.seriesKey);
+      if (cont) {
+        const f = findSavedChapterIndex(cont, chList);
+        if (f >= 0) targetIdx = f;
+      }
+    }
+    const mode = state.mangaDetail.mediaType === 'manga' ? 'single' : 'strip';
+    await openChapterReader(targetIdx, mode, false);
+  }
+
+  async function renderMangaDetailView(chRes) {
     state.route = 'manga-detail';
     destroyPlayer();
     topbar.classList.remove('reader-hidden');
@@ -1744,6 +2493,9 @@
     const resumeCh = resumeIdx >= 0 ? allChapters[resumeIdx] : null;
     const visibleChapters = chapters.slice(0, state.detailChapterLimit);
     const remainingChapters = Math.max(0, chapters.length - visibleChapters.length);
+    const chIndexMap = new Map();
+    for (let i = 0; i < allChapters.length; i++) chIndexMap.set(allChapters[i], i);
+    const offlineMap = buildOfflineJobMap();
 
     const adapt = d.animeAdaptation;
     const adaptBtnHtml = adapt
@@ -1773,6 +2525,7 @@
               ? `<button class="btn ${resumeCh ? '' : 'btn-primary'}" id="startReadingBtn" type="button">${resumeCh ? `↺ Start Ch.${esc(hosted[0].chapter || '1')}` : `📖 Read ${hosted[0].chapter ? `Chapter ${esc(hosted[0].chapter)}` : 'First Chapter'}`}</button>`
               : ''}
             ${adaptBtnHtml}
+            <button class="btn btn-cyan" id="downloadMangaBtn" type="button">⬇ Download</button>
             <button class="btn" id="bookmarkMangaBtn" type="button">${saved ? '★ Saved' : '☆ Save'}</button>
           </div>
           <div id="mangaTrackerMount"></div>
@@ -1795,7 +2548,7 @@
       ${chapters.length === 0 ? `<div class="empty-state">No chapters found for this title on ${esc(d.source || 'this source')}.</div>` : `
       <div class="chapter-list">
         ${visibleChapters.map((ch) => {
-          const origIdx = allChapters.indexOf(ch);
+          const origIdx = chIndexMap.get(ch) ?? -1;
           const relTime = formatRelativeTime(ch.createdAt);
           return `
           <div class="chapter-row" data-ch-idx="${origIdx}">
@@ -1806,7 +2559,15 @@
               </div>
             </div>
             ${ch.readable
-              ? `<span class="btn btn-sm btn-primary">Read →</span>`
+              ? (() => {
+                  const dlSt = offlineMap.get(ch.id)?.status || '';
+                  const dlIcon = dlSt === 'completed' ? '✓' : (dlSt === 'downloading' || dlSt === 'queued' ? '…' : '⬇');
+                  const dlCls = dlSt === 'completed' ? 'is-done' : '';
+                  return `<div class="ch-row-actions">
+                    <button class="ch-dl-btn ${dlCls}" type="button" data-dl-ch-idx="${origIdx}" title="${dlSt === 'completed' ? 'Saved offline' : 'Download this chapter'}">${dlIcon}</button>
+                    <span class="btn btn-sm btn-primary">Read →</span>
+                  </div>`;
+                })()
               : `<a class="btn btn-sm btn-cyan" href="${esc(ch.externalUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Official Site ↗</a>`}
           </div>`;
         }).join('')}
@@ -1857,6 +2618,16 @@
         safeRun(() => openAnimeWatch({ kind: 'anime', anilistId: Number(adapt.id), title: adapt.title, coverUrl: adapt.coverUrl || d.coverUrl }));
       }
     });
+    document.getElementById('downloadMangaBtn')?.addEventListener('click', () => {
+      openMangaDownloadModal(d, allChapters);
+    });
+    root.querySelectorAll('[data-dl-ch-idx]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const ch = state.mangaChapters[Number(btn.dataset.dlChIdx)];
+        if (ch) quickDownloadSingleChapter(d, ch);
+      });
+    });
     document.getElementById('bookmarkMangaBtn')?.addEventListener('click', async (e) => {
       await toggleBookmarkItem({
         key,
@@ -1903,6 +2674,33 @@
     return preferredMode || (d.mediaType === 'manhwa' || d.mediaType === 'manhua' ? 'strip' : 'single');
   }
 
+  function fetchVerifiedComicPages(d, ch, opts = {}) {
+    const pqs = new URLSearchParams({
+      chapterId: ch.id,
+      saver: String(state.reader.dataSaver),
+      autoFallback: '1',
+      title: d?.title || '',
+      chapter: String(ch?.chapter || ''),
+      type: d?.mediaType || 'all',
+    });
+    if (opts.forceRetry) pqs.set('forceRetry', '1');
+    if (Array.isArray(opts.excludeSources) && opts.excludeSources.length) {
+      pqs.set('excludeSources', opts.excludeSources.join(','));
+    }
+    return api(`/api/manga/pages?${pqs.toString()}`);
+  }
+
+  function isValidPrefetchedComicEntry(entry, chId) {
+    if (!entry || entry.chapterId !== chId) return false;
+    if (entry.verified !== true) return false;
+    if (!Array.isArray(entry.pages) || entry.pages.length === 0) return false;
+    if (Boolean(entry.saver) !== Boolean(state.reader.dataSaver)) return false;
+    if (Number(entry.cacheGen || 0) !== Number(state.netCompatCacheGen || 0)) return false;
+    const ttl = entry.offline ? (30 * 60_000) : 150_000;
+    const age = Date.now() - Number(entry.verifiedAt || 0);
+    return age >= 0 && age <= ttl;
+  }
+
   async function openChapterReader(chapterIndex, preferredMode, lockToClickedGroup = false, opts = {}) {
     const d = state.mangaDetail;
     const ch = state.mangaChapters[chapterIndex];
@@ -1941,16 +2739,53 @@
     state.reader.restorePending = false;
 
     let pagesList = null;
-    if (state.reader.prefetchChapterId === ch.id && Array.isArray(state.reader.prefetchedPages)) {
-      pagesList = state.reader.prefetchedPages;
-      state.reader.prefetchChapterId = '';
-      state.reader.prefetchedPages = null;
+    let activeSrc = d.source || inferComicSource(d.mangadexId, ch.id);
+    if (!opts.excludeSources) {
+      state.reader.failedSources = [];
+    }
+    const excludeList = Array.isArray(opts.excludeSources) ? opts.excludeSources : (state.reader.failedSources || []);
+    const showNoComicSources = (errData) => {
+      document.body.classList.remove('reader-immersive');
+      topbar.classList.remove('reader-hidden');
+      root.innerHTML = `<div class="empty-state" style="display:flex;justify-content:center">${renderNoPlayableSourcesHtml(errData, 'comicRetryBtn', 'comicOfflineBtn', 'comicFgBtn')}</div>`;
+      document.getElementById('comicRetryBtn')?.addEventListener('click', () => {
+        openChapterReader(chapterIndex, preferredMode, lockToClickedGroup, { ...opts, forceRetry: true, excludeSources: [] });
+      });
+      document.getElementById('comicOfflineBtn')?.addEventListener('click', () => navigate('downloaded'));
+      document.getElementById('comicFgBtn')?.addEventListener('click', () => openFortiGuardModal());
+    };
+
+    const cachedPref = state.reader.prefetchedEntry;
+    if (!opts.forceRetry && !excludeList.length && isValidPrefetchedComicEntry(cachedPref, ch.id)) {
+      pagesList = cachedPref.pages;
+      activeSrc = cachedPref.source || activeSrc;
+      state.reader.activeUnavailable = cachedPref.unavailableSources || [];
+      if (cachedPref.fallbackUsed && cachedPref.source) {
+        toast(`Switched to ${cachedPref.source}${cachedPref.latencyMs ? ` (verified · ${cachedPref.latencyMs}ms)` : ''}`);
+      }
+      state.reader.prefetchedEntry = null;
     } else {
-      root.innerHTML = `<div class="loading-screen"><div class="spinner"></div><p>Loading Ch.${esc(ch.chapter || '')} (${esc(ch.group || 'Scanlation')})...</p></div>`;
-      const data = await api(`/api/manga/pages?chapterId=${encodeURIComponent(ch.id)}&saver=${state.reader.dataSaver}`);
+      if (cachedPref && cachedPref.chapterId === ch.id) {
+        state.reader.prefetchedEntry = null;
+      }
+      root.innerHTML = `<div class="loading-screen"><img class="loading-gif" src="/loading.gif" alt="Loading..."><p>${opts.forceRetry ? 'Verifying sources for ' : 'Loading '}Ch.${esc(ch.chapter || '')} (${esc(ch.group || 'Scanlation')})...</p></div>`;
+      const data = await fetchVerifiedComicPages(d, ch, { forceRetry: opts.forceRetry, excludeSources: excludeList });
       if (myReaderSeq !== state.reader.loadSeq || myRouteSeq !== state.routeSeq || state.route !== 'reader') return;
+      if (data.noPlayableSources || data.verified !== true || !(data.pages || []).length) {
+        showNoComicSources(data);
+        return;
+      }
+      state.netCompatCacheGen = Number(data.cacheGen || state.netCompatCacheGen || 0);
+      if (data.fallbackUsed && data.source) {
+        activeSrc = data.source;
+        toast(`Switched to ${data.source}${data.latencyMs ? ` (verified · ${data.latencyMs}ms)` : ''}`);
+      } else if (data.source) {
+        activeSrc = data.source;
+      }
+      state.reader.activeUnavailable = data.unavailableSources || [];
       pagesList = data.pages || [];
     }
+    state.reader.activeSource = activeSrc;
     state.reader.pages = pagesList;
 
     if (resPos) {
@@ -2001,19 +2836,41 @@
 
     renderReaderView();
 
-    // Background prefetch next chapter page list for instant Next Chapter navigation
+    // Background prefetch next chapter using identical verification & fallback logic
     const nextIdx = getAdjacentChapterIndex(1);
     const nextCh = nextIdx >= 0 ? state.mangaChapters[nextIdx] : null;
     if (nextCh?.readable && nextCh.id !== ch.id) {
       setTimeout(async () => {
         if (state.route !== 'reader' || state.reader.chapterId !== ch.id) return;
         try {
-          const pref = await api(`/api/manga/pages?chapterId=${encodeURIComponent(nextCh.id)}&saver=${state.reader.dataSaver}`);
-          if (state.route === 'reader' && state.reader.chapterId === ch.id && Array.isArray(pref.pages)) {
-            state.reader.prefetchChapterId = nextCh.id;
-            state.reader.prefetchedPages = pref.pages;
+          const pref = await fetchVerifiedComicPages(d, nextCh, { forceRetry: false, excludeSources: [] });
+          if (state.route === 'reader' && state.reader.chapterId === ch.id
+              && pref.verified === true && !pref.noPlayableSources
+              && Array.isArray(pref.pages) && pref.pages.length > 0) {
+            state.netCompatCacheGen = Number(pref.cacheGen || state.netCompatCacheGen || 0);
+            state.reader.prefetchedEntry = {
+              chapterId: nextCh.id,
+              chapter: String(nextCh.chapter || ''),
+              comicId: pref.comicId || d.mangadexId || '',
+              source: pref.source || '',
+              group: pref.group || nextCh.group || '',
+              pages: pref.pages,
+              unavailableSources: pref.unavailableSources || [],
+              verified: true,
+              verificationLevel: pref.verificationLevel || '',
+              verifiedAt: Number(pref.verifiedAt || Date.now()),
+              offline: Boolean(pref.offline),
+              fallbackUsed: Boolean(pref.fallbackUsed),
+              latencyMs: Number(pref.latencyMs || 0),
+              cacheGen: Number(pref.cacheGen || state.netCompatCacheGen || 0),
+              saver: Boolean(state.reader.dataSaver),
+            };
+          } else {
+            state.reader.prefetchedEntry = null;
           }
-        } catch (_) {}
+        } catch (_) {
+          state.reader.prefetchedEntry = null;
+        }
       }, 650);
     }
   }
@@ -2158,7 +3015,44 @@
     applyReaderVisualFilters();
     updateReaderProgressBar();
 
+    // Runtime image fallback preserving exact chapter & page/scroll position
     const canvas = document.getElementById('readerCanvas');
+    let failedImgCount = 0;
+    let fallbackTriggered = false;
+    const triggerComicRuntimeFallback = (failedPageIdx) => {
+      if (fallbackTriggered || state.route !== 'reader') return;
+      fallbackTriggered = true;
+      const curSrc = state.reader.activeSource || d.source || inferComicSource(d.mangadexId, ch?.id);
+      const nextExcluded = [...new Set([...(state.reader.failedSources || []), curSrc])];
+      state.reader.failedSources = nextExcluded;
+
+      reportSourceFailureAsync({
+        chapterId: ch?.id || '',
+        source: curSrc,
+        category: 'API_FAILURE',
+        reason: `Reader image load failed on ${curSrc} (page ${failedPageIdx + 1})`,
+      });
+
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const curRatio = state.reader.mode === 'strip' ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
+      const curPage = state.reader.pageIndex || 0;
+      toast(`Page failed on ${curSrc} — trying next verified source...`);
+      openChapterReader(state.reader.chapterIndex, state.reader.mode, state.reader.lockGroup, {
+        excludeSources: nextExcluded,
+        resumePosition: { pageIndex: curPage, scrollY: window.scrollY, scrollRatio: curRatio },
+      });
+    };
+    canvas?.querySelectorAll('img').forEach((imgEl, i) => {
+      imgEl.addEventListener('error', () => {
+        if (imgEl.dataset.fbCounted) return;
+        imgEl.dataset.fbCounted = '1';
+        failedImgCount++;
+        if (i === 0 || failedImgCount >= 2) {
+          triggerComicRuntimeFallback(i);
+        }
+      });
+    });
+
     let lastTapMs = 0;
     const toggleHud = () => {
       state.reader.hudVisible = !state.reader.hudVisible;
@@ -2412,6 +3306,7 @@
       <div class="btn-row" style="margin-bottom:10px">
         <button class="btn btn-sm" id="modalRestartChBtn" type="button">↺ Restart Ch.${esc(activeCh?.chapter || '?')}</button>
         <button class="btn btn-sm" id="modalRestartSeriesBtn" type="button">↺ Start Ch. 1</button>
+        <button class="btn btn-sm btn-cyan" id="modalDlSeriesBtn" type="button">⬇ Download</button>
       </div>
 
       <div class="chapters-modal-list">
@@ -2458,6 +3353,10 @@
     document.getElementById('modalRestartChBtn')?.addEventListener('click', () => {
       readerChaptersDialog.close();
       restartCurrentChapter();
+    });
+    document.getElementById('modalDlSeriesBtn')?.addEventListener('click', () => {
+      readerChaptersDialog.close();
+      openMangaDownloadModal(state.mangaDetail, state.mangaChapters);
     });
     document.getElementById('modalRestartSeriesBtn')?.addEventListener('click', () => {
       readerChaptersDialog.close();
@@ -2910,7 +3809,7 @@
     const cacheKey = `${weekStartSec}|${weekEndSec}`;
 
     if (!query && !sState.weekCache.has(cacheKey)) {
-      root.innerHTML = `<div class="loading-screen"><div class="spinner"></div><p>Loading weekly airing schedule...</p></div>`;
+      root.innerHTML = `<div class="loading-screen"><img class="loading-gif" src="/loading.gif" alt="Loading..."><p>Loading weekly airing schedule...</p></div>`;
     }
 
     let items = [];
@@ -3101,7 +4000,8 @@
     const b = Number(bytes || 0);
     if (b < 1024) return `${b} B`;
     if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
-    return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+    if (b < 1024 * 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+    return `${(b / (1024 * 1024 * 1024)).toFixed(1)} GB`;
   }
 
   function renderDownloadsCards(items) {
@@ -3178,6 +4078,10 @@
           format: dl.format || 'hls',
           proxyUrl: dl.localUrl,
           directUrl: dl.localUrl,
+          verifiedPlayable: true,
+          verifiedFailed: false,
+          verificationLevel: 'offline_disk',
+          verifiedAt: Date.now(),
         }],
         subtitles: dl.localSubUrl ? [{
           language: 'en',
@@ -3193,33 +4097,234 @@
     applyStreamDataToUi(state.watch.streamData);
   }
 
-  async function renderDownloadedView() {
+  function clearDlPollTimer() {
+    if (state.dlPollTimer) {
+      clearTimeout(state.dlPollTimer);
+      state.dlPollTimer = null;
+    }
+  }
+
+  function computeDownloadsSignature(items, comicRes) {
+    const animeSig = items.map((d) => `${d.id}:${d.status}:${d.percent || 0}:${d.bytes || 0}`).join('|');
+    const comicSig = (comicRes.series || []).map((s) => `${s.seriesKey}:${s.completedCount}:${s.downloadingCount}:${s.queuedCount}:${s.pausedCount}:${s.failedCount}:${s.totalBytes}`).join('|');
+    const jobsSig = (comicRes.jobs || []).filter((j) => j.status === 'downloading').map((j) => `${j.id}:${j.percent || 0}:${j.donePages || 0}`).join('|');
+    const volSig = (comicRes.storage || []).map((v) => `${v.id}:${v.freeBytes}:${v.usedByComics || 0}`).join('|');
+    return `${comicRes.wifiOnly ? 1 : 0}:${comicRes.queuePaused ? 1 : 0}:${comicRes.isWifi ? 1 : 0}:${animeSig}#${comicSig}#${jobsSig}#${volSig}`;
+  }
+
+  async function renderDownloadedView(isPoll = false) {
+    clearDlPollTimer();
+    const mySeq = state.routeSeq;
     state.route = 'downloaded';
     setNavActive('downloaded');
     topbar.classList.remove('reader-hidden');
-    destroyPlayer();
-    const res = await api('/api/downloads');
+    if (!isPoll) destroyPlayer();
+    const [res, comicRes] = await Promise.all([
+      api('/api/downloads').catch(() => ({ items: [] })),
+      api('/api/manga-downloads').catch(() => ({ series: [], storage: [], jobs: [], totalBytes: 0, activeCount: 0, queuedCount: 0, failedCount: 0, pausedCount: 0, queuePaused: false, wifiOnly: false, isWifi: true })),
+    ]);
+    if (state.route !== 'downloaded' || state.routeSeq !== mySeq) return;
+    state.comicDownloads = comicRes;
     const items = res.items || [];
-    const hasActive = items.some((d) => d.status === 'downloading');
+    const comicSeries = comicRes.series || [];
+    const volumes = comicRes.storage || [];
+    const hasActiveAnime = items.some((d) => d.status === 'downloading');
+    const hasActiveComic = (comicRes.activeCount || 0) > 0 || (comicRes.queuedCount || 0) > 0;
+    const animeBytes = items.reduce((sum, x) => sum + Number(x.bytes || 0), 0);
+    const totalUsedBytes = animeBytes + Number(comicRes.totalBytes || 0);
+
+    const nextSig = computeDownloadsSignature(items, comicRes);
+    const activeEl = document.activeElement;
+    const interacting = isPoll && activeEl && root.contains(activeEl) && /^(INPUT|SELECT|TEXTAREA)$/.test(activeEl.tagName);
+    if (isPoll && (interacting || nextSig === state.dlLastSig)) {
+      if (hasActiveAnime || hasActiveComic) {
+        state.dlPollTimer = setTimeout(() => {
+          if (state.route === 'downloaded' && state.routeSeq === mySeq) renderDownloadedView(true);
+        }, 1600);
+      }
+      return;
+    }
+    state.dlLastSig = nextSig;
+    const prevScrollY = isPoll ? window.scrollY : 0;
 
     root.innerHTML = `
       <div class="filter-bar">
         <div>
-          <span class="eyebrow">Saved Locally for Offline Playback</span>
-          <h2 style="margin:4px 0 0;font-family:var(--font-display)">Offline Downloads (${items.length})</h2>
+          <span class="eyebrow">Saved Locally for Offline Viewing &amp; Reading</span>
+          <h2 style="margin:4px 0 0;font-family:var(--font-display)">Offline Library (${comicSeries.length} Comics · ${items.length} Anime)</h2>
         </div>
-        <button class="btn btn-sm" id="refreshDlBtn" type="button">↻ Refresh</button>
+        <div class="btn-row">
+          <button class="btn btn-sm" id="refreshDlBtn" type="button">↻ Refresh</button>
+        </div>
       </div>
-      ${items.length
-        ? renderDownloadsCards(items)
-        : `<div class="empty-state">No downloaded episodes yet. Open any anime in the Watch Room and click <strong>⬇ Download</strong> to save it locally.</div>`}
+
+      <section class="storage-summary-bar">
+        <div class="storage-vol-row">
+          ${volumes.map((v) => {
+            const usedPct = v.totalBytes > 0 ? Math.min(100, Math.round(((v.totalBytes - v.freeBytes) / v.totalBytes) * 100)) : 0;
+            return `
+              <div class="storage-vol-card">
+                <div class="storage-vol-head">
+                  <strong>${v.removable ? '💾 ' : '📱 '}${esc(v.label)}</strong>
+                  <span style="color:var(--text-muted);font-family:var(--font-mono)">${formatBytes(v.freeBytes)} free</span>
+                </div>
+                <div class="storage-meter"><span style="width:${usedPct}%"></span></div>
+                <div style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono)">Comics: ${formatBytes(v.usedByComics || 0)} · Total Phi: ${formatBytes(totalUsedBytes)}</div>
+              </div>`;
+          }).join('')}
+        </div>
+        <div class="btn-row" style="justify-content:space-between">
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;cursor:pointer">
+            <input id="offlineWifiOnlyChk" type="checkbox" ${comicRes.wifiOnly ? 'checked' : ''}>
+            Wi-Fi only downloads ${comicRes.isWifi === false ? '(paused on mobile data)' : ''}
+          </label>
+          <div class="btn-row">
+            ${(hasActiveComic || (comicRes.pausedCount || 0) > 0) ? `
+              <button class="btn btn-sm" id="queuePauseResumeBtn" type="button">${comicRes.queuePaused || ((comicRes.activeCount || 0) === 0 && (comicRes.pausedCount || 0) > 0) ? '▶ Resume Queue' : '⏸ Pause Queue'}</button>` : ''}
+            ${(comicRes.failedCount || 0) > 0 ? `<button class="btn btn-sm btn-cyan" id="queueRetryBtn" type="button">↻ Retry Failed (${comicRes.failedCount})</button>` : ''}
+          </div>
+        </div>
+      </section>
+
+      <section class="section-block">
+        <div class="section-header"><h2>Downloaded Manhwa &amp; Manga (${comicSeries.length})</h2></div>
+        ${comicSeries.length ? `
+          <div class="comic-dl-grid">
+            ${comicSeries.map((s) => {
+              const expanded = state.offlineExpandedKeys.has(s.seriesKey);
+              const pct = s.chapterCount > 0 ? Math.round((s.completedCount / s.chapterCount) * 100) : 0;
+              const isSd = String(s.storageId || '').startsWith('sd');
+              const chRows = s.chapters || [];
+              return `
+                <article class="comic-dl-card">
+                  <div class="comic-dl-top">
+                    <img src="${esc(s.localCoverUrl || s.coverUrl || '/logo.png')}" alt="${esc(s.title)}" loading="lazy">
+                    <div class="comic-dl-meta">
+                      <div class="comic-dl-title">${esc(s.title)}</div>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                        <span class="storage-badge ${isSd ? 'sd' : ''}">${isSd ? 'SD CARD' : 'INTERNAL'}</span>
+                        <span style="font-size:11.5px;color:var(--text-muted);font-family:var(--font-mono)">${esc((s.mediaType || 'manhwa').toUpperCase())}</span>
+                      </div>
+                      <div style="font-size:12px;color:var(--text-muted);font-family:var(--font-mono)">
+                        ${s.completedCount}/${s.chapterCount} ch saved · ${formatBytes(s.totalBytes || 0)}
+                      </div>
+                      ${s.downloadingCount || s.queuedCount || s.failedCount || s.pausedCount ? `
+                        <div class="dl-prog-track"><span style="width:${pct}%"></span></div>
+                        <div style="font-size:11px;color:var(--text-muted)">
+                          ${s.downloadingCount ? `${s.downloadingCount} downloading · ` : ''}${s.queuedCount ? `${s.queuedCount} queued · ` : ''}${s.pausedCount ? `${s.pausedCount} paused · ` : ''}${s.failedCount ? `<span style="color:#f87171">${s.failedCount} failed</span>` : ''}
+                        </div>` : ''}
+                    </div>
+                  </div>
+                  <div class="btn-row">
+                    <button class="btn btn-sm btn-primary" type="button" data-read-offline="${esc(s.seriesKey)}" ${s.completedCount > 0 ? '' : 'disabled'}>📖 Read Offline</button>
+                    <button class="btn btn-sm" type="button" data-toggle-ch-list="${esc(s.seriesKey)}">${expanded ? 'Hide' : 'Chapters'} (${chRows.length})</button>
+                    <button class="btn btn-sm" type="button" data-del-comic-series="${esc(s.seriesKey)}" title="Delete all chapters">🗑</button>
+                  </div>
+                  ${expanded ? `
+                    <div class="comic-dl-ch-list">
+                      ${chRows.map((c) => `
+                        <div class="comic-dl-ch-item">
+                          <span class="ch-info">Ch.${esc(c.chapter || '?')}${c.group ? ` · ${esc(c.group)}` : ''} — ${c.status === 'completed' ? `${c.donePages}p` : `${esc(c.status)}${c.status === 'downloading' ? ` ${c.percent}%` : ''}`}</span>
+                          <div class="btn-row" style="gap:4px">
+                            ${c.status === 'completed' ? `<button class="btn btn-sm" style="padding:3px 8px" type="button" data-read-off-ch="${esc(s.seriesKey)}" data-ch-id="${esc(c.chapterId)}">Read</button>` : ''}
+                            ${c.status === 'failed' || c.status === 'paused' ? `<button class="btn btn-sm" style="padding:3px 8px" type="button" data-resume-job="${esc(c.id)}">↻</button>` : ''}
+                            <button class="btn btn-sm" style="padding:3px 8px" type="button" data-del-comic-ch="${esc(c.id)}">✕</button>
+                          </div>
+                        </div>`).join('')}
+                    </div>` : ''}
+                </article>`;
+            }).join('')}
+          </div>
+        ` : `<div class="empty-state">No downloaded manhwa or manga yet. Open any series and tap <strong>⬇ Download</strong> to save the next 10, 20, or all chapters to Internal Storage or SD Card.</div>`}
+      </section>
+
+      <section class="section-block">
+        <div class="section-header"><h2>Downloaded Anime Episodes (${items.length})</h2></div>
+        ${items.length
+          ? renderDownloadsCards(items)
+          : `<div class="empty-state">No downloaded episodes yet. Open any anime in the Watch Room and click <strong>⬇ Download</strong> to save it locally.</div>`}
+      </section>
     `;
+
     bindDownloadCardActions(root, items, renderDownloadedView);
-    document.getElementById('refreshDlBtn').addEventListener('click', renderDownloadedView);
-    if (hasActive) {
-      setTimeout(() => {
-        if (state.route === 'downloaded') renderDownloadedView();
-      }, 1500);
+    document.getElementById('refreshDlBtn')?.addEventListener('click', renderDownloadedView);
+    document.getElementById('offlineWifiOnlyChk')?.addEventListener('change', async (e) => {
+      await api('/api/manga-downloads/control', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set_wifi_only', value: e.target.checked }),
+      });
+      toast(e.target.checked ? 'Wi-Fi only enabled' : 'Allowed downloads on mobile data');
+      renderDownloadedView();
+    });
+    document.getElementById('queuePauseResumeBtn')?.addEventListener('click', async () => {
+      const action = (comicRes.queuePaused || ((comicRes.activeCount || 0) === 0 && (comicRes.pausedCount || 0) > 0)) ? 'resume' : 'pause';
+      await api('/api/manga-downloads/control', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      toast(action === 'pause' ? 'Paused download queue' : 'Resumed download queue');
+      renderDownloadedView();
+    });
+    document.getElementById('queueRetryBtn')?.addEventListener('click', async () => {
+      await api('/api/manga-downloads/control', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'retry_failed' }),
+      });
+      toast('Retrying failed chapters');
+      renderDownloadedView();
+    });
+    root.querySelectorAll('[data-read-offline]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const s = comicSeries.find((x) => x.seriesKey === btn.dataset.readOffline);
+        if (s) safeRun(() => openOfflineComicSeries(s));
+      });
+    });
+    root.querySelectorAll('[data-read-off-ch]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const s = comicSeries.find((x) => x.seriesKey === btn.dataset.readOffCh);
+        if (s) safeRun(() => openOfflineComicSeries(s, btn.dataset.chId));
+      });
+    });
+    root.querySelectorAll('[data-toggle-ch-list]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const k = btn.dataset.toggleChList;
+        if (state.offlineExpandedKeys.has(k)) state.offlineExpandedKeys.delete(k);
+        else state.offlineExpandedKeys.add(k);
+        renderDownloadedView();
+      });
+    });
+    root.querySelectorAll('[data-resume-job]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await api('/api/manga-downloads/control', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'resume', id: btn.dataset.resumeJob }),
+        });
+        renderDownloadedView();
+      });
+    });
+    root.querySelectorAll('[data-del-comic-ch]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await api(`/api/manga-downloads/delete?chapterId=${encodeURIComponent(btn.dataset.delComicCh)}`, { method: 'DELETE' });
+        toast('Deleted offline chapter');
+        renderDownloadedView();
+      });
+    });
+    root.querySelectorAll('[data-del-comic-series]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await api(`/api/manga-downloads/delete?seriesKey=${encodeURIComponent(btn.dataset.delComicSeries)}`, { method: 'DELETE' });
+        toast('Deleted downloaded series');
+        renderDownloadedView();
+      });
+    });
+
+    if (isPoll && prevScrollY > 0) {
+      window.scrollTo(0, prevScrollY);
+    }
+
+    if (hasActiveAnime || hasActiveComic) {
+      state.dlPollTimer = setTimeout(() => {
+        if (state.route === 'downloaded' && state.routeSeq === mySeq) renderDownloadedView(true);
+      }, 1600);
     }
   }
 
@@ -3446,14 +4551,14 @@
         const res = await fetch('/api/library/export');
         const jsonText = await res.text();
         if (window.PsiAndroid?.exportJsonFile) {
-          window.PsiAndroid.exportJsonFile('psi-library-backup.json', jsonText);
+          window.PsiAndroid.exportJsonFile('phi-library-backup.json', jsonText);
           toast('Library backup ready');
         } else {
           const blob = new Blob([jsonText], { type: 'application/json' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = `psi-library-backup-${new Date().toISOString().slice(0, 10)}.json`;
+          a.download = `phi-library-backup-${new Date().toISOString().slice(0, 10)}.json`;
           document.body.appendChild(a);
           a.click();
           a.remove();
@@ -3494,6 +4599,7 @@
   }
 
   async function openTrackersModal() {
+    settingsDialog.classList.remove('fg-wide');
     const hdr = settingsDialog.querySelector('.modal-header');
     if (hdr) {
       const eb = hdr.querySelector('.eyebrow');
@@ -3556,7 +4662,7 @@
             <span class="tracker-pill-tag ${gg.connected ? 'linked' : ''}">${esc(gg.connected ? (gg.email || 'Connected') : 'Disconnected')}</span>
           </h3>
           <div style="font-size:12px;color:var(--text-muted);line-height:1.45">
-            Back up &amp; sync your full Psi library to Google Drive AppData using a Google OAuth token (<code>drive.appdata</code>), or use <strong>Export / Import JSON</strong> in Library to save directly to Drive on Android.
+            Back up &amp; sync your full Phi library to Google Drive AppData using a Google OAuth token (<code>drive.appdata</code>), or use <strong>Export / Import JSON</strong> in Library to save directly to Drive on Android.
           </div>
           <input id="ggTokenInput" placeholder="Paste Google OAuth Access Token (drive.appdata + userinfo.email)">
           <div class="btn-row">
@@ -3695,19 +4801,373 @@
     if (!settingsDialog.open) settingsDialog.showModal();
   }
 
-  // ---------- Psi Settings Modal ----------
+  // ---------- Phi Settings Modal ----------
+  function fgStatusBadgeClass(status) {
+    if (status === 'OK') return 'ok';
+    if (status === 'POSSIBLE_FILTERING' || status === 'TIMEOUT' || status === 'PROXY_ERROR') return 'warn';
+    if (status === 'UNTESTED') return '';
+    return 'err';
+  }
+
+  async function openFortiGuardModal() {
+    settingsDialog.classList.add('fg-wide');
+    const hdr = settingsDialog.querySelector('.modal-header');
+    if (hdr) {
+      const eb = hdr.querySelector('.eyebrow');
+      const h2 = hdr.querySelector('h2');
+      if (eb) eb.textContent = 'Network Compatibility & Diagnostics';
+      if (h2) h2.textContent = 'FortiGuard';
+    }
+    settingsModalBody.innerHTML = `<div class="loading-screen" style="padding:26px"><img class="loading-gif" src="/loading.gif" alt="Loading..."><p>Loading network status...</p></div>`;
+    if (!settingsDialog.open) settingsDialog.showModal();
+
+    const renderFg = (data, testingNow = false) => {
+      const cfg = data.config || {};
+      const net = data.networkInfo || {};
+      const providers = data.providers || [];
+      const logs = data.logs || [];
+      const diagOn = Boolean(cfg.diagnosticsEnabled);
+      const gwActive = Boolean(data.gatewayActive);
+      const hasFilt = Boolean(data.hasFilteringSignal);
+      const filtText = data.lastRunAt
+        ? (hasFilt ? `Possible filtering (${data.filteringCount})` : 'No filtering signatures')
+        : 'Not tested yet';
+      const filtCls = !data.lastRunAt ? '' : (hasFilt ? 'warn' : 'ok');
+      const netLabel = `${net.transport || 'System Network'}${net.systemProxy ? ` · SysProxy ${net.systemProxy}` : ''}`;
+      const lastTested = data.lastRunAt ? new Date(data.lastRunAt).toLocaleTimeString() : 'Never';
+      const secretNote = data.secretBackend === 'android-keystore'
+        ? 'Encrypted with Android Keystore'
+        : 'Stored in separate local secret file';
+
+      settingsModalBody.innerHTML = `
+        <div class="fg-panel">
+          <div class="btn-row" style="justify-content:space-between">
+            <button class="btn btn-sm" id="fgBackBtn" type="button">← Back to Settings</button>
+            <button class="btn btn-sm" id="fgOfflineBtn" type="button">Offline Library</button>
+          </div>
+
+          ${gwActive ? `
+          <div class="fg-gateway-banner">
+            <div>
+              <strong>Approved Gateway Active:</strong> ${esc(data.gatewayLabel || `${cfg.gatewayHost}:${cfg.gatewayPort}`)}
+              <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">Strict TLS certificate validation remains enabled. Loopback (127.0.0.1 / localhost) is always bypassed.</div>
+            </div>
+            <button class="btn btn-sm" id="fgQuickDisableGwBtn" type="button">Use Direct</button>
+          </div>` : ''}
+
+          <div class="fg-section">
+            <div class="fg-toggle-row">
+              <div>
+                <strong>Enable Diagnostics</strong>
+                <p>Manually activated. Off by default with zero background probes or startup overhead. Resets local diagnostics only; does not alter external network firewalls.</p>
+              </div>
+              <label class="fg-switch">
+                <input id="fgDiagToggle" type="checkbox" ${diagOn ? 'checked' : ''}>
+                <span>${diagOn ? 'ON' : 'OFF'}</span>
+              </label>
+            </div>
+            <div class="fg-stats-grid">
+              <div class="fg-stat-card">
+                <span>Network</span>
+                <strong title="${esc(netLabel)}">${esc(netLabel)}</strong>
+              </div>
+              <div class="fg-stat-card">
+                <span>Restriction Check</span>
+                <strong><span class="fg-badge ${filtCls}">${esc(filtText)}</span></strong>
+              </div>
+              <div class="fg-stat-card">
+                <span>Outbound Route</span>
+                <strong><span class="fg-badge ${gwActive ? 'warn' : 'ok'}">${gwActive ? esc(data.gatewayLabel) : 'Direct (Default)'}</span></strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="fg-section">
+            <div class="fg-section-head">
+              <div>
+                <span class="eyebrow" style="margin-bottom:4px;display:block">Network Compatibility</span>
+                <h3>Provider Connectivity Status</h3>
+              </div>
+              <div class="btn-row">
+                <button class="btn btn-sm" id="fgRetryFailedBtn" type="button" ${!diagOn || testingNow || !(data.unavailableCount > 0) ? 'disabled' : ''}>Retry Failed</button>
+                <button class="btn btn-sm btn-primary" id="fgTestAllBtn" type="button" ${!diagOn || testingNow ? 'disabled' : ''}>
+                  ${testingNow ? 'Testing...' : 'Test All Sources'}
+                </button>
+              </div>
+            </div>
+            <div class="fg-compat-summary">
+              <div class="fg-compat-kv">
+                <span>Total registered sources</span>
+                <strong>${data.totalRegistered ?? providers.length}</strong>
+              </div>
+              <div class="fg-compat-kv">
+                <span>Available</span>
+                <strong class="ok">${data.availableCount ?? data.okCount ?? 0}</strong>
+              </div>
+              <div class="fg-compat-kv">
+                <span>Unavailable</span>
+                <strong class="${(data.unavailableCount ?? data.failCount ?? 0) > 0 ? 'err' : ''}">${data.unavailableCount ?? data.failCount ?? 0}</strong>
+              </div>
+              <div class="fg-compat-kv">
+                <span>Playback-ready sources</span>
+                <strong class="ok">${data.playbackReadyCount ?? 0}</strong>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--text-muted)">
+              <span>Last checked: <strong>${esc(data.lastRunAt ? formatRelativeTime(data.lastRunAt) || lastTested : 'Never')}</strong>${data.healthCache ? ` · Health cache: ${data.healthCache.okEntries || 0} OK (${data.healthCache.okTtlSec || 180}s) · ${data.healthCache.failEntries || 0} fail (${data.healthCache.failTtlSec || 30}s)` : ''}</span>
+              <button class="btn btn-sm" id="fgResetCacheBtn" type="button" style="padding:3px 9px;font-size:11px">Reset Health Cache</button>
+            </div>
+            ${!diagOn ? `<div style="font-size:12px;color:var(--text-muted)">Enable Diagnostics above to run manual connectivity checks across all ${providers.length} registered sources. Failed checks never remove sources or library items.</div>` : ''}
+            <div class="fg-table-wrap">
+              <table class="fg-table">
+                <thead>
+                  <tr>
+                    <th>Provider</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th>Latency</th>
+                    <th>Reliability</th>
+                    <th>Details</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${providers.map((p) => `
+                    <tr>
+                      <td><strong>${esc(p.name)}</strong><div style="font-size:10.5px;color:var(--text-dim);font-family:var(--font-mono)">${esc(p.host)}</div></td>
+                      <td>${esc(p.category)}</td>
+                      <td><span class="fg-badge ${fgStatusBadgeClass(p.status)}">${esc(p.statusLabel || p.status)}</span></td>
+                      <td style="font-family:var(--font-mono)">${p.latencyMs ? `${p.latencyMs}ms` : '—'}</td>
+                      <td style="font-family:var(--font-mono)">${typeof p.reliabilityPct === 'number' ? `${p.reliabilityPct}%` : '—'}</td>
+                      <td class="fg-msg">${esc(p.message || '')}</td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <form class="fg-section" id="fgGatewayForm">
+            <div class="fg-toggle-row">
+              <div>
+                <strong>Approved Proxy / Gateway Configuration</strong>
+                <p>Use only a gateway explicitly authorized by your network administrator. No public proxies, automatic tunneling, or TLS bypass.</p>
+              </div>
+              <label class="fg-switch">
+                <input id="fgGwToggle" name="gatewayEnabled" type="checkbox" ${cfg.gatewayEnabled ? 'checked' : ''}>
+                <span>${cfg.gatewayEnabled ? 'ACTIVE' : 'OFF'}</span>
+              </label>
+            </div>
+            <div class="form-grid" style="margin:4px 0 0">
+              <div class="field">
+                <label>Protocol</label>
+                <select name="gatewayType">
+                  <option value="http" ${cfg.gatewayType !== 'socks' ? 'selected' : ''}>HTTP / HTTPS Gateway</option>
+                  <option value="socks" ${cfg.gatewayType === 'socks' ? 'selected' : ''}>SOCKS5 Proxy</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Gateway Host / IP</label>
+                <input name="gatewayHost" type="text" placeholder="proxy.your-org.local" value="${esc(cfg.gatewayHost || '')}" autocomplete="off">
+              </div>
+              <div class="field">
+                <label>Port</label>
+                <input name="gatewayPort" type="number" min="1" max="65535" placeholder="8080" value="${cfg.gatewayPort ? esc(cfg.gatewayPort) : ''}">
+              </div>
+              <div class="field">
+                <label>Username (optional)</label>
+                <input name="gatewayUsername" type="text" placeholder="Optional" value="${esc(cfg.gatewayUsername || '')}" autocomplete="off">
+              </div>
+              <div class="field">
+                <label>Password (optional · ${esc(secretNote)})</label>
+                <input name="gatewayPassword" type="password" placeholder="${cfg.hasPassword ? '•••••••• (Saved securely)' : 'Leave blank if none'}" autocomplete="new-password">
+              </div>
+              <div class="field">
+                <label>Bypass Hosts (localhost always bypassed)</label>
+                <input name="bypassHosts" type="text" placeholder="*.local, intranet.org" value="${esc(cfg.bypassHosts || '')}" autocomplete="off">
+              </div>
+            </div>
+            ${cfg.hasPassword ? `
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted);cursor:pointer">
+                <input name="clearPassword" type="checkbox"> Clear saved gateway password
+              </label>` : ''}
+            <div class="btn-row" style="justify-content:space-between">
+              <button class="btn btn-sm" id="fgDisableAllBtn" type="button">Reset Network Compatibility Settings</button>
+              <button class="btn btn-sm btn-primary" type="submit">Save Gateway Config</button>
+            </div>
+          </form>
+
+          <div class="fg-section">
+            <div class="fg-section-head">
+              <h3>Connection Logs (${logs.length})</h3>
+              <button class="btn btn-sm" id="fgClearLogsBtn" type="button" ${logs.length ? '' : 'disabled'}>Clear Logs</button>
+            </div>
+            ${logs.length ? `
+              <div class="fg-logs">
+                ${logs.map((l) => `
+                  <div class="fg-log-row">
+                    <strong>[${esc(l.ts)}]</strong> ${esc(l.route)} · <strong>${esc(l.category)}</strong>${l.httpCode ? ` (${l.httpCode})` : ''}${l.latencyMs ? ` · ${l.latencyMs}ms` : ''} — ${esc(l.host || l.source)}: ${esc(l.message)}
+                  </div>`).join('')}
+              </div>` : `<div style="font-size:12px;color:var(--text-muted)">No connection events recorded yet. Secrets and credentials are never logged.</div>`}
+          </div>
+
+          <div style="font-size:12px;color:var(--text-muted)">
+            Your saved library, bookmarks, watch/reading progress, and downloaded episodes/chapters remain completely accessible regardless of network status.
+          </div>
+        </div>
+      `;
+
+      document.getElementById('fgBackBtn')?.addEventListener('click', openSettingsModal);
+      document.getElementById('fgOfflineBtn')?.addEventListener('click', () => {
+        settingsDialog.classList.remove('fg-wide');
+        settingsDialog.close();
+        navigate('downloaded');
+      });
+
+      document.getElementById('fgDiagToggle')?.addEventListener('change', async (e) => {
+        const nextOn = e.target.checked;
+        try {
+          const updated = await api('/api/netcompat/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ diagnosticsEnabled: nextOn }),
+          });
+          await refreshSystemAndLibraryQuiet();
+          renderFg(updated, false);
+          toast(nextOn ? 'FortiGuard diagnostics enabled' : 'FortiGuard diagnostics disabled');
+        } catch (err) {
+          e.target.checked = !nextOn;
+          toast(err.message);
+        }
+      });
+
+      document.getElementById('fgTestAllBtn')?.addEventListener('click', async () => {
+        renderFg(data, true);
+        try {
+          const updated = await api('/api/netcompat/test', { method: 'POST' });
+          renderFg(updated, false);
+          toast(`Tested ${updated.totalRegistered || updated.providers?.length || 0} sources · ${updated.availableCount ?? updated.okCount ?? 0} available`);
+        } catch (err) {
+          toast(`Diagnostics error: ${err.message}`);
+          renderFg(data, false);
+        }
+      });
+
+      document.getElementById('fgRetryFailedBtn')?.addEventListener('click', async () => {
+        renderFg(data, true);
+        try {
+          const updated = await api('/api/netcompat/test?failedOnly=1', { method: 'POST' });
+          renderFg(updated, false);
+          toast(`Retried failed sources · ${updated.availableCount ?? 0}/${updated.totalRegistered ?? 0} available`);
+        } catch (err) {
+          toast(`Retry error: ${err.message}`);
+          renderFg(data, false);
+        }
+      });
+
+      document.getElementById('fgResetCacheBtn')?.addEventListener('click', async () => {
+        try {
+          const updated = await api('/api/netcompat/cache/invalidate', { method: 'POST' });
+          state.netCompatCacheGen = Number(updated.healthCache?.generation || (state.netCompatCacheGen + 1));
+          state.reader.prefetchedEntry = null;
+          renderFg(updated, false);
+          toast('Source health cache reset');
+        } catch (err) { toast(err.message); }
+      });
+
+      document.getElementById('fgQuickDisableGwBtn')?.addEventListener('click', async () => {
+        try {
+          const updated = await api('/api/netcompat/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ gatewayEnabled: false }),
+          });
+          await refreshSystemAndLibraryQuiet();
+          renderFg(updated, false);
+          toast('Switched back to direct networking');
+        } catch (err) { toast(err.message); }
+      });
+
+      document.getElementById('fgDisableAllBtn')?.addEventListener('click', async () => {
+        try {
+          const updated = await api('/api/netcompat/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ disableAll: true }),
+          });
+          await refreshSystemAndLibraryQuiet();
+          renderFg(updated, false);
+          toast('Network compatibility settings reset to defaults');
+        } catch (err) { toast(err.message); }
+      });
+
+      document.getElementById('fgGatewayForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const payload = {
+          gatewayEnabled: Boolean(fd.get('gatewayEnabled')),
+          gatewayType: String(fd.get('gatewayType') || 'http'),
+          gatewayHost: String(fd.get('gatewayHost') || '').trim(),
+          gatewayPort: Number(fd.get('gatewayPort') || 0),
+          gatewayUsername: String(fd.get('gatewayUsername') || '').trim(),
+          gatewayPassword: String(fd.get('gatewayPassword') || ''),
+          bypassHosts: String(fd.get('bypassHosts') || '').trim(),
+          clearPassword: Boolean(fd.get('clearPassword')),
+        };
+        try {
+          const updated = await api('/api/netcompat/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          await refreshSystemAndLibraryQuiet();
+          renderFg(updated, false);
+          toast(updated.gatewayActive ? `Approved gateway active: ${updated.gatewayLabel}` : 'Saved gateway config (direct mode)');
+        } catch (err) {
+          toast(`Gateway error: ${err.message}`);
+        }
+      });
+
+      document.getElementById('fgClearLogsBtn')?.addEventListener('click', async () => {
+        try {
+          const updated = await api('/api/netcompat/logs/clear', { method: 'POST' });
+          renderFg(updated, false);
+          toast('Cleared connection logs');
+        } catch (err) { toast(err.message); }
+      });
+    };
+
+    try {
+      const status = await api('/api/netcompat/status');
+      renderFg(status, false);
+    } catch (err) {
+      settingsModalBody.innerHTML = `<div class="empty-state"><p>Could not load FortiGuard status: ${esc(err.message)}</p><button class="btn btn-sm" id="fgErrBack" type="button">← Back</button></div>`;
+      document.getElementById('fgErrBack')?.addEventListener('click', openSettingsModal);
+    }
+  }
+
+  async function refreshSystemAndLibraryQuiet() {
+    try {
+      const sys = await api('/api/system/status');
+      state.system = sys;
+      updateEngineBadge();
+    } catch (_) {}
+  }
+
   async function openSettingsModal() {
+    settingsDialog.classList.remove('fg-wide');
     const hdr = settingsDialog.querySelector('.modal-header');
     if (hdr) {
       const eb = hdr.querySelector('.eyebrow');
       const h2 = hdr.querySelector('h2');
       if (eb) eb.textContent = 'Playback & Reader';
-      if (h2) h2.textContent = 'Psi Settings';
+      if (h2) h2.textContent = 'Phi Settings';
     }
     await refreshSystemAndLibrary();
     const s = state.system || {};
     const c = s.config || {};
+    const nc = s.netCompat || {};
     const linked = getConnectedTrackerNames();
+    const fgLabel = nc.gatewayActive ? 'Gateway Active' : (nc.diagnosticsEnabled ? 'Diagnostics On' : 'Off');
+    const fgCls = nc.gatewayActive ? 'warn' : (nc.diagnosticsEnabled ? 'ok' : '');
     settingsModalBody.innerHTML = `
       <form id="settingsConfigForm">
         <div class="form-grid">
@@ -3740,6 +5200,15 @@
             </select>
           </div>
         </div>
+        <div class="settings-entry-list">
+          <button class="settings-entry-card" id="settingsFortiGuardBtn" type="button">
+            <div>
+              <strong>FortiGuard</strong>
+              <small>Network compatibility and connectivity diagnostics.</small>
+            </div>
+            <span class="fg-badge ${fgCls}">${esc(fgLabel)}</span>
+          </button>
+        </div>
         <div class="btn-row" style="justify-content:space-between;margin-top:16px">
           <button class="btn btn-sm" id="settingsTrackersBtn" type="button">
             🔗 Trackers (${linked.length ? esc(linked.join(' · ')) : 'AniList / MAL / Google'})
@@ -3749,6 +5218,7 @@
       </form>
     `;
     document.getElementById('settingsTrackersBtn').addEventListener('click', openTrackersModal);
+    document.getElementById('settingsFortiGuardBtn').addEventListener('click', openFortiGuardModal);
 
     document.getElementById('settingsConfigForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -3769,10 +5239,10 @@
       state.reader.dataSaver = Boolean(res.config.dataSaver);
       updateEngineBadge();
       settingsDialog.close();
-      toast('Saved Psi preferences');
+      toast('Saved Phi preferences');
     });
 
-    settingsDialog.showModal();
+    if (!settingsDialog.open) settingsDialog.showModal();
   }
 
   // ---------- Routing & Global Events ----------
@@ -3781,19 +5251,26 @@
       await fn();
     } catch (err) {
       const rawMsg = err?.message || String(err);
-      const isNet = /UnknownHost|ConnectException|SocketTimeout|Failed to fetch|NetworkError/i.test(rawMsg);
+      const isFirewall = /FortiGuard|network firewall/i.test(rawMsg);
+      const is403 = /HTTP 403/i.test(rawMsg) && !isFirewall;
+      const isNet = /UnknownHost|ConnectException|SocketTimeout|SSL|FortiGuard|network firewall|Failed to fetch|NetworkError|HTTP 502|HTTP 503|HTTP 504/i.test(rawMsg);
       root.innerHTML = `
         <div class="empty-state">
-          <h3>${isNet ? 'Connection Unavailable' : 'Unable to Load'}</h3>
-          <p>${isNet ? 'Check your internet connection and try again, or watch your saved offline episodes.' : esc(rawMsg)}</p>
+          <h3>${is403 ? 'Access Denied (HTTP 403)' : (isNet ? 'Connection Restricted or Unavailable' : 'Unable to Load')}</h3>
+          <p>${is403
+            ? 'The provider returned HTTP 403 (access denied or bot protection; not identified as FortiGuard filtering). Your library and downloaded content remain accessible.'
+            : (isNet ? 'Connection restricted or unavailable on this network. Your library and downloaded content remain accessible.' : esc(sanitizeClientDiagText(rawMsg)))}</p>
+          ${(isNet || is403) ? `<p style="font-size:12px;color:var(--text-dim);margin-top:6px">${esc(sanitizeClientDiagText(rawMsg))}</p>` : ''}
           <div class="btn-row" style="justify-content:center;margin-top:12px">
             <button class="btn btn-sm btn-primary" id="errRetryBtn" type="button">↻ Retry</button>
-            <button class="btn btn-sm" id="errOfflineBtn" type="button">Offline Downloads</button>
+            <button class="btn btn-sm" id="errOfflineBtn" type="button">Offline Library</button>
+            ${(isNet || is403) ? `<button class="btn btn-sm" id="errFgBtn" type="button">FortiGuard Diagnostics</button>` : ''}
           </div>
         </div>
       `;
       document.getElementById('errRetryBtn')?.addEventListener('click', () => safeRun(fn));
       document.getElementById('errOfflineBtn')?.addEventListener('click', () => navigate('downloaded'));
+      document.getElementById('errFgBtn')?.addEventListener('click', () => openFortiGuardModal());
     }
   }
 
@@ -3801,6 +5278,9 @@
     if (state.route === 'watch' || state.route === 'reader') {
       flushActiveProgress(true);
     }
+    clearDlPollTimer();
+    state.watch.playerGen = (state.watch.playerGen || 0) + 1;
+    state.watch.fallbackLocked = false;
     state.routeSeq++;
     if (route === 'home') safeRun(() => renderHome());
     else if (route === 'anime') safeRun(() => renderAnimeCatalog());
@@ -3995,9 +5475,13 @@
     safeRun(() => runOmniSearch(omniInput.value, searchScope.value));
   });
   document.getElementById('openSettingsBtn').addEventListener('click', openSettingsModal);
-  document.getElementById('closeSettingsBtn').addEventListener('click', () => settingsDialog.close());
+  document.getElementById('closeSettingsBtn').addEventListener('click', () => {
+    settingsDialog.classList.remove('fg-wide');
+    settingsDialog.close();
+  });
   document.getElementById('closeReaderChaptersBtn').addEventListener('click', () => readerChaptersDialog.close());
   document.getElementById('closeReaderSettingsBtn').addEventListener('click', () => readerSettingsDialog.close());
+  document.getElementById('closeMangaDownloadBtn')?.addEventListener('click', () => mangaDownloadDialog?.close());
   window.addEventListener('scroll', () => {
     if (state.route === 'reader') {
       updateReaderProgressBar();
@@ -4051,6 +5535,8 @@
   });
 
   window.__psiHandleBack = () => {
+    const dlDlg = document.getElementById('mangaDownloadDialog');
+    if (dlDlg?.open) { dlDlg.close(); return true; }
     const chDlg = document.getElementById('readerChaptersDialog');
     if (chDlg?.open) { chDlg.close(); return true; }
     const rsDlg = document.getElementById('readerSettingsDialog');
@@ -4074,7 +5560,20 @@
       renderHome(true).catch(() => {});
     }
   };
+  window.__psiOnNetworkChanged = (transport) => {
+    try { suggestClientCache.clear(); } catch (_) {}
+    state.netCompatCacheGen = (state.netCompatCacheGen || 0) + 1;
+    state.reader.prefetchedEntry = null;
+    if (state.route === 'home' && state.homeData?.offline) {
+      renderHome(true).catch(() => {});
+    } else if (transport && transport !== 'Offline' && state.route === 'watch' && state.watch.streamData?.noPlayableSources) {
+      toast(`Network changed (${transport}) — tap Retry to retest sources`);
+    }
+  };
   window.addEventListener('online', () => {
+    state.netCompatCacheGen = (state.netCompatCacheGen || 0) + 1;
+    state.reader.prefetchedEntry = null;
+    fetch('/api/netcompat/cache/invalidate', { method: 'POST' }).catch(() => {});
     if (state.route === 'home' && state.homeData?.offline) {
       renderHome(true).catch(() => {});
     }

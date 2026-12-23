@@ -70,36 +70,47 @@
     }
   }, { capture: true, passive: false });
 
-  // 3. Keep native Android bridge informed about video vs comic fullscreen + subtitle bottom lock
+  // 3. Keep native Android bridge informed about video/reader wake-lock + lightweight subtitle bottom lock
   const syncBridgeState = () => {
     const video = document.getElementById('animeVideo');
     const isVideo = Boolean(video);
+    const isReader = document.body.classList.contains('reader-immersive');
     try {
       window.PsiAndroid?.setVideoMode?.(isVideo);
+      window.PsiAndroid?.setKeepScreenOn?.(isVideo || isReader);
     } catch (_) {}
 
     if (video && !video.dataset.psiPatched) {
       video.dataset.psiPatched = '1';
-      const clampTracks = () => {
-        if (!video.textTracks) return;
-        for (let i = 0; i < video.textTracks.length; i++) {
-          const cues = video.textTracks[i].cues;
-          if (!cues) continue;
-          for (let j = 0; j < cues.length; j++) {
-            try {
+      const clampCueList = (cues) => {
+        if (!cues) return;
+        for (let j = 0; j < cues.length; j++) {
+          try {
+            if (cues[j].line !== -2 || !cues[j].snapToLines || cues[j].align !== 'center') {
               cues[j].snapToLines = true;
               cues[j].line = -2;
               cues[j].align = 'center';
-            } catch (_) {}
+            }
+          } catch (_) {}
+        }
+      };
+      const bindTracks = () => {
+        if (!video.textTracks) return;
+        for (let i = 0; i < video.textTracks.length; i++) {
+          const tt = video.textTracks[i];
+          clampCueList(tt.cues);
+          if (!tt.__psiCueBound) {
+            tt.__psiCueBound = true;
+            tt.addEventListener('cuechange', () => clampCueList(tt.activeCues));
           }
         }
       };
-      video.addEventListener('loadedmetadata', clampTracks);
-      video.addEventListener('timeupdate', clampTracks);
+      video.addEventListener('loadedmetadata', bindTracks);
+      video.addEventListener('play', bindTracks);
     }
   };
 
-  // 4. Smart route history for Android Back navigation (Watch/Detail -> previous tab instead of straight to Home)
+  // 4. Smart route history for Android Back navigation (always close modals/suggestions FIRST!)
   let lastCatalogRoute = 'home';
   document.addEventListener('click', (e) => {
     const navBtn = e.target?.closest?.('[data-route]');
@@ -117,14 +128,18 @@
       document.exitFullscreen?.().catch(() => {});
       return true;
     }
+    const openDialog = document.querySelector('dialog[open]');
+    const suggestOpen = Boolean(document.getElementById('searchSuggestions') && !document.getElementById('searchSuggestions').hidden);
+    if (openDialog || suggestOpen) {
+      return typeof origBack === 'function' ? origBack() : false;
+    }
     const isDetailOrWatch = Boolean(document.getElementById('animeVideo') || document.querySelector('.manga-header'));
     if (isDetailOrWatch && lastCatalogRoute && lastCatalogRoute !== 'home') {
       const targetTab = document.querySelector(`#mobileBottomNav [data-route="${lastCatalogRoute}"], #mainNav [data-route="${lastCatalogRoute}"]`);
       if (targetTab) {
-        const dest = lastCatalogRoute;
         lastCatalogRoute = 'home';
         targetTab.click();
-        return dest !== 'home' || true;
+        return true;
       }
     }
     return typeof origBack === 'function' ? origBack() : false;

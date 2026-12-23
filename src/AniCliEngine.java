@@ -283,6 +283,19 @@ public final class AniCliEngine {
             int searchIndex,
             Map<String, Object> config
     ) throws IOException, InterruptedException {
+        return resolveStreams(miruroId, ep, mode, quality, title, searchIndex, config, false);
+    }
+
+    public Map<String, Object> resolveStreams(
+            String miruroId,
+            String ep,
+            String mode,
+            String quality,
+            String title,
+            int searchIndex,
+            Map<String, Object> config,
+            boolean forceRetry
+    ) throws IOException, InterruptedException {
         String enginePref = Json.str(config, "engineMode");
         if ("cli".equals(enginePref) && !title.isBlank() && searchIndex > 0) {
             Map<String, Object> env = detectEnvironment(config);
@@ -298,30 +311,56 @@ public final class AniCliEngine {
             }
         }
 
-        Map<String, Object> nativeRes = resolveNativeStreams(miruroId, ep, mode, quality);
+        Map<String, Object> nativeRes = resolveNativeStreams(miruroId, ep, mode, quality, forceRetry);
         nativeRes.put("engineUsed", "native-java");
         nativeRes.put("cliCommand", buildCliCommand(title, ep, mode, quality, searchIndex));
         return nativeRes;
     }
 
+    public void clearCaches() {
+        memCache.clear();
+        VERIFIED_HOST_SCORE.clear();
+    }
+
+    public void invalidateStreamCache(String miruroId, String ep, String mode) {
+        if (miruroId == null || miruroId.isBlank()) return;
+        String cleanEp = (ep == null || ep.isBlank()) ? "1" : ep.trim();
+        if (mode == null || mode.isBlank()) {
+            memCache.remove("streams|" + miruroId + "|" + cleanEp + "|sub");
+            memCache.remove("streams|" + miruroId + "|" + cleanEp + "|dub");
+        } else {
+            String rm = "dub".equalsIgnoreCase(mode) ? "dub" : "sub";
+            memCache.remove("streams|" + miruroId + "|" + cleanEp + "|" + rm);
+        }
+    }
+
     public void prewarmStreams(String miruroId, String ep, String mode) {
         if (miruroId == null || miruroId.isBlank()) return;
         try {
-            resolveNativeStreams(miruroId, (ep == null || ep.isBlank()) ? "1" : ep, (mode == null || mode.isBlank()) ? "sub" : mode, "best");
+            resolveNativeStreams(miruroId, (ep == null || ep.isBlank()) ? "1" : ep, (mode == null || mode.isBlank()) ? "sub" : mode, "best", false);
         } catch (Exception ignored) {}
     }
 
     public Map<String, Object> resolveNativeStreams(String miruroId, String ep, String mode, String preferredQuality)
             throws IOException, InterruptedException {
+        return resolveNativeStreams(miruroId, ep, mode, preferredQuality, false);
+    }
+
+    public Map<String, Object> resolveNativeStreams(String miruroId, String ep, String mode, String preferredQuality, boolean forceRetry)
+            throws IOException, InterruptedException {
         String reqMode = "dub".equalsIgnoreCase(mode) ? "dub" : "sub";
         String cacheKey = "streams|" + miruroId + "|" + ep + "|" + reqMode;
-        Map<String, Object> cached = getCached(cacheKey);
-        if (cached != null) {
-            return copyWithSelected(cached, preferredQuality);
+        if (forceRetry) {
+            memCache.remove(cacheKey);
+        } else {
+            Map<String, Object> cached = getCached(cacheKey);
+            if (cached != null) {
+                return copyWithSelected(cached, preferredQuality);
+            }
         }
 
         CompletableFuture<Map<String, Object>> mine = new CompletableFuture<>();
-        CompletableFuture<Map<String, Object>> existing = inFlightStreams.putIfAbsent(cacheKey, mine);
+        CompletableFuture<Map<String, Object>> existing = forceRetry ? null : inFlightStreams.putIfAbsent(cacheKey, mine);
         if (existing != null) {
             try {
                 Map<String, Object> shared = existing.get(9, TimeUnit.SECONDS);
@@ -335,7 +374,7 @@ public final class AniCliEngine {
         }
 
         try {
-            Map<String, Object> computed = resolveNativeStreamsUncached(miruroId, ep, mode, reqMode, preferredQuality, cacheKey);
+            Map<String, Object> computed = resolveNativeStreamsUncached(miruroId, ep, mode, reqMode, preferredQuality, cacheKey, forceRetry);
             mine.complete(computed);
             return computed;
         } catch (Throwable t) {
@@ -360,12 +399,17 @@ public final class AniCliEngine {
     }
 
     private Map<String, Object> resolveNativeStreamsUncached(
-            String miruroId, String ep, String mode, String reqMode, String preferredQuality, String cacheKey
+            String miruroId, String ep, String mode, String reqMode, String preferredQuality, String cacheKey, boolean forceRetry
     ) throws IOException, InterruptedException {
+        NetworkCompatManager nc = HttpSupport.getNetworkCompat();
+        if (forceRetry) {
+            memCache.remove("watchHtml|" + miruroId + "|" + (ep == null || ep.isBlank() ? "1" : ep.trim()));
+        }
         String html = fetchWatchHtml(miruroId, ep);
         int tracksIdx = html.indexOf("tracks:[");
         if (tracksIdx < 0) {
-            throw new IOException("No stream tracks found for episode " + ep);
+            return buildEmptyStreamResult(miruroId, ep, reqMode, false, false, List.of(), List.of(),
+                List.of(unavailableEntry("miruro", "miruro", HttpSupport.hostOf(MIRURO_BASE), "MISSING_CONTENT", "No stream tracks found for episode " + ep)));
         }
 
         String prefixWindow = html.substring(Math.max(0, tracksIdx - 12000), tracksIdx);
@@ -459,30 +503,64 @@ public final class AniCliEngine {
             }
         }
 
-        List<Candidate> healthyCandidates = new ArrayList<>();
+        List<Map<String, Object>> unavailableSources = Collections.synchronizedList(new ArrayList<>());
+        List<Candidate> toProbe = new ArrayList<>();
         for (Candidate c : allCandidates) {
-            if (!HttpSupport.isHostUnhealthy(c.rawUrl())) {
-                healthyCandidates.add(c);
+            String host = HttpSupport.hostOf(c.rawUrl());
+            String scopeKey = "anime:" + miruroId + ":" + ep + ":" + resolvedMode + ":" + host;
+            NetworkCompatManager.HealthEntry cachedFail = (!forceRetry && nc != null) ? nc.getCachedHealth(scopeKey) : null;
+            if (cachedFail != null && !cachedFail.ok()) {
+                unavailableSources.add(unavailableEntry(c.provider(), c.server(), host, cachedFail.category(), cachedFail.message()));
+                continue;
             }
+            if (!forceRetry && HttpSupport.isHostUnhealthy(c.rawUrl())) {
+                unavailableSources.add(unavailableEntry(c.provider(), c.server(), host, "API_FAILURE", "Temporarily cooling down after recent failure on " + host + "."));
+                continue;
+            }
+            toProbe.add(c);
         }
-        List<Candidate> toProbe = healthyCandidates.isEmpty() ? allCandidates : healthyCandidates;
+        // If every candidate was skipped due to recent failure cooldown, probe them on forceRetry or if none are cached
+        if (toProbe.isEmpty() && forceRetry) {
+            toProbe.addAll(allCandidates);
+            unavailableSources.clear();
+        }
         toProbe.sort((a, b) -> {
+            double ra = nc != null ? nc.getHostReliability(HttpSupport.hostOf(a.rawUrl())) : 0.72;
+            double rb = nc != null ? nc.getHostReliability(HttpSupport.hostOf(b.rawUrl())) : 0.72;
             int sa = VERIFIED_HOST_SCORE.getOrDefault(HttpSupport.hostOf(a.rawUrl()), 900);
             int sb = VERIFIED_HOST_SCORE.getOrDefault(HttpSupport.hostOf(b.rawUrl()), 900);
-            if (sa != sb) return Integer.compare(sa, sb);
-            int ta = "ssub".equals(a.track()) ? 0 : 1;
-            int tb = "ssub".equals(b.track()) ? 0 : 1;
-            return Integer.compare(ta, tb);
+            double rankA = sa - (ra * 280.0) - ("ssub".equals(a.track()) ? 120.0 : 0.0);
+            double rankB = sb - (rb * 280.0) - ("ssub".equals(b.track()) ? 120.0 : 0.0);
+            return Double.compare(rankA, rankB);
         });
         if (toProbe.size() > 14) {
             toProbe = toProbe.subList(0, 14);
         }
 
+        // Put default / English subtitles at the top and verify the top subtitle URL in parallel (no serial delay)
+        subtitleTracks.sort((a, b) -> {
+            boolean aDef = Json.boolVal(a.get("isDefault"), false);
+            boolean bDef = Json.boolVal(b.get("isDefault"), false);
+            if (aDef != bDef) return aDef ? -1 : 1;
+            return Json.str(a, "label").compareToIgnoreCase(Json.str(b, "label"));
+        });
+        Future<Boolean> subCheckFut = null;
+        if (!subtitleTracks.isEmpty() && !"dub".equals(resolvedMode)) {
+            Map<String, Object> topSub = subtitleTracks.get(0);
+            String sUrl = Json.str(topSub, "directUrl");
+            if (!sUrl.isEmpty()) {
+                subCheckFut = pool.submit(() -> HttpSupport.httpProbeSubtitle(sUrl, HttpSupport.BROWSER_UA, MIRURO_BASE + "/", MIRURO_BASE, Duration.ofMillis(1800)));
+            }
+        }
+
+        final String fResolvedMode = resolvedMode;
         CompletionService<List<Map<String, Object>>> cs = new ExecutorCompletionService<>(pool);
+        java.util.concurrent.atomic.AtomicReference<String> firewallMsg = new java.util.concurrent.atomic.AtomicReference<>("");
         int submitted = 0;
         for (Candidate c : toProbe) {
             cs.submit(() -> expandStream(
-                c.track(), c.provider(), c.server(), c.rawUrl(), c.format(), c.rawQ(), c.ref(), c.orig()
+                miruroId, ep, fResolvedMode, c.track(), c.provider(), c.server(), c.rawUrl(), c.format(), c.rawQ(), c.ref(), c.orig(),
+                firewallMsg, unavailableSources, nc, forceRetry
             ));
             submitted++;
         }
@@ -490,8 +568,8 @@ public final class AniCliEngine {
         // Probe child playlist + first segment in parallel; wait until at least one verified mirror responds, then short 420ms grace
         List<Map<String, Object>> allStreams = new ArrayList<>();
         long startMs = System.currentTimeMillis();
-        long noVerifiedDeadline = startMs + 3400L;
-        long maxDeadline = startMs + 3600L;
+        long noVerifiedDeadline = startMs + 3600L;
+        long maxDeadline = startMs + 3900L;
         long graceDeadline = Long.MAX_VALUE;
         boolean haveVerified = false;
         for (int i = 0; i < submitted; i++) {
@@ -519,72 +597,71 @@ public final class AniCliEngine {
             } catch (Exception ignored) {}
         }
 
-        if (allStreams.isEmpty()) {
-            throw new IOException("No playable sources found for " + mode + " on episode " + ep);
+        boolean subVerified = false;
+        if (subCheckFut != null) {
+            try {
+                subVerified = subCheckFut.get(150, TimeUnit.MILLISECONDS);
+            } catch (Exception ignored) {
+                subCheckFut.cancel(true);
+            }
+            if (!subtitleTracks.isEmpty()) {
+                subtitleTracks.get(0).put("verified", subVerified);
+            }
         }
 
-        List<Map<String, Object>> verifiedOnly = new ArrayList<>();
-        List<Map<String, Object>> unverifiedOk = new ArrayList<>();
+        // STRICT: Playback interface receives ONLY sources that passed actual playback resource verification!
+        List<Map<String, Object>> verifiedStreams = new ArrayList<>();
+        long verifiedNow = System.currentTimeMillis();
+        long cacheGenNow = nc != null ? nc.getCacheGeneration() : 0L;
         for (Map<String, Object> s : allStreams) {
-            if (Json.boolVal(s.get("verifiedPlayable"), false)) {
-                verifiedOnly.add(s);
-            } else if (!Json.boolVal(s.get("verifiedFailed"), false)) {
-                unverifiedOk.add(s);
+            if (Json.boolVal(s.get("verifiedPlayable"), false) && !Json.boolVal(s.get("verifiedFailed"), false)) {
+                String h = HttpSupport.hostOf(Json.str(s, "directUrl"));
+                double rel = nc != null ? nc.getHostReliability(h) : 0.72;
+                s.put("reliabilityPct", Math.round(rel * 100));
+                s.put("hasSubtitles", !subtitleTracks.isEmpty());
+                s.put("subVerified", subVerified);
+                s.put("verifiedAt", verifiedNow);
+                s.put("verificationLevel", "mp4".equalsIgnoreCase(Json.str(s, "format")) ? "media_probe" : "segment");
+                s.put("providerAvailable", true);
+                s.put("episodeAvailable", true);
+                s.put("cacheGen", cacheGenNow);
+                verifiedStreams.add(s);
+            } else {
+                String h = HttpSupport.hostOf(Json.str(s, "directUrl"));
+                String reason = Json.str(s, "failReason");
+                String cat = Json.str(s, "failCategory");
+                if (reason.isEmpty()) reason = "Playback resource verification failed.";
+                if (cat.isEmpty()) cat = "API_FAILURE";
+                unavailableSources.add(unavailableEntry(Json.str(s, "provider"), Json.str(s, "server"), h, cat, reason));
             }
         }
-        List<Map<String, Object>> streams = !verifiedOnly.isEmpty()
-            ? verifiedOnly
-            : (!unverifiedOk.isEmpty() ? unverifiedOk : allStreams);
 
-        // Rank: verified segment health first, dub audio match when dub mode, softsub tie-break, top quality tier (>=720p), then fastest mirror latency
-        final boolean isDub = "dub".equals(resolvedMode);
-        streams.sort((a, b) -> {
-            boolean aVer = Json.boolVal(a.get("verifiedPlayable"), false);
-            boolean bVer = Json.boolVal(b.get("verifiedPlayable"), false);
-            if (aVer != bVer) return bVer ? 1 : -1;
+        List<Map<String, Object>> dedupUnavailable = dedupeUnavailable(unavailableSources);
 
-            boolean aFail = Json.boolVal(a.get("verifiedFailed"), false);
-            boolean bFail = Json.boolVal(b.get("verifiedFailed"), false);
-            if (aFail != bFail) return aFail ? 1 : -1;
-
-            boolean aBad = HttpSupport.isHostUnhealthy(Json.str(a, "directUrl"));
-            boolean bBad = HttpSupport.isHostUnhealthy(Json.str(b, "directUrl"));
-            if (aBad != bBad) return aBad ? 1 : -1;
-
-            if (isDub) {
-                boolean aEng = Json.boolVal(a.get("hasEnglishAudio"), false);
-                boolean bEng = Json.boolVal(b.get("hasEnglishAudio"), false);
-                if (aEng != bEng) return bEng ? 1 : -1;
+        if (verifiedStreams.isEmpty()) {
+            if (allCandidates.isEmpty()) {
+                dedupUnavailable.add(unavailableEntry("miruro", "miruro", HttpSupport.hostOf(MIRURO_BASE), "MISSING_CONTENT",
+                    "No streams listed for " + mode + " on episode " + ep + "."));
             }
+            Map<String, Object> emptyOut = buildEmptyStreamResult(miruroId, ep, resolvedMode, epHasDub, dubFallback, availableModes, subtitleTracks, dedupUnavailable);
+            putCached(cacheKey, emptyOut, 20 * 1000L);
+            return emptyOut;
+        }
 
-            int aH = Json.numInt(a.get("resolutionHeight"), 0);
-            int bH = Json.numInt(b.get("resolutionHeight"), 0);
-            boolean aAuto = Json.str(a, "quality").startsWith("auto");
-            boolean bAuto = Json.str(b, "quality").startsWith("auto");
-            int aBucket = aH >= 720 ? (aAuto ? 3 : 2) : 1;
-            int bBucket = bH >= 720 ? (bAuto ? 3 : 2) : 1;
-            if (aBucket != bBucket) return Integer.compare(bBucket, aBucket);
+        // Composite ranking: verified health (already filtered), dub audio match, resolution tier, latency, reliability, subtitles
+        final boolean isDub = "dub".equals(resolvedMode);
+        final boolean hasSubs = !subtitleTracks.isEmpty();
+        final boolean fSubVer = subVerified;
+        for (Map<String, Object> s : verifiedStreams) {
+            double score = computeStreamScore(s, nc, isDub, hasSubs, fSubVer);
+            s.put("score", Math.round(score * 10.0) / 10.0);
+        }
+        verifiedStreams.sort((a, b) -> Double.compare(
+            Json.numDouble(b.get("score"), 0.0),
+            Json.numDouble(a.get("score"), 0.0)
+        ));
 
-            int aLat = Json.numInt(a.get("latencyMs"), 5000);
-            int bLat = Json.numInt(b.get("latencyMs"), 5000);
-            if (Math.abs(aLat - bLat) > 150) return Integer.compare(aLat, bLat);
-
-            boolean aSoft = Json.boolVal(a.get("isSoftSub"), false);
-            boolean bSoft = Json.boolVal(b.get("isSoftSub"), false);
-            if (aSoft != bSoft) return bSoft ? 1 : -1;
-
-            return Integer.compare(bH, aH);
-        });
-
-        // Put default / English subtitles at the top
-        subtitleTracks.sort((a, b) -> {
-            boolean aDef = Json.boolVal(a.get("isDefault"), false);
-            boolean bDef = Json.boolVal(b.get("isDefault"), false);
-            if (aDef != bDef) return aDef ? -1 : 1;
-            return Json.str(a, "label").compareToIgnoreCase(Json.str(b, "label"));
-        });
-
-        Map<String, Object> selected = selectPreferredQuality(streams, preferredQuality);
+        Map<String, Object> selected = selectPreferredQuality(verifiedStreams, preferredQuality);
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("miruroId", miruroId);
@@ -593,14 +670,110 @@ public final class AniCliEngine {
         out.put("hasDub", epHasDub);
         out.put("dubFallback", dubFallback);
         out.put("availableModes", availableModes);
+        out.put("noPlayableSources", false);
         out.put("selected", selected);
-        out.put("streams", streams);
+        out.put("streams", verifiedStreams);
+        out.put("unavailableSources", dedupUnavailable);
         out.put("subtitles", subtitleTracks);
-        putCached(cacheKey, out, 90 * 1000L);
+        out.put("subVerified", subVerified);
+        out.put("providerAvailable", true);
+        out.put("episodeAvailable", true);
+        out.put("cacheGen", cacheGenNow);
+        out.put("checkedAt", verifiedNow);
+        putCached(cacheKey, out, 180 * 1000L);
+        return out;
+    }
+
+    private static double computeStreamScore(Map<String, Object> s, NetworkCompatManager nc, boolean isDub, boolean hasSubs, boolean subVerified) {
+        String host = HttpSupport.hostOf(Json.str(s, "directUrl"));
+        double rel = nc != null ? nc.getHostReliability(host) : 0.72; // 0..1
+        int lat = Math.min(4000, Math.max(10, Json.numInt(s.get("latencyMs"), 1500)));
+        int h = Json.numInt(s.get("resolutionHeight"), 0);
+        boolean isAuto = Json.str(s, "quality").startsWith("auto");
+        boolean isSoft = Json.boolVal(s.get("isSoftSub"), false);
+        boolean hasEng = Json.boolVal(s.get("hasEnglishAudio"), false);
+
+        double score = 0.0;
+        // Historical reliability (up to 30 pts)
+        score += rel * 30.0;
+        // Latency (up to 30 pts; 100ms -> ~29, 1000ms -> ~22, 3000ms -> ~7)
+        score += Math.max(0.0, 30.0 - (lat / 130.0));
+        // Resolution & adaptive playlist preference (up to 25 pts)
+        if (h >= 1080) score += isAuto ? 25.0 : 22.0;
+        else if (h >= 720) score += isAuto ? 21.0 : 18.0;
+        else if (h >= 480) score += 10.0;
+        else score += 5.0;
+        // Mode / subtitle suitability (up to 15 pts)
+        if (isDub) {
+            if (hasEng) score += 15.0;
+        } else {
+            if (isSoft) score += 8.0;
+            if (hasSubs) score += subVerified ? 7.0 : 3.0;
+        }
+        return score;
+    }
+
+    private static Map<String, Object> unavailableEntry(String provider, String server, String host, String category, String reason) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("provider", provider == null ? "" : provider);
+        m.put("server", server == null ? "" : server);
+        m.put("host", host == null ? "" : host);
+        m.put("category", category == null ? "API_FAILURE" : category);
+        m.put("label", NetworkCompatManager.categoryLabel(category, 0));
+        m.put("reason", NetworkCompatManager.sanitizeTextForLog(reason));
+        return m;
+    }
+
+    private static List<Map<String, Object>> dedupeUnavailable(List<Map<String, Object>> raw) {
+        Map<String, Map<String, Object>> map = new LinkedHashMap<>();
+        for (Map<String, Object> e : raw) {
+            String key = Json.str(e, "provider") + "|" + Json.str(e, "server") + "|" + Json.str(e, "host");
+            map.putIfAbsent(key, e);
+        }
+        return new ArrayList<>(map.values());
+    }
+
+    private static Map<String, Object> buildEmptyStreamResult(
+            String miruroId, String ep, String resolvedMode, boolean epHasDub, boolean dubFallback,
+            List<String> availableModes, List<Map<String, Object>> subs, List<Map<String, Object>> unavailable
+    ) {
+        String primaryCat = "API_FAILURE";
+        String primaryReason = NetworkCompatManager.NO_PLAYABLE_MESSAGE;
+        for (Map<String, Object> u : unavailable) {
+            String cat = Json.str(u, "category");
+            if ("POSSIBLE_FILTERING".equals(cat)) { primaryCat = cat; primaryReason = Json.str(u, "reason"); break; }
+            if ("DNS_FAILURE".equals(cat) || "TLS_ERROR".equals(cat) || "CLOUDFLARE_BOT".equals(cat)
+                    || "PROVIDER_DOWN".equals(cat) || "TIMEOUT".equals(cat) || "MISSING_CONTENT".equals(cat)) {
+                primaryCat = cat;
+                primaryReason = Json.str(u, "reason");
+            }
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("miruroId", miruroId);
+        out.put("episode", ep);
+        out.put("mode", resolvedMode);
+        out.put("hasDub", epHasDub);
+        out.put("dubFallback", dubFallback);
+        out.put("availableModes", availableModes);
+        out.put("noPlayableSources", true);
+        out.put("providerAvailable", !unavailable.stream().allMatch(u -> "miruro".equalsIgnoreCase(Json.str(u, "provider"))));
+        out.put("episodeAvailable", false);
+        out.put("selected", null);
+        out.put("streams", List.of());
+        out.put("unavailableSources", unavailable);
+        out.put("primaryCategory", primaryCat);
+        out.put("primaryLabel", NetworkCompatManager.categoryLabel(primaryCat, 0));
+        out.put("primaryReason", NetworkCompatManager.sanitizeTextForLog(primaryReason));
+        out.put("emptyMessage", NetworkCompatManager.NO_PLAYABLE_MESSAGE);
+        out.put("subtitles", subs);
+        out.put("checkedAt", System.currentTimeMillis());
         return out;
     }
 
     private List<Map<String, Object>> expandStream(
+            String miruroId,
+            String ep,
+            String resolvedMode,
             String trackType,
             String provider,
             String server,
@@ -608,19 +781,32 @@ public final class AniCliEngine {
             String format,
             String rawQuality,
             String referer,
-            String origin
+            String origin,
+            java.util.concurrent.atomic.AtomicReference<String> firewallMsg,
+            List<Map<String, Object>> unavailableSources,
+            NetworkCompatManager nc,
+            boolean forceRetry
     ) {
         List<Map<String, Object>> out = new ArrayList<>();
-        if (HttpSupport.isHostUnhealthy(rawUrl)) {
+        String host = HttpSupport.hostOf(rawUrl);
+        String scopeKey = "anime:" + miruroId + ":" + ep + ":" + resolvedMode + ":" + host;
+        if (!forceRetry && HttpSupport.isHostUnhealthy(rawUrl)) {
+            unavailableSources.add(unavailableEntry(provider, server, host, "API_FAILURE", "Temporarily unavailable after recent failure on " + host + "."));
             return out;
         }
         long t0 = System.currentTimeMillis();
         boolean isSoftSub = "ssub".equals(trackType);
         boolean isHls = format.toLowerCase(Locale.ROOT).contains("hls") || rawUrl.contains(".m3u8");
+        boolean usingGateway = nc != null && nc.isGatewayActive();
         if (isHls) {
             try {
                 String playlist = HttpSupport.httpGetText(rawUrl, HttpSupport.BROWSER_UA, referer, origin, Duration.ofMillis(2400));
-                if (!playlist.contains("#EXTM3U")) return out;
+                if (!playlist.contains("#EXTM3U")) {
+                    String msg = "Unsupported format: manifest on " + host + " is not valid HLS.";
+                    if (nc != null) nc.recordSourceFailure(scopeKey, host, "UNSUPPORTED_FORMAT", 200, (int) (System.currentTimeMillis() - t0), msg);
+                    unavailableSources.add(unavailableEntry(provider, server, host, "UNSUPPORTED_FORMAT", msg));
+                    return out;
+                }
 
                 HttpSupport.cachePlaylist(rawUrl, referer, origin, playlist);
                 String masterTok = HttpSupport.registerProxyTarget(rawUrl, referer, origin, true, false);
@@ -671,9 +857,11 @@ public final class AniCliEngine {
                     }
                 }
 
-                // Verify child variant playlist + first segment so 403/timeout mirrors never stall Episode 1
+                // Verify child variant playlist + first segment so 403/timeout/blocked mirrors never appear as playable
                 boolean verifiedPlayable = false;
                 boolean verifiedFailed = false;
+                String failCat = "";
+                String failReason = "";
                 String segUrl = null;
                 try {
                     String checkPlUrl = verifyUrl.isEmpty() ? rawUrl : verifyUrl;
@@ -681,30 +869,36 @@ public final class AniCliEngine {
                         ? playlist
                         : HttpSupport.httpGetText(checkPlUrl, HttpSupport.BROWSER_UA, referer, origin, Duration.ofMillis(2200));
                     if (!childPl.contains("#EXTM3U")) {
-                        throw new IOException("Invalid child playlist");
+                        throw new IOException("Unsupported format: invalid child playlist");
                     }
                     if (!checkPlUrl.equals(rawUrl)) {
                         HttpSupport.cachePlaylist(checkPlUrl, referer, origin, childPl);
                     }
-                    segUrl = extractFirstSegmentUrl(childPl, checkPlUrl);
-                    if (segUrl != null) {
-                        HttpSupport.httpProbeSegment(segUrl, HttpSupport.BROWSER_UA, referer, origin, Duration.ofMillis(2200));
-                    }
+                    segUrl = resolveAndProbeFirstSegment(childPl, checkPlUrl, referer, origin, 0);
                     verifiedPlayable = true;
                     HttpSupport.markHostHealthy(rawUrl);
                     HttpSupport.markHostHealthy(checkPlUrl);
                 } catch (Exception probeEx) {
+                    String[] cls = NetworkCompatManager.classifyFailure(probeEx, segUrl != null ? HttpSupport.hostOf(segUrl) : host, usingGateway);
+                    failCat = cls[0];
+                    failReason = cls[2];
+                    if ("POSSIBLE_FILTERING".equals(failCat) && firewallMsg != null) {
+                        firewallMsg.compareAndSet("", failReason);
+                    }
                     verifiedFailed = true;
-                    HttpSupport.markHostUnhealthy(rawUrl);
-                    if (!verifyUrl.isEmpty()) HttpSupport.markHostUnhealthy(verifyUrl);
-                    if (segUrl != null) HttpSupport.markHostUnhealthy(segUrl);
-                    VERIFIED_HOST_SCORE.put(HttpSupport.hostOf(rawUrl), 2500);
+                    HttpSupport.markHostUnhealthy(rawUrl, 30_000L);
+                    if (!verifyUrl.isEmpty()) HttpSupport.markHostUnhealthy(verifyUrl, 30_000L);
+                    if (segUrl != null) HttpSupport.markHostUnhealthy(segUrl, 30_000L);
+                    VERIFIED_HOST_SCORE.put(host, 2500);
                 }
 
                 int totalMs = (int) Math.max(1L, System.currentTimeMillis() - t0);
                 if (verifiedPlayable) {
                     final int measured = totalMs;
-                    VERIFIED_HOST_SCORE.compute(HttpSupport.hostOf(rawUrl), (k, prev) -> prev == null ? measured : Math.min(2000, (prev + measured) / 2));
+                    VERIFIED_HOST_SCORE.compute(host, (k, prev) -> prev == null ? measured : Math.min(2000, (prev + measured) / 2));
+                    if (nc != null) nc.recordSourceSuccess(scopeKey, host, totalMs);
+                } else if (nc != null) {
+                    nc.recordSourceFailure(scopeKey, host, failCat, 0, totalMs, failReason);
                 }
 
                 if (variants.isEmpty()) {
@@ -714,6 +908,8 @@ public final class AniCliEngine {
                     entry.put("latencyMs", totalMs);
                     entry.put("verifiedPlayable", verifiedPlayable);
                     entry.put("verifiedFailed", verifiedFailed);
+                    if (!failCat.isEmpty()) entry.put("failCategory", failCat);
+                    if (!failReason.isEmpty()) entry.put("failReason", failReason);
                     out.add(entry);
                 } else {
                     int topH = variants.stream().mapToInt(v -> Json.numInt(v.get("resolutionHeight"), 0)).max().orElse(1080);
@@ -723,29 +919,78 @@ public final class AniCliEngine {
                     autoEntry.put("latencyMs", totalMs);
                     autoEntry.put("verifiedPlayable", verifiedPlayable);
                     autoEntry.put("verifiedFailed", verifiedFailed);
+                    if (!failCat.isEmpty()) autoEntry.put("failCategory", failCat);
+                    if (!failReason.isEmpty()) autoEntry.put("failReason", failReason);
                     out.add(autoEntry);
                     for (Map<String, Object> v : variants) {
                         v.put("latencyMs", totalMs);
                         v.put("verifiedPlayable", verifiedPlayable);
                         v.put("verifiedFailed", verifiedFailed);
+                        if (!failCat.isEmpty()) v.put("failCategory", failCat);
+                        if (!failReason.isEmpty()) v.put("failReason", failReason);
                     }
                     out.addAll(variants);
                 }
-            } catch (Exception ignored) {
-                HttpSupport.markHostUnhealthy(rawUrl);
-                VERIFIED_HOST_SCORE.put(HttpSupport.hostOf(rawUrl), 2500);
+            } catch (Exception outerEx) {
+                int totalMs = (int) Math.max(1L, System.currentTimeMillis() - t0);
+                String[] cls = NetworkCompatManager.classifyFailure(outerEx, host, usingGateway);
+                if ("POSSIBLE_FILTERING".equals(cls[0]) && firewallMsg != null) {
+                    firewallMsg.compareAndSet("", cls[2]);
+                }
+                HttpSupport.markHostUnhealthy(rawUrl, 30_000L);
+                VERIFIED_HOST_SCORE.put(host, 2500);
+                if (nc != null) nc.recordSourceFailure(scopeKey, host, cls[0], 0, totalMs, cls[2]);
+                unavailableSources.add(unavailableEntry(provider, server, host, cls[0], cls[2]));
             }
         } else {
-            int h = parseHeight(rawQuality);
-            String qLabel = rawQuality.isEmpty() ? "default" : rawQuality;
-            String tok = HttpSupport.registerProxyTarget(rawUrl, referer, origin, false, false);
-            Map<String, Object> entry = buildStreamEntry(provider, server, qLabel, h, "mp4", "/api/proxy/asset?t=" + tok, rawUrl, referer, origin, "");
-            entry.put("isSoftSub", isSoftSub);
-            entry.put("latencyMs", 50);
-            entry.put("verifiedPlayable", true);
-            out.add(entry);
+            // Verify direct MP4/media resources instead of blindly assuming reachability
+            try {
+                HttpSupport.httpProbeSegment(rawUrl, HttpSupport.BROWSER_UA, referer, origin, Duration.ofMillis(2200));
+                int totalMs = (int) Math.max(1L, System.currentTimeMillis() - t0);
+                if (nc != null) nc.recordSourceSuccess(scopeKey, host, totalMs);
+                VERIFIED_HOST_SCORE.compute(host, (k, prev) -> prev == null ? totalMs : Math.min(2000, (prev + totalMs) / 2));
+                int h = parseHeight(rawQuality);
+                String qLabel = rawQuality.isEmpty() ? "default" : rawQuality;
+                String tok = HttpSupport.registerProxyTarget(rawUrl, referer, origin, false, false);
+                Map<String, Object> entry = buildStreamEntry(provider, server, qLabel, h, "mp4", "/api/proxy/asset?t=" + tok, rawUrl, referer, origin, "");
+                entry.put("isSoftSub", isSoftSub);
+                entry.put("latencyMs", totalMs);
+                entry.put("verifiedPlayable", true);
+                entry.put("verifiedFailed", false);
+                out.add(entry);
+            } catch (Exception mp4Ex) {
+                int totalMs = (int) Math.max(1L, System.currentTimeMillis() - t0);
+                String[] cls = NetworkCompatManager.classifyFailure(mp4Ex, host, usingGateway);
+                if (nc != null) nc.recordSourceFailure(scopeKey, host, cls[0], 0, totalMs, cls[2]);
+                HttpSupport.markHostUnhealthy(rawUrl, 30_000L);
+                unavailableSources.add(unavailableEntry(provider, server, host, cls[0], cls[2]));
+            }
         }
         return out;
+    }
+
+    private static String resolveAndProbeFirstSegment(
+            String playlist, String baseUrl, String referer, String origin, int depth
+    ) throws IOException {
+        String segUrl = extractFirstSegmentUrl(playlist, baseUrl);
+        if (segUrl == null || segUrl.isBlank()) {
+            throw new IOException("Unsupported format: HLS playlist contains no playable media segment");
+        }
+        String lowNoQuery = segUrl.toLowerCase(Locale.ROOT);
+        int qIdx = lowNoQuery.indexOf('?');
+        if (qIdx >= 0) lowNoQuery = lowNoQuery.substring(0, qIdx);
+        if (lowNoQuery.endsWith(".m3u8") || playlist.contains("#EXT-X-STREAM-INF:")) {
+            if (depth >= 2) {
+                throw new IOException("Unsupported format: nested HLS playlist did not resolve to a media segment");
+            }
+            String subPl = HttpSupport.httpGetText(segUrl, HttpSupport.BROWSER_UA, referer, origin, Duration.ofMillis(2200));
+            if (!subPl.contains("#EXTM3U")) {
+                throw new IOException("Unsupported format: nested HLS playlist is invalid");
+            }
+            return resolveAndProbeFirstSegment(subPl, segUrl, referer, origin, depth + 1);
+        }
+        HttpSupport.httpProbeSegment(segUrl, HttpSupport.BROWSER_UA, referer, origin, Duration.ofMillis(2200));
+        return segUrl;
     }
 
     private static String extractFirstSegmentUrl(String childPlaylist, String baseUrl) {
@@ -780,6 +1025,8 @@ public final class AniCliEngine {
         m.put("referer", referer);
         m.put("origin", origin);
         m.put("audioUrl", audioUrl);
+        m.put("verifiedPlayable", false);
+        m.put("verifiedFailed", false);
         return m;
     }
 
@@ -1058,18 +1305,42 @@ public final class AniCliEngine {
                 boolean isHls = "1".equals(hlsFlag) || url.contains(".m3u8");
                 String tok = HttpSupport.registerProxyTarget(url, refr, orig, isHls, false);
                 String proxyUrl = (isHls ? "/api/proxy/m3u8?t=" : "/api/proxy/asset?t=") + tok;
-                streams.add(buildStreamEntry("ani-cli", srv, qLabel, parseHeight(qLabel), isHls ? "hls" : "mp4", proxyUrl, url, refr, orig, audio));
+                Map<String, Object> entry = buildStreamEntry("ani-cli", srv, qLabel, parseHeight(qLabel), isHls ? "hls" : "mp4", proxyUrl, url, refr, orig, audio);
+                long t0 = System.currentTimeMillis();
+                try {
+                    if (isHls) {
+                        String pl = HttpSupport.httpGetText(url, HttpSupport.BROWSER_UA, refr, orig, Duration.ofMillis(2400));
+                        if (!pl.contains("#EXTM3U")) throw new IOException("Unsupported format: manifest is not valid HLS");
+                        resolveAndProbeFirstSegment(pl, url, refr, orig, 0);
+                        entry.put("verificationLevel", "segment");
+                    } else {
+                        HttpSupport.httpProbeSegment(url, HttpSupport.BROWSER_UA, refr, orig, Duration.ofMillis(2200));
+                        entry.put("verificationLevel", "media_probe");
+                    }
+                    entry.put("verifiedPlayable", true);
+                    entry.put("verifiedFailed", false);
+                    entry.put("latencyMs", (int) Math.max(1L, System.currentTimeMillis() - t0));
+                    entry.put("verifiedAt", System.currentTimeMillis());
+                    streams.add(entry);
+                } catch (Exception probeEx) {
+                    entry.put("verifiedPlayable", false);
+                    entry.put("verifiedFailed", true);
+                    // Excluded from selectable verified streams
+                }
                 if (!sub.isEmpty() && seenSubs.add(sub)) {
                     String sTok = HttpSupport.registerProxyTarget(sub, refr, orig, false, true);
                     subs.add(Map.of("language", "en", "label", "English", "proxyUrl", "/api/proxy/asset?t=" + sTok, "directUrl", sub, "isDefault", true));
                 }
             }
         }
-        if (streams.isEmpty()) throw new IOException("No stream URLs returned by ani-cli debug output");
+        if (streams.isEmpty()) throw new IOException("No playback-verified stream URLs returned by ani-cli debug output");
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("episode", ep);
         out.put("mode", "dub".equalsIgnoreCase(mode) ? "dub" : "sub");
         out.put("availableModes", List.of("sub", "dub"));
+        out.put("noPlayableSources", false);
+        out.put("providerAvailable", true);
+        out.put("episodeAvailable", true);
         out.put("selected", selectPreferredQuality(streams, quality));
         out.put("streams", streams);
         out.put("subtitles", subs);

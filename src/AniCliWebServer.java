@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.function.BooleanSupplier;
 
 /**
  * Main HTTP server uniting the ani-cli anime bridge, AniList metadata,
@@ -26,16 +27,51 @@ public final class AniCliWebServer {
     private final AtsuClient atsu;
     private final WeebCentralClient weebCentral;
     private final MangaPillClient mangaPill;
+    private static volatile ComicDownloadManager.StorageProvider sharedStorageProvider;
+    private static volatile BooleanSupplier sharedWifiChecker;
+    private static volatile NetworkCompatManager.SecretStore sharedSecretStore;
+    private static volatile java.util.function.Supplier<Map<String, Object>> sharedNetInfoSupplier;
+    private static volatile AniCliWebServer activeInstance;
+
+    public static void notifyNetworkChanged(String transport) {
+        AniCliWebServer inst = activeInstance;
+        if (inst != null) {
+            inst.netCompat.onNetworkChanged(transport);
+            inst.aniCli.clearCaches();
+            inst.animeDetailCache.clear();
+        }
+    }
+
     private final LibraryStore store;
     private final TrackerClient trackers;
     private final DownloadManager downloads;
+    private final ComicDownloadManager comicDownloads;
+    private final NetworkCompatManager netCompat;
     private final Map<String, String> lastTrackerPush = new ConcurrentHashMap<>();
     private volatile Map<String, Object> cachedHomeData;
     private volatile long homeCacheExpiresAt = 0L;
 
+    public static void configureAndroidBridges(
+            ComicDownloadManager.StorageProvider storageProvider,
+            BooleanSupplier wifiChecker
+    ) {
+        sharedStorageProvider = storageProvider;
+        sharedWifiChecker = wifiChecker;
+    }
+
+    public static void configureNetworkCompatBridges(
+            NetworkCompatManager.SecretStore secretStore,
+            java.util.function.Supplier<Map<String, Object>> netInfoSupplier
+    ) {
+        sharedSecretStore = secretStore;
+        sharedNetInfoSupplier = netInfoSupplier;
+    }
+
     public AniCliWebServer(Path projectRoot) throws IOException {
         this.projectRoot = projectRoot;
         this.publicDir = projectRoot.resolve("public").normalize();
+        this.netCompat = new NetworkCompatManager(projectRoot, sharedSecretStore, sharedNetInfoSupplier);
+        HttpSupport.setNetworkCompat(this.netCompat);
         this.aniCli = new AniCliEngine(projectRoot);
         this.aniList = new AniListClient();
         this.mangaDex = new MangaDexClient();
@@ -45,6 +81,11 @@ public final class AniCliWebServer {
         this.store = new LibraryStore(projectRoot);
         this.trackers = new TrackerClient(projectRoot);
         this.downloads = new DownloadManager(projectRoot);
+        this.comicDownloads = new ComicDownloadManager(
+            projectRoot, sharedStorageProvider, sharedWifiChecker,
+            this.atsu, this.weebCentral, this.mangaPill, this.mangaDex
+        );
+        activeInstance = this;
     }
 
     public static void main(String[] args) throws Exception {
@@ -93,6 +134,7 @@ public final class AniCliWebServer {
                     Map<String, Object> env = aniCli.detectEnvironment(cfg);
                     env.put("config", cfg);
                     env.put("aniHsts", store.readAniHsts());
+                    env.put("netCompat", netCompat.getSummary());
                     HttpSupport.sendJson(ex, 200, env);
                 }
                 case "/api/system/config" -> {
@@ -104,7 +146,77 @@ public final class AniCliWebServer {
                     Map<String, Object> saved = store.saveConfig(incoming);
                     Map<String, Object> env = aniCli.detectEnvironment(saved);
                     env.put("config", saved);
+                    env.put("netCompat", netCompat.getSummary());
                     HttpSupport.sendJson(ex, 200, env);
+                }
+                case "/api/netcompat/status" -> HttpSupport.sendJson(ex, 200, netCompat.getStatus());
+                case "/api/netcompat/config" -> {
+                    if (!"POST".equalsIgnoreCase(ex.method())) {
+                        HttpSupport.sendJson(ex, 405, Map.of("error", "POST required"));
+                        return;
+                    }
+                    Map<String, Object> body = ex.bodyString().isBlank() ? Map.of() : Json.asMap(Json.parse(ex.bodyString()));
+                    HttpSupport.sendJson(ex, 200, netCompat.updateConfig(body));
+                }
+                case "/api/netcompat/test" -> {
+                    if (!"POST".equalsIgnoreCase(ex.method())) {
+                        HttpSupport.sendJson(ex, 405, Map.of("error", "POST required"));
+                        return;
+                    }
+                    boolean failedOnly = "1".equals(q.get("failedOnly")) || "true".equalsIgnoreCase(q.get("failedOnly"));
+                    if (!failedOnly && !ex.bodyString().isBlank()) {
+                        Map<String, Object> body = Json.asMap(Json.parse(ex.bodyString()));
+                        failedOnly = Json.boolVal(body.get("failedOnly"), false);
+                    }
+                    HttpSupport.sendJson(ex, 200, netCompat.runDiagnostics(failedOnly));
+                }
+                case "/api/netcompat/cache/invalidate" -> {
+                    if (!"POST".equalsIgnoreCase(ex.method())) {
+                        HttpSupport.sendJson(ex, 405, Map.of("error", "POST required"));
+                        return;
+                    }
+                    netCompat.invalidateHealthCache("Manual cache reset");
+                    aniCli.clearCaches();
+                    animeDetailCache.clear();
+                    HttpSupport.sendJson(ex, 200, netCompat.getStatus());
+                }
+                case "/api/netcompat/source/report-failure" -> {
+                    if (!"POST".equalsIgnoreCase(ex.method())) {
+                        HttpSupport.sendJson(ex, 405, Map.of("error", "POST required"));
+                        return;
+                    }
+                    Map<String, Object> body = ex.bodyString().isBlank() ? Map.of() : Json.asMap(Json.parse(ex.bodyString()));
+                    String scopeKey = Json.str(body, "scopeKey");
+                    String host = Json.str(body, "host");
+                    String rawUrl = Json.str(body, "url");
+                    if (host.isEmpty() && !rawUrl.isEmpty()) host = HttpSupport.hostOf(rawUrl);
+                    String category = Json.str(body, "category");
+                    String reason = NetworkCompatManager.sanitizeTextForLog(Json.str(body, "reason"));
+                    String miruroId = Json.str(body, "miruroId");
+                    String ep = Json.str(body, "ep");
+                    String mode = Json.str(body, "mode");
+                    String chId = Json.str(body, "chapterId");
+                    String src = Json.str(body, "source");
+                    if (scopeKey.isEmpty()) {
+                        if (!miruroId.isEmpty() && !host.isEmpty()) {
+                            scopeKey = "anime:" + miruroId + ":" + (ep.isEmpty() ? "1" : ep) + ":" + ("dub".equalsIgnoreCase(mode) ? "dub" : "sub") + ":" + host;
+                        } else if (!chId.isEmpty()) {
+                            scopeKey = "comic:" + (src.isEmpty() ? inferComicSource(chId) : src) + ":" + chId;
+                        }
+                    }
+                    netCompat.reportPlaybackFailure(scopeKey, host, category.isEmpty() ? "API_FAILURE" : category, reason);
+                    if (!miruroId.isEmpty()) {
+                        aniCli.invalidateStreamCache(miruroId, ep, mode);
+                    }
+                    HttpSupport.sendJson(ex, 200, Map.of("ok", true, "scopeKey", scopeKey, "host", host));
+                }
+                case "/api/netcompat/logs/clear" -> {
+                    if (!"POST".equalsIgnoreCase(ex.method())) {
+                        HttpSupport.sendJson(ex, 405, Map.of("error", "POST required"));
+                        return;
+                    }
+                    netCompat.clearLogs();
+                    HttpSupport.sendJson(ex, 200, netCompat.getStatus());
                 }
                 case "/api/home" -> handleHome(ex);
                 case "/api/search/suggest" -> HttpSupport.sendJson(ex, 200, handleSearchSuggest(q));
@@ -246,22 +358,7 @@ public final class AniCliWebServer {
                                 : mangaDex.chapters(id, lang, order, offset, limit)));
                     HttpSupport.sendJson(ex, 200, ch);
                 }
-                case "/api/manga/pages" -> {
-                    String chId = q.getOrDefault("chapterId", "").trim();
-                    if (chId.isEmpty()) {
-                        HttpSupport.sendJson(ex, 400, Map.of("error", "Missing chapterId"));
-                        return;
-                    }
-                    boolean saver = "true".equalsIgnoreCase(q.get("saver")) || "1".equals(q.get("saver"));
-                    Map<String, Object> pages = chId.startsWith("at:")
-                        ? atsu.pages(chId)
-                        : (chId.startsWith("wc:")
-                            ? weebCentral.pages(chId)
-                            : (chId.startsWith("mp:")
-                                ? mangaPill.pages(chId)
-                                : mangaDex.pages(chId, saver)));
-                    HttpSupport.sendJson(ex, 200, pages);
-                }
+                case "/api/manga/pages" -> handleMangaPages(ex, q);
                 case "/api/manga/image" -> HttpSupport.handleMangaImageProxy(ex);
                 case "/api/library" -> handleLibrary(ex);
                 case "/api/library/export" -> handleLibraryExport(ex, q);
@@ -322,9 +419,53 @@ public final class AniCliWebServer {
                     String id = q.getOrDefault("id", "").trim();
                     HttpSupport.sendJson(ex, 200, Map.of("deleted", downloads.deleteDownload(id)));
                 }
+                case "/api/storage/info" -> {
+                    long animeBytes = 0L;
+                    for (Map<String, Object> d : downloads.listDownloads()) {
+                        animeBytes += Json.numLong(d.get("bytes"), 0L);
+                    }
+                    Map<String, Object> cs = comicDownloads.getStatusSummary();
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    out.put("volumes", cs.get("storage"));
+                    out.put("defaultStorageId", cs.get("defaultStorageId"));
+                    out.put("wifiOnly", cs.get("wifiOnly"));
+                    out.put("isWifi", cs.get("isWifi"));
+                    out.put("totalAnimeBytes", animeBytes);
+                    out.put("totalComicBytes", cs.get("totalBytes"));
+                    HttpSupport.sendJson(ex, 200, out);
+                }
+                case "/api/manga-downloads" -> HttpSupport.sendJson(ex, 200, comicDownloads.getStatusSummary());
+                case "/api/manga-downloads/enqueue" -> {
+                    if (!"POST".equalsIgnoreCase(ex.method())) {
+                        HttpSupport.sendJson(ex, 405, Map.of("error", "POST required"));
+                        return;
+                    }
+                    Map<String, Object> body = Json.asMap(Json.parse(ex.bodyString()));
+                    HttpSupport.sendJson(ex, 200, comicDownloads.enqueue(body));
+                }
+                case "/api/manga-downloads/control" -> {
+                    if (!"POST".equalsIgnoreCase(ex.method())) {
+                        HttpSupport.sendJson(ex, 405, Map.of("error", "POST required"));
+                        return;
+                    }
+                    Map<String, Object> body = Json.asMap(Json.parse(ex.bodyString()));
+                    HttpSupport.sendJson(ex, 200, comicDownloads.control(body));
+                }
+                case "/api/manga-downloads/delete" -> {
+                    Map<String, Object> body = ex.bodyString().isBlank() ? Map.of() : Json.asMap(Json.parse(ex.bodyString()));
+                    String sk = !Json.str(body, "seriesKey").isEmpty() ? Json.str(body, "seriesKey") : q.getOrDefault("seriesKey", "");
+                    String cid = !Json.str(body, "chapterId").isEmpty() ? Json.str(body, "chapterId") : q.getOrDefault("chapterId", "");
+                    boolean deleted = comicDownloads.delete(sk, cid);
+                    Map<String, Object> res = new LinkedHashMap<>();
+                    res.put("deleted", deleted);
+                    res.put("summary", comicDownloads.getStatusSummary());
+                    HttpSupport.sendJson(ex, 200, res);
+                }
                 default -> {
                     if (path.startsWith("/api/downloads/file/")) {
                         downloads.handleFileRequest(ex, path.substring("/api/downloads/file/".length()));
+                    } else if (path.startsWith("/api/manga-downloads/file/")) {
+                        comicDownloads.handleFileRequest(ex, path.substring("/api/manga-downloads/file/".length()));
                     } else {
                         HttpSupport.sendJson(ex, 404, Map.of("error", "Unknown API route: " + path));
                     }
@@ -557,6 +698,8 @@ public final class AniCliWebServer {
         String title = q.getOrDefault("title", "").trim();
         String cacheKey = miruroId + "|" + alId + "|" + title.toLowerCase(Locale.ROOT);
         Object[] cachedEntry = animeDetailCache.get(cacheKey);
+        if (cachedEntry == null && miruroId.isEmpty() && alId > 0) cachedEntry = animeDetailCache.get("al:" + alId);
+        if (cachedEntry == null && !miruroId.isEmpty()) cachedEntry = animeDetailCache.get("id:" + miruroId);
         if (cachedEntry != null && System.currentTimeMillis() <= (Long) cachedEntry[0]) {
             @SuppressWarnings("unchecked")
             Map<String, Object> cachedDetail = (Map<String, Object>) cachedEntry[1];
@@ -576,15 +719,17 @@ public final class AniCliWebServer {
 
         final String initMiruroId = miruroId;
         final String initTitle = title;
+        final java.util.concurrent.atomic.AtomicBoolean searchFailed = new java.util.concurrent.atomic.AtomicBoolean(false);
+        final java.util.concurrent.atomic.AtomicBoolean epsFailed = new java.util.concurrent.atomic.AtomicBoolean(false);
         // Run AniList metadata, Miruro search (when miruroId missing), and Miruro episodes (when miruroId known) in parallel
         Future<Map<String, Object>> alFuture = alId > 0 ? bgExec.submit(() -> {
             try { return aniList.detail(alId); } catch (Exception e) { return Map.<String, Object>of(); }
         }) : null;
         Future<List<Map<String, Object>>> searchFuture = (initMiruroId.isEmpty() && !initTitle.isEmpty()) ? bgExec.submit(() -> {
-            try { return aniCli.search(initTitle); } catch (Exception e) { return List.<Map<String, Object>>of(); }
+            try { return aniCli.search(initTitle); } catch (Exception e) { searchFailed.set(true); return List.<Map<String, Object>>of(); }
         }) : null;
         Future<Map<String, Object>> epsFuture = !initMiruroId.isEmpty() ? bgExec.submit(() -> {
-            try { return aniCli.episodes(initMiruroId); } catch (Exception e) { return Map.<String, Object>of(); }
+            try { return aniCli.episodes(initMiruroId); } catch (Exception e) { epsFailed.set(true); return Map.<String, Object>of(); }
         }) : null;
 
         Map<String, Object> detail = new LinkedHashMap<>();
@@ -621,27 +766,23 @@ public final class AniCliWebServer {
         String searchTitle = !Json.str(detail, "title").isEmpty() ? Json.str(detail, "title") : resolvedTitle;
         int searchDubCount = -1;
         if (miruroId.isEmpty() && !searchTitle.isEmpty()) {
-            List<Map<String, Object>> hits = (searchFuture != null && searchTitle.equalsIgnoreCase(resolvedTitle))
-                ? searchFuture.get()
-                : aniCli.search(searchTitle);
+            Set<String> wantedTitles = new HashSet<>();
+            addNormalizedTitle(wantedTitles, resolvedTitle);
+            addNormalizedTitle(wantedTitles, Json.str(detail, "title"));
+            addNormalizedTitle(wantedTitles, Json.str(detail, "romajiTitle"));
+
             Map<String, Object> best = null;
-            for (Map<String, Object> h : hits) {
-                if (resolvedAlId > 0 && String.valueOf(resolvedAlId).equals(Json.str(h, "anilistId"))) {
-                    best = h;
-                    break;
-                }
+            if (searchFuture != null) {
+                List<Map<String, Object>> initHits = searchFuture.get();
+                best = matchMiruroHit(initHits, resolvedAlId, wantedTitles);
             }
-            if (best == null) {
-                Set<String> wantedTitles = new HashSet<>();
-                addNormalizedTitle(wantedTitles, resolvedTitle);
-                addNormalizedTitle(wantedTitles, Json.str(detail, "title"));
-                addNormalizedTitle(wantedTitles, Json.str(detail, "romajiTitle"));
-                for (Map<String, Object> h : hits) {
-                    if (wantedTitles.contains(normalizeTitle(Json.str(h, "title")))
-                            || wantedTitles.contains(normalizeTitle(Json.str(h, "romajiTitle")))) {
-                        best = h;
-                        break;
-                    }
+            if (best == null && (searchFuture == null || searchFailed.get() || !searchTitle.equalsIgnoreCase(resolvedTitle))) {
+                try {
+                    searchFailed.set(false);
+                    List<Map<String, Object>> hits = aniCli.search(searchTitle);
+                    best = matchMiruroHit(hits, resolvedAlId, wantedTitles);
+                } catch (Exception e) {
+                    searchFailed.set(true);
                 }
             }
             if (best != null) {
@@ -688,8 +829,35 @@ public final class AniCliWebServer {
             detail.put("dubCount", 0);
             detail.put("hasDub", false);
         }
-        animeDetailCache.put(cacheKey, new Object[]{ System.currentTimeMillis() + 2 * 60_000L, detail });
+        boolean transientMiss = (miruroId.isEmpty() && searchFailed.get())
+            || (!miruroId.isEmpty() && (epsFailed.get() || Json.asList(detail.get("episodes")).isEmpty()));
+        if (!transientMiss) {
+            Object[] stored = new Object[]{ System.currentTimeMillis() + 2 * 60_000L, detail };
+            animeDetailCache.put(cacheKey, stored);
+            if (resolvedAlId > 0) {
+                animeDetailCache.put("al:" + resolvedAlId, stored);
+            }
+            if (!miruroId.isEmpty()) {
+                animeDetailCache.put("id:" + miruroId, stored);
+            }
+        }
         HttpSupport.sendJson(ex, 200, detail);
+    }
+
+    private static Map<String, Object> matchMiruroHit(List<Map<String, Object>> hits, int resolvedAlId, Set<String> wantedTitles) {
+        if (hits == null || hits.isEmpty()) return null;
+        for (Map<String, Object> h : hits) {
+            if (resolvedAlId > 0 && String.valueOf(resolvedAlId).equals(Json.str(h, "anilistId"))) {
+                return h;
+            }
+        }
+        for (Map<String, Object> h : hits) {
+            if (wantedTitles.contains(normalizeTitle(Json.str(h, "title")))
+                    || wantedTitles.contains(normalizeTitle(Json.str(h, "romajiTitle")))) {
+                return h;
+            }
+        }
+        return null;
     }
 
     private static Map<String, Object> findBestAnimeAdaptation(Map<String, Object> alDetail) {
@@ -732,13 +900,414 @@ public final class AniCliWebServer {
         String quality = q.getOrDefault("quality", "best").trim();
         String title = q.getOrDefault("title", "").trim();
         int nth = parseInt(q.get("nth"), 1);
+        boolean forceRetry = "1".equals(q.get("forceRetry")) || "true".equalsIgnoreCase(q.get("forceRetry"));
 
         if (miruroId.isEmpty()) {
             HttpSupport.sendJson(ex, 400, Map.of("error", "Missing miruro id"));
             return;
         }
         Map<String, Object> cfg = store.loadConfig();
-        HttpSupport.sendJson(ex, 200, aniCli.resolveStreams(miruroId, ep, mode, quality, title, nth, cfg));
+        HttpSupport.sendJson(ex, 200, aniCli.resolveStreams(miruroId, ep, mode, quality, title, nth, cfg, forceRetry));
+    }
+
+    private static String inferComicSource(String id) {
+        if (id == null) return "atsu";
+        if (id.startsWith("at:")) return "atsu";
+        if (id.startsWith("wc:")) return "weebcentral";
+        if (id.startsWith("mp:")) return "mangapill";
+        return "mangadex";
+    }
+
+    private Map<String, Object> fetchComicPagesRaw(String chId, boolean saver) throws Exception {
+        return chId.startsWith("at:")
+            ? atsu.pages(chId)
+            : (chId.startsWith("wc:")
+                ? weebCentral.pages(chId)
+                : (chId.startsWith("mp:")
+                    ? mangaPill.pages(chId)
+                    : mangaDex.pages(chId, saver)));
+    }
+
+    private String[] resolveProbeTargetFromPageUrl(String pageUrl) {
+        if (pageUrl == null || pageUrl.isEmpty()) return null;
+        if (pageUrl.startsWith("/api/proxy/asset?")) {
+            Map<String, String> pq = HttpSupport.parseQuery(pageUrl.substring(pageUrl.indexOf('?') + 1));
+            HttpSupport.ProxyTarget pt = HttpSupport.resolveToken(pq.get("t"));
+            if (pt != null && !pt.url().isEmpty()) {
+                return new String[]{ pt.url(), pt.referer(), pt.origin() };
+            }
+        } else if (pageUrl.startsWith("/api/manga/image?")) {
+            Map<String, String> pq = HttpSupport.parseQuery(pageUrl.substring(pageUrl.indexOf('?') + 1));
+            String u = pq.getOrDefault("url", "");
+            if (!u.isEmpty()) return new String[]{ u, "", "" };
+        } else if (pageUrl.startsWith("http://") || pageUrl.startsWith("https://")) {
+            return new String[]{ pageUrl, "", "" };
+        }
+        return null;
+    }
+
+    private Map<String, Object> verifyComicPages(String source, String chId, boolean saver, boolean forceRetry) {
+        String scopeKey = "comic:" + source + ":" + chId;
+        NetworkCompatManager.HealthEntry cached = !forceRetry ? netCompat.getCachedHealth(scopeKey) : null;
+        boolean usingGw = netCompat.isGatewayActive();
+        long t0 = System.currentTimeMillis();
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("source", source);
+        result.put("chapterId", chId);
+
+        if (cached != null && !cached.ok()) {
+            result.put("verified", false);
+            result.put("verificationLevel", "none");
+            result.put("verifiedAt", cached.checkedAt());
+            result.put("cacheGen", netCompat.getCacheGeneration());
+            result.put("providerAvailable", !"DNS_FAILURE".equals(cached.category()) && !"TIMEOUT".equals(cached.category()) && !"CONNECTION_REFUSED".equals(cached.category()) && !"PROVIDER_DOWN".equals(cached.category()));
+            result.put("titleAvailable", !"MISSING_CONTENT".equals(cached.category()));
+            result.put("chapterAvailable", false);
+            result.put("pages", List.of());
+            result.put("category", cached.category());
+            result.put("label", cached.label());
+            result.put("reason", NetworkCompatManager.sanitizeTextForLog(cached.message()));
+            result.put("latencyMs", cached.latencyMs());
+            result.put("host", "");
+            return result;
+        }
+
+        try {
+            Map<String, Object> raw = fetchComicPagesRaw(chId, saver);
+            List<Object> pages = Json.asList(raw.get("pages"));
+            if (pages.isEmpty()) {
+                int ms = (int) Math.max(1L, System.currentTimeMillis() - t0);
+                String msg = "No readable pages returned by " + source + " for this chapter.";
+                netCompat.recordSourceFailure(scopeKey, source, "MISSING_CONTENT", 404, ms, msg);
+                result.put("verified", false);
+                result.put("verificationLevel", "none");
+                result.put("verifiedAt", System.currentTimeMillis());
+                result.put("cacheGen", netCompat.getCacheGeneration());
+                result.put("providerAvailable", true);
+                result.put("titleAvailable", true);
+                result.put("chapterAvailable", false);
+                result.put("pages", List.of());
+                result.put("category", "MISSING_CONTENT");
+                result.put("label", NetworkCompatManager.categoryLabel("MISSING_CONTENT", 404));
+                result.put("reason", msg);
+                result.put("latencyMs", ms);
+                result.put("host", source);
+                return result;
+            }
+
+            String firstPageUrl = Json.str(pages.get(0));
+            String[] target = resolveProbeTargetFromPageUrl(firstPageUrl);
+            if (target == null) {
+                int ms = (int) Math.max(1L, System.currentTimeMillis() - t0);
+                String msg = "Unsupported format: could not resolve a verifiable chapter page URL from " + source + ".";
+                netCompat.recordSourceFailure(scopeKey, source, "UNSUPPORTED_FORMAT", 0, ms, msg);
+                result.put("verified", false);
+                result.put("verificationLevel", "none");
+                result.put("verifiedAt", System.currentTimeMillis());
+                result.put("cacheGen", netCompat.getCacheGeneration());
+                result.put("providerAvailable", true);
+                result.put("titleAvailable", true);
+                result.put("chapterAvailable", false);
+                result.put("pages", List.of());
+                result.put("category", "UNSUPPORTED_FORMAT");
+                result.put("label", NetworkCompatManager.categoryLabel("UNSUPPORTED_FORMAT", 0));
+                result.put("reason", msg);
+                result.put("latencyMs", ms);
+                result.put("host", source);
+                return result;
+            }
+            String host = HttpSupport.hostOf(target[0]);
+
+            if (cached != null && cached.ok()) {
+                result.putAll(raw);
+                result.put("verified", true);
+                result.put("verificationLevel", "image_probe");
+                result.put("verifiedAt", cached.checkedAt());
+                result.put("cacheGen", netCompat.getCacheGeneration());
+                result.put("providerAvailable", true);
+                result.put("titleAvailable", true);
+                result.put("chapterAvailable", true);
+                result.put("source", source);
+                result.put("host", host);
+                result.put("latencyMs", cached.latencyMs());
+                result.put("reliabilityPct", Math.round(netCompat.getHostReliability(host) * 100));
+                return result;
+            }
+
+            if (target != null) {
+                String ua = target[0].contains("atsu.moe") ? HttpSupport.APP_UA : HttpSupport.BROWSER_UA;
+                HttpSupport.httpProbeImage(target[0], ua, target[1], target[2], java.time.Duration.ofMillis(2200));
+            }
+            int ms = (int) Math.max(1L, System.currentTimeMillis() - t0);
+            netCompat.recordSourceSuccess(scopeKey, host, ms);
+            result.putAll(raw);
+            result.put("verified", true);
+            result.put("verificationLevel", "image_probe");
+            result.put("verifiedAt", System.currentTimeMillis());
+            result.put("cacheGen", netCompat.getCacheGeneration());
+            result.put("providerAvailable", true);
+            result.put("titleAvailable", true);
+            result.put("chapterAvailable", true);
+            result.put("source", source);
+            result.put("host", host);
+            result.put("latencyMs", ms);
+            result.put("reliabilityPct", Math.round(netCompat.getHostReliability(host) * 100));
+            return result;
+        } catch (Exception ex) {
+            int ms = (int) Math.max(1L, System.currentTimeMillis() - t0);
+            String host = source;
+            String[] cls = NetworkCompatManager.classifyFailure(ex, host, usingGw);
+            netCompat.recordSourceFailure(scopeKey, host, cls[0], 0, ms, cls[2]);
+            result.put("verified", false);
+            result.put("verificationLevel", "none");
+            result.put("verifiedAt", System.currentTimeMillis());
+            result.put("cacheGen", netCompat.getCacheGeneration());
+            result.put("pages", List.of());
+            result.put("providerAvailable", !"DNS_FAILURE".equals(cls[0]) && !"TIMEOUT".equals(cls[0]) && !"CONNECTION_REFUSED".equals(cls[0]) && !"PROVIDER_DOWN".equals(cls[0]));
+            result.put("titleAvailable", !"MISSING_CONTENT".equals(cls[0]));
+            result.put("chapterAvailable", false);
+            result.put("category", cls[0]);
+            result.put("label", cls[1]);
+            result.put("reason", NetworkCompatManager.sanitizeTextForLog(cls[2]));
+            result.put("latencyMs", ms);
+            result.put("host", host);
+            return result;
+        }
+    }
+
+    private Map<String, Object> findBestComicFallback(
+            String title,
+            String chapterStr,
+            String type,
+            Set<String> excludedSources,
+            boolean saver,
+            boolean forceRetry
+    ) {
+        if (title == null || title.isBlank() || chapterStr == null || chapterStr.isBlank()) {
+            return null;
+        }
+        String normWanted = normalizeTitle(title);
+        double targetChNum = -1.0;
+        try { targetChNum = Double.parseDouble(chapterStr.trim()); } catch (NumberFormatException ignored) {}
+        final double fChNum = targetChNum;
+        final String fChStr = chapterStr.trim();
+
+        List<String> allSources = List.of("atsu", "weebcentral", "mangapill", "mangadex");
+        List<Callable<Map<String, Object>>> tasks = new ArrayList<>();
+        for (String src : allSources) {
+            if (excludedSources.contains(src)) continue;
+            tasks.add(() -> {
+                long t0 = System.currentTimeMillis();
+                try {
+                    Map<String, Object> br = switch (src) {
+                        case "weebcentral" -> weebCentral.browse(type.isEmpty() ? "all" : type, title, "followedCount", 1, 6);
+                        case "mangapill" -> mangaPill.browse(type.isEmpty() ? "all" : type, title, 1);
+                        case "mangadex" -> mangaDex.browse(type.isEmpty() ? "all" : type, title, "followedCount", 1, 6);
+                        default -> atsu.browse(type.isEmpty() ? "all" : type, title, "followedCount", 1, 6);
+                    };
+                    List<Object> items = Json.asList(br.get("items"));
+                    Map<String, Object> match = null;
+                    for (Object obj : items) {
+                        Map<String, Object> it = Json.asMap(obj);
+                        String itTitle = normalizeTitle(Json.str(it, "title"));
+                        if (itTitle.equals(normWanted)) { match = it; break; }
+                        if (match == null && !normWanted.isEmpty() && (itTitle.contains(normWanted) || normWanted.contains(itTitle))) {
+                            match = it;
+                        }
+                    }
+                    if (match == null && !items.isEmpty()) {
+                        match = Json.asMap(items.get(0));
+                    }
+                    if (match == null) {
+                        return Map.of("source", src, "verified", false, "category", "MISSING_CONTENT",
+                            "label", "Playback resource unavailable", "reason", "Title not found on " + src + ".");
+                    }
+                    String cid = Json.str(match, "mangadexId");
+                    Map<String, Object> chRes = switch (src) {
+                        case "weebcentral" -> weebCentral.chapters(cid, "asc");
+                        case "mangapill" -> mangaPill.chapters(cid, "asc");
+                        case "mangadex" -> mangaDex.chapters(cid, "en", "asc", 0, 250);
+                        default -> atsu.chapters(cid, "asc");
+                    };
+                    Map<String, Object> bestCh = null;
+                    for (Object cObj : Json.asList(chRes.get("chapters"))) {
+                        Map<String, Object> ch = Json.asMap(cObj);
+                        if (!Json.boolVal(ch.get("readable"), true)) continue;
+                        String cs = Json.str(ch, "chapter").trim();
+                        if (cs.equals(fChStr)) { bestCh = ch; break; }
+                        if (fChNum >= 0) {
+                            try {
+                                if (Math.abs(Double.parseDouble(cs) - fChNum) < 1e-4) { bestCh = ch; break; }
+                            } catch (NumberFormatException ignored) {}
+                        }
+                    }
+                    if (bestCh == null) {
+                        return Map.of("source", src, "verified", false, "category", "MISSING_CONTENT",
+                            "label", "Playback resource unavailable", "reason", "Chapter " + fChStr + " not found on " + src + ".");
+                    }
+                    String altChId = Json.str(bestCh, "id");
+                    Map<String, Object> verified = verifyComicPages(src, altChId, saver, forceRetry);
+                    verified.put("comicId", cid);
+                    verified.put("chapter", Json.str(bestCh, "chapter"));
+                    verified.put("group", Json.str(bestCh, "group"));
+                    verified.put("scanId", Json.str(bestCh, "scanId"));
+                    verified.put("elapsedMs", (int) Math.max(1L, System.currentTimeMillis() - t0));
+                    return verified;
+                } catch (Exception ex) {
+                    String[] cls = NetworkCompatManager.classifyFailure(ex, src, netCompat.isGatewayActive());
+                    return Map.of("source", src, "verified", false, "category", cls[0], "label", cls[1], "reason", cls[2]);
+                }
+            });
+        }
+        if (tasks.isEmpty()) return null;
+
+        try {
+            List<Future<Map<String, Object>>> futs = bgExec.invokeAll(tasks, 8, TimeUnit.SECONDS);
+            List<Map<String, Object>> okList = new ArrayList<>();
+            List<Map<String, Object>> failList = new ArrayList<>();
+            for (Future<Map<String, Object>> f : futs) {
+                if (f.isCancelled()) continue;
+                try {
+                    Map<String, Object> r = f.get();
+                    if (Json.boolVal(r.get("verified"), false) && !Json.asList(r.get("pages")).isEmpty()) {
+                        okList.add(r);
+                    } else {
+                        failList.add(r);
+                    }
+                } catch (Exception ignored) {}
+            }
+            if (!okList.isEmpty()) {
+                okList.sort((a, b) -> {
+                    double ra = netCompat.getHostReliability(Json.str(a, "host"));
+                    double rb = netCompat.getHostReliability(Json.str(b, "host"));
+                    double sa = (ra * 100.0) - (Json.numInt(a.get("latencyMs"), 1500) / 40.0);
+                    double sb = (rb * 100.0) - (Json.numInt(b.get("latencyMs"), 1500) / 40.0);
+                    return Double.compare(sb, sa);
+                });
+                Map<String, Object> winner = new LinkedHashMap<>(okList.get(0));
+                winner.put("fallbackUsed", true);
+                winner.put("alternateUnavailable", failList);
+                return winner;
+            }
+            return Map.of("fallbackUsed", false, "verified", false, "alternateUnavailable", failList);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
+    }
+
+    private void handleMangaPages(MiniHttpServer.HttpContext ex, Map<String, String> q) throws Exception {
+        String chId = q.getOrDefault("chapterId", "").trim();
+        if (chId.isEmpty()) {
+            HttpSupport.sendJson(ex, 400, Map.of("error", "Missing chapterId"));
+            return;
+        }
+        // Offline chapters always serve instantaneously with zero network dependency
+        if (!"0".equals(q.get("preferOffline"))) {
+            Map<String, Object> offline = comicDownloads.getOfflineChapterPages(chId);
+            if (offline != null) {
+                Map<String, Object> offOut = new LinkedHashMap<>(offline);
+                offOut.put("verified", true);
+                offOut.put("verificationLevel", "offline_disk");
+                offOut.put("verifiedAt", System.currentTimeMillis());
+                offOut.put("cacheGen", netCompat.getCacheGeneration());
+                offOut.put("providerAvailable", true);
+                offOut.put("titleAvailable", true);
+                offOut.put("chapterAvailable", true);
+                offOut.put("noPlayableSources", false);
+                offOut.put("latencyMs", 0);
+                HttpSupport.sendJson(ex, 200, offOut);
+                return;
+            }
+        }
+        boolean saver = "true".equalsIgnoreCase(q.get("saver")) || "1".equals(q.get("saver"));
+        boolean forceRetry = "1".equals(q.get("forceRetry")) || "true".equalsIgnoreCase(q.get("forceRetry"));
+        boolean autoFallback = "1".equals(q.get("autoFallback")) || "true".equalsIgnoreCase(q.get("autoFallback"));
+        String primarySource = inferComicSource(chId);
+        Set<String> excluded = new HashSet<>();
+        String exclRaw = q.getOrDefault("excludeSources", "").trim();
+        if (!exclRaw.isEmpty()) {
+            for (String s : exclRaw.split(",")) {
+                String t = s.trim().toLowerCase(Locale.ROOT);
+                if (!t.isEmpty()) excluded.add(t);
+            }
+        }
+
+        List<Map<String, Object>> unavailable = new ArrayList<>();
+        if (!excluded.contains(primarySource)) {
+            Map<String, Object> primary = verifyComicPages(primarySource, chId, saver, forceRetry);
+            if (Json.boolVal(primary.get("verified"), false) && !Json.asList(primary.get("pages")).isEmpty()) {
+                primary.put("noPlayableSources", false);
+                primary.put("fallbackUsed", false);
+                primary.put("unavailableSources", unavailable);
+                HttpSupport.sendJson(ex, 200, primary);
+                return;
+            }
+            unavailable.add(Map.of(
+                "provider", primarySource,
+                "server", primarySource,
+                "host", Json.str(primary, "host"),
+                "category", Json.str(primary, "category"),
+                "label", Json.str(primary, "label"),
+                "reason", NetworkCompatManager.sanitizeTextForLog(Json.str(primary, "reason"))
+            ));
+            excluded.add(primarySource);
+        }
+
+        // Only search alternate registered comic sources when primary fails or was excluded (zero cost on healthy chapters!)
+        if (autoFallback) {
+            String fbTitle = q.getOrDefault("title", "").trim();
+            String fbChapter = q.getOrDefault("chapter", "").trim();
+            String fbType = q.getOrDefault("type", "all").trim();
+            Map<String, Object> fb = findBestComicFallback(fbTitle, fbChapter, fbType, excluded, saver, forceRetry);
+            if (fb != null) {
+                for (Object uObj : Json.asList(fb.get("alternateUnavailable"))) {
+                    Map<String, Object> u = Json.asMap(uObj);
+                    unavailable.add(Map.of(
+                        "provider", Json.str(u, "source"),
+                        "server", Json.str(u, "source"),
+                        "host", Json.str(u, "source"),
+                        "category", Json.str(u, "category"),
+                        "label", Json.str(u, "label"),
+                        "reason", NetworkCompatManager.sanitizeTextForLog(Json.str(u, "reason"))
+                    ));
+                }
+                if (Json.boolVal(fb.get("verified"), false) && !Json.asList(fb.get("pages")).isEmpty()) {
+                    fb.remove("alternateUnavailable");
+                    fb.put("noPlayableSources", false);
+                    fb.put("unavailableSources", unavailable);
+                    HttpSupport.sendJson(ex, 200, fb);
+                    return;
+                }
+            }
+        }
+
+        String primaryCat = "API_FAILURE";
+        String primaryReason = NetworkCompatManager.NO_PLAYABLE_MESSAGE;
+        for (Map<String, Object> u : unavailable) {
+            String cat = Json.str(u, "category");
+            if ("POSSIBLE_FILTERING".equals(cat)) { primaryCat = cat; primaryReason = Json.str(u, "reason"); break; }
+            if ("DNS_FAILURE".equals(cat) || "TLS_ERROR".equals(cat) || "CLOUDFLARE_BOT".equals(cat)
+                    || "PROVIDER_DOWN".equals(cat) || "TIMEOUT".equals(cat) || "MISSING_CONTENT".equals(cat)) {
+                primaryCat = cat;
+                primaryReason = Json.str(u, "reason");
+            }
+        }
+        Map<String, Object> emptyOut = new LinkedHashMap<>();
+        emptyOut.put("noPlayableSources", true);
+        emptyOut.put("verified", false);
+        emptyOut.put("verificationLevel", "none");
+        emptyOut.put("verifiedAt", System.currentTimeMillis());
+        emptyOut.put("cacheGen", netCompat.getCacheGeneration());
+        emptyOut.put("chapterAvailable", false);
+        emptyOut.put("pages", List.of());
+        emptyOut.put("source", primarySource);
+        emptyOut.put("unavailableSources", unavailable);
+        emptyOut.put("primaryCategory", primaryCat);
+        emptyOut.put("primaryLabel", NetworkCompatManager.categoryLabel(primaryCat, 0));
+        emptyOut.put("primaryReason", primaryReason);
+        emptyOut.put("emptyMessage", NetworkCompatManager.NO_PLAYABLE_MESSAGE);
+        HttpSupport.sendJson(ex, 200, emptyOut);
     }
 
     private void handleLibrary(MiniHttpServer.HttpContext ex) throws IOException {
@@ -752,7 +1321,7 @@ public final class AniCliWebServer {
     private void handleLibraryExport(MiniHttpServer.HttpContext ex, Map<String, String> q) throws IOException {
         Map<String, Object> payload = store.exportBackup();
         if ("1".equals(q.get("download"))) {
-            ex.setHeader("Content-Disposition", "attachment; filename=\"psi-library-backup.json\"");
+            ex.setHeader("Content-Disposition", "attachment; filename=\"phi-library-backup.json\"");
         }
         HttpSupport.sendJson(ex, 200, payload);
     }
@@ -869,7 +1438,7 @@ public final class AniCliWebServer {
             ex.sendEmpty(404);
             return;
         }
-        ex.setHeader("Cache-Control", servedName.equals("hls.min.js") || servedName.equals("logo.png")
+        ex.setHeader("Cache-Control", servedName.equals("hls.min.js") || servedName.equals("logo.png") || servedName.equals("loading.gif")
             ? "public, max-age=86400" : "no-store");
         ex.sendBytes(200, HttpSupport.mimeType(servedName), bytes);
     }
@@ -968,14 +1537,14 @@ public final class AniCliWebServer {
         } else {
             try {
                 trackers.finishMalOAuth(code, "");
-                msg = "MyAnimeList connected to Psi! You can close this window and return to Psi.";
+                msg = "MyAnimeList connected to Phi! You can close this window and return to Phi.";
             } catch (Exception e) {
                 status = 500;
                 msg = "MyAnimeList connection error: " + e.getMessage();
             }
         }
         String html = "<!doctype html><html><body style='background:#140f0a;color:#fff8ee;font-family:sans-serif;padding:32px;text-align:center'>"
-            + "<h2>Psi Tracker Link</h2><p>" + msg.replace("<", "&lt;") + "</p>"
+            + "<h2>Phi Tracker Link</h2><p>" + msg.replace("<", "&lt;") + "</p>"
             + "<script>try{if(window.opener){window.opener.postMessage({type:'psi-mal-connected'},'*');}setTimeout(()=>window.close(),1500);}catch(e){}</script>"
             + "</body></html>";
         ex.setHeader("Cache-Control", "no-store");

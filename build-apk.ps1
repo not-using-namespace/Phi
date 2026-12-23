@@ -125,7 +125,7 @@ try {
         $entryName = "assets/public/$rel"
         $oldA = $zip.GetEntry($entryName)
         if ($oldA) { $oldA.Delete() }
-        $lvl = if ($_.Extension -eq ".png") { [System.IO.Compression.CompressionLevel]::NoCompression } else { [System.IO.Compression.CompressionLevel]::Optimal }
+        $lvl = if ($_.Extension -eq ".png" -or $_.Extension -eq ".gif") { [System.IO.Compression.CompressionLevel]::NoCompression } else { [System.IO.Compression.CompressionLevel]::Optimal }
         [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $entryName, $lvl) | Out-Null
     }
     $androidAssets = "$androidDir\assets"
@@ -146,7 +146,7 @@ try {
 & $zipalign -p -f 4 "$buildDir\base.apk" "$buildDir\aligned.apk"
 if ($LASTEXITCODE -ne 0) { throw "zipalign failed" }
 
-Write-Host "[6/6] Signing & verifying dist\Psi.apk..."
+Write-Host "[6/6] Signing & verifying dist\Phi.apk..."
 $keystoreProps = @{}
 $propsFile = "$androidDir\keystore.properties"
 if (Test-Path $propsFile) {
@@ -175,7 +175,7 @@ if (-not (Test-Path $keystore)) {
         throw "Configured release keystore not found at: $keystore"
     }
     Write-Host "Creating default signing keystore at android\psi-debug.jks (untracked)..."
-    & $keytool -genkeypair -v -keystore $keystore -storepass $storePass -alias $keyAlias -keypass $keyPass -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Psi,O=PsiApp,C=US"
+    & $keytool -genkeypair -v -keystore $keystore -storepass $storePass -alias $keyAlias -keypass $keyPass -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Phi,O=PhiApp,C=US"
     if ($LASTEXITCODE -ne 0) { throw "keytool failed" }
 } elseif (-not $usingCustomReleaseKey) {
     Write-Host "Using existing android\psi-debug.jks (alias '$keyAlias') to preserve upgrade compatibility."
@@ -183,7 +183,7 @@ if (-not (Test-Path $keystore)) {
     Write-Host "Using configured release keystore (alias '$keyAlias')."
 }
 
-$outApk = "$distDir\Psi.apk"
+$outApk = "$distDir\Phi.apk"
 $env:PSI_SIGN_STORE_PASS = $storePass
 $env:PSI_SIGN_KEY_PASS = $keyPass
 try {
@@ -200,7 +200,7 @@ if ($LASTEXITCODE -ne 0) { throw "zipalign verification failed" }
 & $apksigner verify --verbose --print-certs $outApk
 if ($LASTEXITCODE -ne 0) { throw "apksigner verify failed" }
 
-Write-Host "=== Exact JAR Entries in dist\Psi.apk ==="
+Write-Host "=== Exact JAR Entries in dist\Phi.apk ==="
 & "$jdkHome\bin\jar.exe" tf $outApk
 
 Write-Host "=== APK Badging ==="

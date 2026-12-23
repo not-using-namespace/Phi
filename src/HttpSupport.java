@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
 public final class HttpSupport {
     public static final String BROWSER_UA =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
-    public static final String APP_UA = "PsiReader/1.0";
+    public static final String APP_UA = "PhiReader/1.0";
 
     private static final int MAX_PROXY_ENTRIES = 6000;
     private static final long MAX_IMG_CACHE_BYTES = 16L * 1024 * 1024;
@@ -36,6 +36,23 @@ public final class HttpSupport {
     private static final Map<String, CachedPlaylist> PLAYLIST_CACHE = new ConcurrentHashMap<>();
     private static final Map<String, Long> UNHEALTHY_HOSTS = new ConcurrentHashMap<>();
     private static long imgCacheBytes = 0L;
+    private static volatile NetworkCompatManager networkCompat;
+
+    public static void setNetworkCompat(NetworkCompatManager manager) {
+        networkCompat = manager;
+    }
+
+    public static NetworkCompatManager getNetworkCompat() {
+        return networkCompat;
+    }
+
+    public static HttpURLConnection openConnection(URL url) throws IOException {
+        NetworkCompatManager nc = networkCompat;
+        if (nc != null && nc.isGatewayActive()) {
+            return nc.openConnection(url);
+        }
+        return (HttpURLConnection) url.openConnection();
+    }
 
     public record ProxyTarget(String url, String referer, String origin, boolean playlist, boolean vtt, long createdAt) {}
 
@@ -105,12 +122,19 @@ public final class HttpSupport {
         String cur = urlStr;
         int ms = (int) Math.max(1200, timeout.toMillis());
         for (int hop = 0; hop < 6; hop++) {
-            HttpURLConnection conn = (HttpURLConnection) new URL(cur).openConnection();
+            HttpURLConnection conn = openConnection(new URL(cur));
             conn.setInstanceFollowRedirects(false);
             conn.setRequestMethod(method);
             conn.setConnectTimeout(Math.min(3500, ms));
             conn.setReadTimeout(ms);
-            conn.setUseCaches(true);
+            String lowerUrl = cur.toLowerCase(Locale.ROOT);
+            boolean isDynamic = !"GET".equals(method)
+                || lowerUrl.contains(".m3u8")
+                || lowerUrl.contains("miruro.cx")
+                || lowerUrl.contains("graphql.anilist.co")
+                || lowerUrl.contains("/api/")
+                || lowerUrl.contains("/collections/");
+            conn.setUseCaches(!isDynamic);
             conn.setRequestProperty("User-Agent", ua != null ? ua : BROWSER_UA);
             if (referer != null && !referer.isBlank()) conn.setRequestProperty("Referer", referer);
             if (origin != null && !origin.isBlank()) conn.setRequestProperty("Origin", origin);
@@ -131,26 +155,81 @@ public final class HttpSupport {
         throw new IOException("Too many redirects for " + urlStr);
     }
 
+    private static String detectFirewallBlock(String url, byte[] data, String contentType, Map<String, List<String>> headers, int status) {
+        String sample = (data == null || data.length == 0)
+            ? ""
+            : new String(data, 0, Math.min(data.length, 8192), StandardCharsets.UTF_8);
+        String sig = NetworkCompatManager.detectFortiGuardSignature(headers, hostOf(url), sample, contentType);
+        if (sig != null) {
+            return NetworkCompatManager.USER_NETWORK_MESSAGE + " (" + sig + ")";
+        }
+        String cf = NetworkCompatManager.detectBotProtection(headers, hostOf(url), sample, status);
+        if (cf != null) {
+            return cf;
+        }
+        return null;
+    }
+
+    private static void logNetError(String url, String category, int httpCode, String message) {
+        NetworkCompatManager nc = networkCompat;
+        if (nc != null && nc.isDiagnosticsEnabled()) {
+            nc.recordRuntimeEvent(hostOf(url), category, httpCode, message);
+        }
+    }
+
     public static byte[] httpGetBytes(String url, String ua, String referer, String origin, Duration timeout)
             throws IOException {
-        HttpURLConnection conn = openFollowingRedirects(url, "GET", ua, referer, origin, null, timeout);
-        boolean err = false;
-        try {
-            int status = conn.getResponseCode();
-            try (InputStream stream = status >= 400 ? conn.getErrorStream() : conn.getInputStream()) {
-                byte[] data = stream != null ? readAll(stream) : new byte[0];
-                if (status >= 400) {
-                    err = true;
-                    throw new IOException("HTTP " + status + " from " + url);
+        boolean allowRetry = timeout.toMillis() >= 5000L;
+        int maxAttempts = allowRetry ? 2 : 1;
+        IOException last = null;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            Duration attemptTimeout = (allowRetry && attempt == 1)
+                ? Duration.ofMillis(Math.min(timeout.toMillis(), 4500L))
+                : timeout;
+            HttpURLConnection conn = null;
+            boolean err = false;
+            try {
+                conn = openFollowingRedirects(url, "GET", ua, referer, origin, null, attemptTimeout);
+                int status = conn.getResponseCode();
+                try (InputStream stream = status >= 400 ? conn.getErrorStream() : conn.getInputStream()) {
+                    byte[] data = stream != null ? readAll(stream) : new byte[0];
+                    String blocked = detectFirewallBlock(url, data, conn.getContentType(), conn.getHeaderFields(), status);
+                    if (blocked != null) {
+                        err = true;
+                        String bcat = blocked.toLowerCase(Locale.ROOT).contains("cloudflare") ? "CLOUDFLARE_BOT" : "POSSIBLE_FILTERING";
+                        logNetError(url, bcat, status, blocked);
+                        throw new IOException(blocked);
+                    }
+                    if (status >= 400) {
+                        err = true;
+                        String cat = status == 407 ? "PROXY_ERROR" : (status >= 500 ? "PROVIDER_DOWN" : "HTTP_ERROR");
+                        String safeUrl = NetworkCompatManager.sanitizeUrlForLog(url);
+                        logNetError(url, cat, status, "HTTP " + status + " from " + hostOf(url));
+                        throw new IOException("HTTP " + status + " from " + safeUrl);
+                    }
+                    return data;
                 }
-                return data;
+            } catch (IOException e) {
+                err = true;
+                last = e;
+                String em = e.getMessage() == null ? "" : e.getMessage().toLowerCase(Locale.ROOT);
+                boolean transientNet = e instanceof java.net.SocketTimeoutException
+                    || e instanceof java.net.ConnectException
+                    || em.contains("timed out");
+                if (attempt >= maxAttempts || !transientNet || em.contains("fortiguard")) {
+                    if (!em.contains("fortiguard") && !em.startsWith("http ")) {
+                        String cat = e instanceof java.net.UnknownHostException ? "DNS_FAILURE"
+                            : (e instanceof javax.net.ssl.SSLException ? "TLS_ERROR"
+                                : (transientNet ? "TIMEOUT" : "API_FAILURE"));
+                        logNetError(url, cat, 0, e.getMessage());
+                    }
+                    throw e;
+                }
+            } finally {
+                if (err && conn != null) conn.disconnect();
             }
-        } catch (IOException e) {
-            err = true;
-            throw e;
-        } finally {
-            if (err) conn.disconnect();
         }
+        throw last != null ? last : new IOException("Network error contacting " + url);
     }
 
     public static String httpGetText(String url, String ua, String referer, String origin, Duration timeout)
@@ -176,7 +255,7 @@ public final class HttpSupport {
                 }
                 if (status >= 400) {
                     err = true;
-                    throw new IOException("HTTP " + status + " from " + url);
+                    throw new IOException("HTTP " + status + " from " + NetworkCompatManager.sanitizeUrlForLog(url));
                 }
                 try (InputStream in = conn.getInputStream()) {
                     if (in != null) {
@@ -206,6 +285,124 @@ public final class HttpSupport {
         throw new IOException("Failed to probe segment " + url);
     }
 
+    /**
+     * Lightweight non-destructive probe verifying a manga/manhwa/manhua page image URL actually returns image bytes
+     * (and not a 403/5xx/HTML block page/captive portal).
+     */
+    public static int httpProbeImage(String url, String ua, String referer, String origin, Duration timeout)
+            throws IOException {
+        String[] ranges = { "bytes=0-63", null };
+        for (int attempt = 0; attempt < ranges.length; attempt++) {
+            String range = ranges[attempt];
+            HttpURLConnection conn = openFollowingRedirects(url, "GET", ua, referer, origin, range, timeout);
+            boolean err = false;
+            try {
+                int status = conn.getResponseCode();
+                String ct = conn.getContentType() == null ? "" : conn.getContentType().toLowerCase(Locale.ROOT);
+                if (attempt == 0 && (status == 405 || status == 416 || status == 501)) {
+                    err = true;
+                    continue;
+                }
+                if (status >= 400 || ct.contains("text/html") || ct.contains("application/xhtml")) {
+                    byte[] sample = new byte[0];
+                    try (InputStream s = status >= 400 ? conn.getErrorStream() : conn.getInputStream()) {
+                        if (s != null) {
+                            byte[] buf = new byte[4096];
+                            int off = 0;
+                            while (off < buf.length) {
+                                int r = s.read(buf, off, buf.length - off);
+                                if (r < 0) break;
+                                off += r;
+                            }
+                            sample = Arrays.copyOf(buf, off);
+                        }
+                    } catch (IOException ignored) {}
+                    String blocked = detectFirewallBlock(url, sample, ct, conn.getHeaderFields(), status);
+                    err = true;
+                    if (blocked != null) throw new IOException(blocked);
+                    if (status >= 400) throw new IOException("HTTP " + status + " from " + NetworkCompatManager.sanitizeUrlForLog(url));
+                    throw new IOException("Unsupported format: received HTML instead of image from " + hostOf(url));
+                }
+                byte[] magic = new byte[16];
+                int readN = 0;
+                try (InputStream in = conn.getInputStream()) {
+                    if (in != null) {
+                        while (readN < magic.length) {
+                            int r = in.read(magic, readN, magic.length - readN);
+                            if (r < 0) break;
+                            readN += r;
+                        }
+                        if (range == null) err = true;
+                    }
+                }
+                if (readN == 0) {
+                    err = true;
+                    throw new IOException("Empty image response from " + hostOf(url));
+                }
+                boolean looksImgMime = ct.startsWith("image/") || ct.contains("octet-stream") || ct.isEmpty();
+                boolean looksImgMagic = hasImageMagic(magic, readN);
+                if (!looksImgMime && !looksImgMagic) {
+                    err = true;
+                    throw new IOException("Unsupported format: unexpected content type " + ct + " from " + hostOf(url));
+                }
+                if (readN >= 5 && magic[0] == '<' && (magic[1] == '!' || magic[1] == 'h' || magic[1] == 'H')) {
+                    err = true;
+                    throw new IOException("Unsupported format: received HTML instead of image from " + hostOf(url));
+                }
+                markHostHealthy(url);
+                return status;
+            } catch (IOException e) {
+                err = true;
+                throw e;
+            } finally {
+                if (err) conn.disconnect();
+            }
+        }
+        throw new IOException("Failed to probe image " + url);
+    }
+
+    /**
+     * Lightweight subtitle availability check (confirms VTT/SRT URL responds cleanly without HTML block pages).
+     */
+    public static boolean httpProbeSubtitle(String url, String ua, String referer, String origin, Duration timeout) {
+        HttpURLConnection conn = null;
+        try {
+            conn = openFollowingRedirects(url, "GET", ua, referer, origin, "bytes=0-255", timeout);
+            int status = conn.getResponseCode();
+            if (status >= 400) return false;
+            String ct = conn.getContentType() == null ? "" : conn.getContentType().toLowerCase(Locale.ROOT);
+            if (ct.contains("text/html") || ct.contains("application/xhtml")) return false;
+            try (InputStream in = conn.getInputStream()) {
+                if (in == null) return false;
+                byte[] buf = new byte[256];
+                int n = in.read(buf);
+                if (n <= 0) return false;
+                String head = new String(buf, 0, n, StandardCharsets.UTF_8).toLowerCase(Locale.ROOT);
+                return !head.contains("fortiguard") && !head.contains("<!doctype html") && !head.contains("<html");
+            }
+        } catch (IOException e) {
+            return false;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private static boolean hasImageMagic(byte[] b, int len) {
+        if (len < 4) return false;
+        // JPEG
+        if ((b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF) return true;
+        // PNG
+        if ((b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G') return true;
+        // GIF
+        if (b[0] == 'G' && b[1] == 'I' && b[2] == 'F') return true;
+        // WEBP (RIFF....WEBP)
+        if (len >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
+                && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') return true;
+        // AVIF / HEIF (ftyp)
+        if (len >= 8 && b[4] == 'f' && b[5] == 't' && b[6] == 'y' && b[7] == 'p') return true;
+        return false;
+    }
+
     public record HttpResponseData(int status, String body) {}
 
     public static HttpResponseData httpRequest(
@@ -216,7 +413,7 @@ public final class HttpSupport {
             Duration timeout
     ) throws IOException {
         int ms = (int) Math.max(3000, timeout.toMillis());
-        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        HttpURLConnection conn = openConnection(new URL(url));
         conn.setRequestMethod(method);
         conn.setConnectTimeout(Math.min(7000, ms));
         conn.setReadTimeout(ms);
@@ -252,7 +449,7 @@ public final class HttpSupport {
                 try { Thread.sleep(250); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
             }
             int ms = (int) Math.max(3000, timeout.toMillis());
-            HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+            HttpURLConnection conn = openConnection(new URL(url));
             conn.setRequestMethod("POST");
             conn.setDoOutput(true);
             conn.setConnectTimeout(ms);
@@ -308,11 +505,19 @@ public final class HttpSupport {
     }
 
     public static void markHostUnhealthy(String urlOrHost) {
+        markHostUnhealthy(urlOrHost, 45_000L);
+    }
+
+    public static void markHostUnhealthy(String urlOrHost, long ttlMs) {
         if (urlOrHost == null || urlOrHost.isBlank()) return;
         String host = extractHost(urlOrHost);
         if (!host.isEmpty()) {
-            UNHEALTHY_HOSTS.put(host, System.currentTimeMillis() + 2 * 60_000L);
+            UNHEALTHY_HOSTS.put(host, System.currentTimeMillis() + Math.max(10_000L, ttlMs));
         }
+    }
+
+    public static void clearUnhealthyHosts() {
+        UNHEALTHY_HOSTS.clear();
     }
 
     public static void markHostHealthy(String urlOrHost) {
@@ -380,7 +585,7 @@ public final class HttpSupport {
             ctx.sendBytes(200, "application/vnd.apple.mpegurl; charset=utf-8", rewritten.getBytes(StandardCharsets.UTF_8));
         } catch (Exception e) {
             markHostUnhealthy(target.url());
-            sendJson(ctx, 502, Map.of("error", "Failed to fetch playlist: " + e.getMessage()));
+            sendJson(ctx, 502, Map.of("error", "Failed to fetch playlist: " + NetworkCompatManager.sanitizeTextForLog(e.getMessage())));
         }
     }
 
@@ -462,7 +667,7 @@ public final class HttpSupport {
             closeUpstream = true;
             if (!streamingStarted) {
                 if (!target.vtt()) markHostUnhealthy(target.url());
-                sendJson(ctx, 502, Map.of("error", "Asset proxy error: " + e.getMessage()));
+                sendJson(ctx, 502, Map.of("error", "Asset proxy error: " + NetworkCompatManager.sanitizeTextForLog(e.getMessage())));
             }
         } finally {
             if (conn != null && closeUpstream) conn.disconnect();
@@ -507,7 +712,24 @@ public final class HttpSupport {
             ctx.setHeader("Cache-Control", "public, max-age=3600");
             long len = conn.getContentLengthLong();
             try (InputStream in = status >= 400 ? conn.getErrorStream() : conn.getInputStream()) {
-                if (status >= 400) closeUpstream = true;
+                if (status >= 400 || (ct != null && ct.toLowerCase(Locale.ROOT).contains("text/html"))) {
+                    closeUpstream = true;
+                    byte[] errData = in != null ? readAll(in) : new byte[0];
+                    String blocked = detectFirewallBlock(rawUrl, errData, finalCt, conn.getHeaderFields(), status);
+                    if (blocked != null) {
+                        logNetError(rawUrl, blocked.toLowerCase(Locale.ROOT).contains("cloudflare") ? "CLOUDFLARE_BOT" : "POSSIBLE_FILTERING", status, blocked);
+                        sendJson(ctx, 502, Map.of("error", blocked));
+                        return;
+                    }
+                    if (status >= 400) {
+                        if (status >= 500 || status == 403) markHostUnhealthy(rawUrl, 30_000L);
+                        logNetError(rawUrl, status >= 500 ? "PROVIDER_DOWN" : "HTTP_ERROR", status, "HTTP " + status + " image from " + host);
+                        sendJson(ctx, status, Map.of("error", "HTTP " + status + " from " + host));
+                        return;
+                    }
+                    sendJson(ctx, 502, Map.of("error", "Unsupported format: received HTML instead of image from " + host));
+                    return;
+                }
                 if (in == null) {
                     ctx.sendEmpty(status);
                 } else if (status == 200 && len > 0 && len <= 1_500_000L) {
@@ -520,7 +742,7 @@ public final class HttpSupport {
             }
         } catch (Exception e) {
             closeUpstream = true;
-            sendJson(ctx, 502, Map.of("error", "Manga image fetch failed: " + e.getMessage()));
+            sendJson(ctx, 502, Map.of("error", "Manga image fetch failed: " + NetworkCompatManager.sanitizeTextForLog(e.getMessage())));
         } finally {
             if (conn != null && closeUpstream) conn.disconnect();
         }
@@ -630,6 +852,7 @@ public final class HttpSupport {
         if (lower.endsWith(".json")) return "application/json; charset=utf-8";
         if (lower.endsWith(".svg")) return "image/svg+xml";
         if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".gif")) return "image/gif";
         if (lower.endsWith(".webp")) return "image/webp";
         if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
         if (lower.endsWith(".vtt")) return "text/vtt; charset=utf-8";

@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $JdkBin = "C:\Users\Naive\.gemini\antigravity\scratch\android-toolchain\jdk\jdk-21.0.13.1+2\bin"
 $Javac = if (Get-Command javac -ErrorAction SilentlyContinue) { "javac" } else { Join-Path $JdkBin "javac.exe" }
@@ -13,7 +13,7 @@ New-Item -ItemType Directory -Force -Path (Join-Path $Root "out") | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Compilation failed." }
 
 $Port = if ($env:PORT) { $env:PORT } else { "4862" }
-Write-Host "Starting Psi (ψ) // ani-cli Web at http://127.0.0.1:$Port"
+Write-Host "Starting Phi (φ) // ani-cli Web at http://127.0.0.1:$Port"
 Push-Location $Root
 try {
     & $Java -cp (Join-Path $Root "out") AniCliWebServer $Port

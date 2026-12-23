@@ -7,5 +7,5 @@
         <item name="android:navigationBarColor">@color/psi_bg</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
     </style>
-    <color name="psi_bg">#140f0a</color>
+    <color name="psi_bg">#000000</color>
 </resources>

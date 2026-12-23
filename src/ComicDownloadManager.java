@@ -1,0 +1,1023 @@
+import java.io.*;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.time.Duration;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
+import java.util.regex.Pattern;
+
+/**
+ * Background manhwa/manga/manhua chapter downloader supporting:
+ *  - Multiple storage volumes (Internal App Storage & removable SD Card on Android)
+ *  - Multi-source chapters (Atsu, WeebCentral, MangaPill, MangaDex)
+ *  - Pause / Resume / Cancel / Retry Failed queue controls
+ *  - Wi-Fi-only gating and low-priority thread pool so reading & browsing remain lag-free
+ *  - Local cover caching and zero-latency offline page serving
+ *
+ * Compatible with Desktop JDK 21 and Android API 26+ (no Path.of, readString, readAllBytes).
+ */
+public final class ComicDownloadManager {
+    public record StorageVolume(String id, String label, Path rootDir, boolean removable, long freeBytes, long totalBytes) {}
+
+    public interface StorageProvider {
+        List<StorageVolume> getVolumes();
+    }
+
+    private static final long MIN_FREE_BYTES = 5L * 1024L * 1024L;
+    private static final Pattern SAFE_SLUG = Pattern.compile("[^a-z0-9_-]+");
+
+    private final Path projectRoot;
+    private final Path settingsFile;
+    private final StorageProvider storageProvider;
+    private final BooleanSupplier wifiChecker;
+    private final AtsuClient atsu;
+    private final WeebCentralClient weebCentral;
+    private final MangaPillClient mangaPill;
+    private final MangaDexClient mangaDex;
+
+    private final ExecutorService chapterPool;
+    private final ExecutorService pagePool;
+    private final Map<String, Map<String, Object>> seriesMeta = new ConcurrentHashMap<>();
+    private final Map<String, Map<String, Object>> chapters = new ConcurrentHashMap<>();
+    private final ConcurrentLinkedQueue<String> queue = new ConcurrentLinkedQueue<>();
+    private final Set<String> queuedOrActive = ConcurrentHashMap.newKeySet();
+    private final Set<String> cancelledIds = ConcurrentHashMap.newKeySet();
+
+    private volatile boolean queuePaused = false;
+    private volatile boolean wifiOnly = false;
+    private volatile String defaultStorageId = "internal";
+    private volatile boolean running = true;
+    private final AtomicInteger activeWorkers = new AtomicInteger(0);
+    private final Thread dispatcherThread;
+
+    public ComicDownloadManager(
+            Path projectRoot,
+            StorageProvider storageProvider,
+            BooleanSupplier wifiChecker,
+            AtsuClient atsu,
+            WeebCentralClient weebCentral,
+            MangaPillClient mangaPill,
+            MangaDexClient mangaDex
+    ) throws IOException {
+        this.projectRoot = projectRoot;
+        this.settingsFile = projectRoot.resolve("data").resolve("comic_downloads_cfg.json");
+        this.storageProvider = storageProvider != null ? storageProvider : () -> defaultDesktopVolumes(projectRoot);
+        this.wifiChecker = wifiChecker != null ? wifiChecker : () -> true;
+        this.atsu = atsu;
+        this.weebCentral = weebCentral;
+        this.mangaPill = mangaPill;
+        this.mangaDex = mangaDex;
+
+        this.chapterPool = Executors.newFixedThreadPool(2, r -> {
+            Thread t = new Thread(r, "psi-comic-dl-ch");
+            t.setDaemon(true);
+            t.setPriority(Math.max(Thread.MIN_PRIORITY, Thread.NORM_PRIORITY - 2));
+            return t;
+        });
+        this.pagePool = Executors.newFixedThreadPool(4, r -> {
+            Thread t = new Thread(r, "psi-comic-dl-pg");
+            t.setDaemon(true);
+            t.setPriority(Math.max(Thread.MIN_PRIORITY, Thread.NORM_PRIORITY - 2));
+            return t;
+        });
+
+        loadSettings();
+        loadAllIndexes();
+
+        this.dispatcherThread = new Thread(this::dispatchLoop, "psi-comic-dl-dispatch");
+        this.dispatcherThread.setDaemon(true);
+        this.dispatcherThread.start();
+    }
+
+    public static List<StorageVolume> defaultDesktopVolumes(Path projectRoot) {
+        Path internal = projectRoot.resolve("data").resolve("manga_downloads");
+        try { Files.createDirectories(internal); } catch (IOException ignored) {}
+        File f = internal.toFile();
+        return List.of(new StorageVolume("internal", "Internal Storage", internal, false, f.getUsableSpace(), f.getTotalSpace()));
+    }
+
+    private void loadSettings() {
+        try {
+            if (!Files.isRegularFile(settingsFile)) return;
+            Map<String, Object> m = Json.asMap(Json.parse(HttpSupport.readUtf8(settingsFile)));
+            this.wifiOnly = Json.boolVal(m.get("wifiOnly"), false);
+            String st = Json.str(m, "defaultStorageId");
+            if (!st.isEmpty()) this.defaultStorageId = st;
+        } catch (Exception ignored) {}
+    }
+
+    private synchronized void saveSettings() {
+        try {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("wifiOnly", wifiOnly);
+            m.put("defaultStorageId", defaultStorageId);
+            HttpSupport.writeUtf8(settingsFile, Json.stringify(m));
+        } catch (IOException ignored) {}
+    }
+
+    public List<Map<String, Object>> getStorageInfo() {
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (StorageVolume v : storageProvider.getVolumes()) {
+            try { Files.createDirectories(v.rootDir()); } catch (IOException ignored) {}
+            File f = v.rootDir().toFile();
+            long free = v.freeBytes() > 0 ? v.freeBytes() : f.getUsableSpace();
+            long total = v.totalBytes() > 0 ? v.totalBytes() : f.getTotalSpace();
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", v.id());
+            m.put("label", v.label());
+            m.put("removable", v.removable());
+            m.put("freeBytes", Math.max(0L, free));
+            m.put("totalBytes", Math.max(0L, total));
+            m.put("usedByComics", computeRootComicBytes(v.id()));
+            m.put("available", Files.isDirectory(v.rootDir()) && f.canWrite());
+            list.add(m);
+        }
+        return list;
+    }
+
+    private StorageVolume resolveVolume(String requestedId) {
+        List<StorageVolume> vols = storageProvider.getVolumes();
+        if (vols.isEmpty()) {
+            return defaultDesktopVolumes(projectRoot).get(0);
+        }
+        String want = (requestedId != null && !requestedId.isBlank()) ? requestedId.trim() : defaultStorageId;
+        for (StorageVolume v : vols) {
+            if (v.id().equalsIgnoreCase(want)) return v;
+        }
+        return vols.get(0);
+    }
+
+    private StorageVolume findVolumeExact(String id) {
+        for (StorageVolume v : storageProvider.getVolumes()) {
+            if (v.id().equalsIgnoreCase(id)) return v;
+        }
+        return null;
+    }
+
+    private synchronized void loadAllIndexes() {
+        seriesMeta.clear();
+        chapters.clear();
+        for (StorageVolume v : storageProvider.getVolumes()) {
+            Path idx = v.rootDir().resolve("index.json");
+            if (!Files.isRegularFile(idx)) continue;
+            try {
+                Map<String, Object> data = Json.asMap(Json.parse(HttpSupport.readUtf8(idx)));
+                for (Object sObj : Json.asList(data.get("series"))) {
+                    Map<String, Object> sm = new LinkedHashMap<>(Json.asMap(sObj));
+                    String sk = Json.str(sm, "seriesKey");
+                    if (!sk.isEmpty()) {
+                        sm.put("storageId", v.id());
+                        seriesMeta.putIfAbsent(sk, sm);
+                    }
+                }
+                for (Object cObj : Json.asList(data.get("chapters"))) {
+                    Map<String, Object> cm = new ConcurrentHashMap<>(Json.asMap(cObj));
+                    String id = Json.str(cm, "id");
+                    if (id.isEmpty()) continue;
+                    cm.put("storageId", v.id());
+                    String st = Json.str(cm, "status");
+                    if ("downloading".equals(st) || "queued".equals(st)) {
+                        cm.put("status", "paused");
+                        cm.put("error", "Paused when app closed — tap Resume to continue");
+                    }
+                    chapters.put(id, cm);
+                }
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private synchronized void persistRootIndex(String storageId) {
+        StorageVolume vol = findVolumeExact(storageId);
+        if (vol == null) return;
+        try {
+            Files.createDirectories(vol.rootDir());
+            List<Map<String, Object>> rootSeries = new ArrayList<>();
+            Set<String> seenSeries = new HashSet<>();
+            List<Map<String, Object>> rootChs = new ArrayList<>();
+            for (Map<String, Object> cm : chapters.values()) {
+                if (!storageId.equals(Json.str(cm, "storageId"))) continue;
+                rootChs.add(new LinkedHashMap<>(cm));
+                String sk = Json.str(cm, "seriesKey");
+                if (!sk.isEmpty() && seenSeries.add(sk)) {
+                    Map<String, Object> sm = seriesMeta.get(sk);
+                    if (sm != null) rootSeries.add(new LinkedHashMap<>(sm));
+                }
+            }
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("series", rootSeries);
+            payload.put("chapters", rootChs);
+            HttpSupport.writeUtf8(vol.rootDir().resolve("index.json"), Json.stringify(payload));
+        } catch (IOException ignored) {}
+    }
+
+    private void persistAllIndexes() {
+        for (StorageVolume v : storageProvider.getVolumes()) {
+            persistRootIndex(v.id());
+        }
+    }
+
+    public boolean isWifiConnected() {
+        try { return wifiChecker.getAsBoolean(); }
+        catch (Exception e) { return true; }
+    }
+
+    public Map<String, Object> getStatusSummary() {
+        Map<String, List<Map<String, Object>>> bySeries = new LinkedHashMap<>();
+        long totalBytes = 0L;
+        int activeCount = 0;
+        int queuedCount = 0;
+        int failedCount = 0;
+        int pausedCount = 0;
+        int completedCount = 0;
+
+        List<Map<String, Object>> allJobs = new ArrayList<>();
+        for (Map<String, Object> cm : chapters.values()) {
+            Map<String, Object> copy = new LinkedHashMap<>(cm);
+            allJobs.add(copy);
+            String st = Json.str(copy, "status");
+            totalBytes += Json.numLong(copy.get("bytes"), 0L);
+            if ("downloading".equals(st)) activeCount++;
+            else if ("queued".equals(st) || "waiting_wifi".equals(st)) queuedCount++;
+            else if ("failed".equals(st)) failedCount++;
+            else if ("paused".equals(st)) pausedCount++;
+            else if ("completed".equals(st)) completedCount++;
+
+            String sk = Json.str(copy, "seriesKey");
+            bySeries.computeIfAbsent(sk, k -> new ArrayList<>()).add(copy);
+        }
+
+        List<Map<String, Object>> seriesList = new ArrayList<>();
+        for (Map.Entry<String, List<Map<String, Object>>> entry : bySeries.entrySet()) {
+            String sk = entry.getKey();
+            List<Map<String, Object>> chList = entry.getValue();
+            chList.sort((a, b) -> Double.compare(parseChNum(Json.str(a, "chapter")), parseChNum(Json.str(b, "chapter"))));
+            Map<String, Object> sm = new LinkedHashMap<>(seriesMeta.getOrDefault(sk, Map.of()));
+            long sBytes = 0L;
+            int doneCnt = 0;
+            int downCnt = 0;
+            int qCnt = 0;
+            int failCnt = 0;
+            int pCnt = 0;
+            Set<String> storageIds = new LinkedHashSet<>();
+            for (Map<String, Object> c : chList) {
+                sBytes += Json.numLong(c.get("bytes"), 0L);
+                String st = Json.str(c, "status");
+                if ("completed".equals(st)) doneCnt++;
+                else if ("downloading".equals(st)) downCnt++;
+                else if ("queued".equals(st) || "waiting_wifi".equals(st)) qCnt++;
+                else if ("failed".equals(st)) failCnt++;
+                else if ("paused".equals(st)) pCnt++;
+                storageIds.add(Json.str(c, "storageId"));
+            }
+            sm.put("seriesKey", sk);
+            sm.put("chapterCount", chList.size());
+            sm.put("completedCount", doneCnt);
+            sm.put("downloadingCount", downCnt);
+            sm.put("queuedCount", qCnt);
+            sm.put("failedCount", failCnt);
+            sm.put("pausedCount", pCnt);
+            sm.put("totalBytes", sBytes);
+            sm.put("storageIds", new ArrayList<>(storageIds));
+            sm.put("storageId", storageIds.isEmpty() ? defaultStorageId : storageIds.iterator().next());
+            sm.put("chapters", chList);
+            seriesList.add(sm);
+        }
+        seriesList.sort((a, b) -> Long.compare(
+            Json.numLong(b.get("updatedAt"), 0L),
+            Json.numLong(a.get("updatedAt"), 0L)
+        ));
+
+        allJobs.sort((a, b) -> Long.compare(
+            Json.numLong(b.get("createdAt"), 0L),
+            Json.numLong(a.get("createdAt"), 0L)
+        ));
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("queuePaused", queuePaused);
+        out.put("wifiOnly", wifiOnly);
+        out.put("isWifi", isWifiConnected());
+        out.put("defaultStorageId", resolveVolume(defaultStorageId).id());
+        out.put("activeCount", activeCount);
+        out.put("queuedCount", queuedCount);
+        out.put("failedCount", failedCount);
+        out.put("pausedCount", pausedCount);
+        out.put("completedCount", completedCount);
+        out.put("totalBytes", totalBytes);
+        out.put("storage", getStorageInfo());
+        out.put("series", seriesList);
+        out.put("jobs", allJobs);
+        return out;
+    }
+
+    public Map<String, Object> getOfflineChapterPages(String chapterId) {
+        if (chapterId == null || chapterId.isBlank()) return null;
+        for (Map<String, Object> cm : chapters.values()) {
+            if (!"completed".equals(Json.str(cm, "status"))) continue;
+            if (!chapterId.equals(Json.str(cm, "chapterId")) && !chapterId.equals(Json.str(cm, "id"))) continue;
+            String storageId = Json.str(cm, "storageId");
+            String seriesSlug = Json.str(cm, "seriesSlug");
+            String chSlug = Json.str(cm, "chapterSlug");
+            StorageVolume vol = findVolumeExact(storageId);
+            if (vol == null) continue;
+            Path chDir = vol.rootDir().resolve(seriesSlug).resolve(chSlug);
+            if (!Files.isDirectory(chDir)) continue;
+            @SuppressWarnings("unchecked")
+            List<String> files = new ArrayList<>();
+            for (Object fObj : Json.asList(cm.get("pageFiles"))) {
+                String fn = Json.str(fObj);
+                if (!fn.isEmpty() && Files.isRegularFile(chDir.resolve(fn))) {
+                    files.add("/api/manga-downloads/file/" + storageId + "/" + seriesSlug + "/" + chSlug + "/" + fn);
+                }
+            }
+            if (files.isEmpty()) continue;
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("chapterId", Json.str(cm, "chapterId"));
+            out.put("source", Json.str(cm, "source"));
+            out.put("offline", true);
+            out.put("storageId", storageId);
+            out.put("pageCount", files.size());
+            out.put("pages", files);
+            return out;
+        }
+        return null;
+    }
+
+    public Map<String, Object> enqueue(Map<String, Object> req) {
+        String title = Json.str(req, "title").trim();
+        String source = Json.str(req, "source").trim().toLowerCase(Locale.ROOT);
+        if (source.isEmpty()) source = "atsu";
+        String mediaType = Json.str(req, "mediaType").trim().toLowerCase(Locale.ROOT);
+        if (mediaType.isEmpty()) mediaType = "manhwa";
+        String mangadexId = Json.str(req, "mangadexId").trim();
+        String seriesKey = Json.str(req, "seriesKey").trim();
+        if (seriesKey.isEmpty()) seriesKey = mediaType + ":" + (!mangadexId.isEmpty() ? mangadexId : sanitizeSlug(title));
+        String coverUrl = Json.str(req, "coverUrl").trim();
+        String coverDirect = resolveDirectCoverUrl(coverUrl);
+        boolean dataSaver = Json.boolVal(req.get("dataSaver"), false);
+        boolean force = Json.boolVal(req.get("force"), false);
+
+        if (req.containsKey("wifiOnly")) {
+            this.wifiOnly = Json.boolVal(req.get("wifiOnly"), this.wifiOnly);
+        }
+        String reqStorageId = Json.str(req, "storageId").trim();
+        StorageVolume vol = resolveVolume(reqStorageId);
+        if (!reqStorageId.isEmpty()) {
+            this.defaultStorageId = vol.id();
+        }
+        saveSettings();
+
+        if (title.isEmpty()) throw new IllegalArgumentException("Missing series title");
+        long free = vol.rootDir().toFile().getUsableSpace();
+        if (free > 0 && free < MIN_FREE_BYTES) {
+            throw new IllegalStateException("Not enough free space on " + vol.label() + " (< 5 MB free).");
+        }
+
+        List<Object> reqChapters = Json.asList(req.get("chapters"));
+        if (reqChapters.isEmpty()) {
+            throw new IllegalArgumentException("No chapters selected to download");
+        }
+
+        String seriesSlug = sanitizeSlug(seriesKey + "_" + title);
+        if (seriesSlug.length() > 72) seriesSlug = seriesSlug.substring(0, 72);
+        Path seriesDir = vol.rootDir().resolve(seriesSlug);
+        try { Files.createDirectories(seriesDir); } catch (IOException ignored) {}
+
+        // Cache local cover asynchronously so Offline tab renders instantaneously with no internet
+        String localCoverUrl = "";
+        Map<String, Object> existingMeta = seriesMeta.get(seriesKey);
+        if (existingMeta != null) localCoverUrl = Json.str(existingMeta, "localCoverUrl");
+        final String fCoverDirect = coverDirect;
+        final String fSeriesKey = seriesKey;
+        final String fSeriesSlug = seriesSlug;
+        final StorageVolume fVol = vol;
+
+        Map<String, Object> sm = new LinkedHashMap<>(existingMeta != null ? existingMeta : Map.of());
+        sm.put("seriesKey", seriesKey);
+        sm.put("mangadexId", mangadexId);
+        sm.put("title", title);
+        sm.put("mediaType", mediaType);
+        sm.put("source", source);
+        sm.put("seriesSlug", seriesSlug);
+        sm.put("storageId", vol.id());
+        if (!localCoverUrl.isEmpty()) sm.put("localCoverUrl", localCoverUrl);
+        if (!coverUrl.isEmpty()) sm.put("coverUrl", coverUrl);
+        sm.put("updatedAt", System.currentTimeMillis());
+        seriesMeta.put(seriesKey, sm);
+
+        if (localCoverUrl.isEmpty() && !fCoverDirect.isEmpty()) {
+            pagePool.submit(() -> saveLocalCover(fVol, fSeriesKey, fSeriesSlug, fCoverDirect));
+        }
+
+        int added = 0;
+        int skipped = 0;
+        long now = System.currentTimeMillis();
+        for (Object obj : reqChapters) {
+            Map<String, Object> ch = Json.asMap(obj);
+            String chId = Json.str(ch, "id").trim();
+            if (chId.isEmpty()) continue;
+            String chNum = Json.str(ch, "chapter").trim();
+            String chTitle = Json.str(ch, "title").trim();
+            String group = Json.str(ch, "group").trim();
+            String chSource = Json.str(ch, "source").trim().toLowerCase(Locale.ROOT);
+            if (chSource.isEmpty()) chSource = source;
+            String jobId = sanitizeSlug(chSource + "_" + chId);
+
+            Map<String, Object> prev = chapters.get(jobId);
+            if (prev != null && !force) {
+                String pst = Json.str(prev, "status");
+                if ("completed".equals(pst) || "downloading".equals(pst) || "queued".equals(pst)) {
+                    skipped++;
+                    continue;
+                }
+            }
+
+            String chSlug = sanitizeSlug("ch_" + (chNum.isEmpty() ? "x" : chNum) + "_" + shortTag(chId));
+            Map<String, Object> job = new ConcurrentHashMap<>();
+            job.put("id", jobId);
+            job.put("seriesKey", seriesKey);
+            job.put("seriesTitle", title);
+            job.put("seriesSlug", seriesSlug);
+            job.put("chapterId", chId);
+            job.put("chapter", chNum);
+            job.put("chapterTitle", chTitle);
+            job.put("group", group);
+            job.put("source", chSource);
+            job.put("storageId", vol.id());
+            job.put("chapterSlug", chSlug);
+            job.put("dataSaver", dataSaver);
+            job.put("status", (wifiOnly && !isWifiConnected()) ? "waiting_wifi" : "queued");
+            job.put("donePages", 0);
+            job.put("totalPages", Math.max(0, Json.numInt(ch.get("pages"), 0)));
+            job.put("percent", 0);
+            job.put("bytes", 0L);
+            job.put("pageFiles", new ArrayList<>());
+            job.put("error", "");
+            job.put("createdAt", now + added);
+            chapters.put(jobId, job);
+            cancelledIds.remove(jobId);
+            if (queuedOrActive.add(jobId)) {
+                queue.offer(jobId);
+            }
+            added++;
+        }
+
+        if (added > 0) {
+            queuePaused = false;
+            persistRootIndex(vol.id());
+            synchronized (this) { notifyAll(); }
+        }
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("added", added);
+        res.put("skipped", skipped);
+        res.put("storageId", vol.id());
+        res.put("storageLabel", vol.label());
+        res.put("summary", getStatusSummary());
+        return res;
+    }
+
+    public Map<String, Object> control(Map<String, Object> body) {
+        String action = Json.str(body, "action").trim().toLowerCase(Locale.ROOT);
+        String id = Json.str(body, "id").trim();
+        switch (action) {
+            case "pause" -> {
+                if (!id.isEmpty()) {
+                    Map<String, Object> cm = chapters.get(id);
+                    if (cm != null && ("queued".equals(Json.str(cm, "status")) || "downloading".equals(Json.str(cm, "status")) || "waiting_wifi".equals(Json.str(cm, "status")))) {
+                        cm.put("status", "paused");
+                        cancelledIds.add(id);
+                        queuedOrActive.remove(id);
+                        persistRootIndex(Json.str(cm, "storageId"));
+                    }
+                } else {
+                    queuePaused = true;
+                    for (Map<String, Object> cm : chapters.values()) {
+                        String st = Json.str(cm, "status");
+                        if ("queued".equals(st) || "waiting_wifi".equals(st)) {
+                            cm.put("status", "paused");
+                        }
+                    }
+                    persistAllIndexes();
+                }
+            }
+            case "resume" -> {
+                if (!id.isEmpty()) {
+                    Map<String, Object> cm = chapters.get(id);
+                    if (cm != null && !"completed".equals(Json.str(cm, "status"))) {
+                        cancelledIds.remove(id);
+                        cm.put("status", (wifiOnly && !isWifiConnected()) ? "waiting_wifi" : "queued");
+                        cm.put("error", "");
+                        if (queuedOrActive.add(id)) queue.offer(id);
+                        queuePaused = false;
+                        persistRootIndex(Json.str(cm, "storageId"));
+                    }
+                } else {
+                    queuePaused = false;
+                    for (Map<String, Object> cm : chapters.values()) {
+                        String st = Json.str(cm, "status");
+                        if ("paused".equals(st) || "waiting_wifi".equals(st) || "queued".equals(st)) {
+                            String cid = Json.str(cm, "id");
+                            cancelledIds.remove(cid);
+                            cm.put("status", (wifiOnly && !isWifiConnected()) ? "waiting_wifi" : "queued");
+                            if (queuedOrActive.add(cid)) queue.offer(cid);
+                        }
+                    }
+                    persistAllIndexes();
+                }
+                synchronized (this) { notifyAll(); }
+            }
+            case "retry_failed" -> {
+                for (Map<String, Object> cm : chapters.values()) {
+                    if ("failed".equals(Json.str(cm, "status"))) {
+                        String cid = Json.str(cm, "id");
+                        cancelledIds.remove(cid);
+                        cm.put("status", (wifiOnly && !isWifiConnected()) ? "waiting_wifi" : "queued");
+                        cm.put("error", "");
+                        if (queuedOrActive.add(cid)) queue.offer(cid);
+                    }
+                }
+                queuePaused = false;
+                persistAllIndexes();
+                synchronized (this) { notifyAll(); }
+            }
+            case "cancel" -> {
+                if (!id.isEmpty()) {
+                    cancelledIds.add(id);
+                    queuedOrActive.remove(id);
+                    deleteChapterInternal(id);
+                } else {
+                    for (Map<String, Object> cm : new ArrayList<>(chapters.values())) {
+                        String st = Json.str(cm, "status");
+                        if (!"completed".equals(st)) {
+                            String cid = Json.str(cm, "id");
+                            cancelledIds.add(cid);
+                            queuedOrActive.remove(cid);
+                            deleteChapterInternal(cid);
+                        }
+                    }
+                }
+            }
+            case "set_wifi_only" -> {
+                this.wifiOnly = Json.boolVal(body.get("value"), false);
+                saveSettings();
+                for (Map<String, Object> cm : chapters.values()) {
+                    String st = Json.str(cm, "status");
+                    if (this.wifiOnly && !isWifiConnected() && "queued".equals(st)) {
+                        cm.put("status", "waiting_wifi");
+                    } else if ((!this.wifiOnly || isWifiConnected()) && "waiting_wifi".equals(st)) {
+                        cm.put("status", "queued");
+                        String cid = Json.str(cm, "id");
+                        if (queuedOrActive.add(cid)) queue.offer(cid);
+                    }
+                }
+                synchronized (this) { notifyAll(); }
+            }
+            case "set_storage" -> {
+                String stId = Json.str(body, "value");
+                if (!stId.isEmpty()) {
+                    this.defaultStorageId = resolveVolume(stId).id();
+                    saveSettings();
+                }
+            }
+            default -> throw new IllegalArgumentException("Unknown download control action: " + action);
+        }
+        return getStatusSummary();
+    }
+
+    public boolean delete(String seriesKey, String chapterIdOrJobId) throws IOException {
+        if (chapterIdOrJobId != null && !chapterIdOrJobId.isBlank()) {
+            String targetJob = findJobId(chapterIdOrJobId);
+            if (targetJob == null) return false;
+            return deleteChapterInternal(targetJob);
+        }
+        if (seriesKey != null && !seriesKey.isBlank()) {
+            boolean any = false;
+            Set<String> touchedRoots = new HashSet<>();
+            for (Map<String, Object> cm : new ArrayList<>(chapters.values())) {
+                if (seriesKey.equals(Json.str(cm, "seriesKey"))) {
+                    String cid = Json.str(cm, "id");
+                    cancelledIds.add(cid);
+                    queuedOrActive.remove(cid);
+                    touchedRoots.add(Json.str(cm, "storageId"));
+                    chapters.remove(cid);
+                    deleteChapterFiles(cm);
+                    any = true;
+                }
+            }
+            Map<String, Object> sm = seriesMeta.remove(seriesKey);
+            if (sm != null) {
+                String slug = Json.str(sm, "seriesSlug");
+                for (StorageVolume v : storageProvider.getVolumes()) {
+                    Path sDir = v.rootDir().resolve(slug);
+                    if (Files.isDirectory(sDir)) deleteTree(sDir);
+                    touchedRoots.add(v.id());
+                }
+                any = true;
+            }
+            for (String rid : touchedRoots) persistRootIndex(rid);
+            return any;
+        }
+        return false;
+    }
+
+    private String findJobId(String idOrChId) {
+        if (chapters.containsKey(idOrChId)) return idOrChId;
+        for (Map<String, Object> cm : chapters.values()) {
+            if (idOrChId.equals(Json.str(cm, "chapterId"))) return Json.str(cm, "id");
+        }
+        return null;
+    }
+
+    private boolean deleteChapterInternal(String jobId) {
+        cancelledIds.add(jobId);
+        queuedOrActive.remove(jobId);
+        Map<String, Object> removed = chapters.remove(jobId);
+        if (removed == null) return false;
+        deleteChapterFiles(removed);
+        String storageId = Json.str(removed, "storageId");
+        String seriesKey = Json.str(removed, "seriesKey");
+        boolean hasSiblings = false;
+        for (Map<String, Object> cm : chapters.values()) {
+            if (seriesKey.equals(Json.str(cm, "seriesKey"))) {
+                hasSiblings = true;
+                break;
+            }
+        }
+        if (!hasSiblings) {
+            Map<String, Object> sm = seriesMeta.remove(seriesKey);
+            if (sm != null) {
+                StorageVolume vol = findVolumeExact(storageId);
+                if (vol != null) deleteTree(vol.rootDir().resolve(Json.str(sm, "seriesSlug")));
+            }
+        }
+        persistRootIndex(storageId);
+        return true;
+    }
+
+    private void deleteChapterFiles(Map<String, Object> cm) {
+        StorageVolume vol = findVolumeExact(Json.str(cm, "storageId"));
+        if (vol == null) return;
+        Path dir = vol.rootDir().resolve(Json.str(cm, "seriesSlug")).resolve(Json.str(cm, "chapterSlug"));
+        if (Files.isDirectory(dir)) deleteTree(dir);
+    }
+
+    public void handleFileRequest(MiniHttpServer.HttpContext ctx, String subPath) throws IOException {
+        // Format: <storageId>/<seriesSlug>/<chapterSlugOrCover>/<filename>
+        String[] parts = subPath.split("/");
+        if (parts.length < 3 || parts.length > 4) {
+            HttpSupport.sendJson(ctx, 404, Map.of("error", "Invalid comic download path"));
+            return;
+        }
+        StorageVolume vol = findVolumeExact(parts[0]);
+        if (vol == null) {
+            HttpSupport.sendJson(ctx, 404, Map.of("error", "Storage volume unavailable"));
+            return;
+        }
+        Path base = vol.rootDir().toAbsolutePath().normalize();
+        Path target = base;
+        for (int i = 1; i < parts.length; i++) {
+            target = target.resolve(parts[i]);
+        }
+        target = target.normalize();
+        if (!target.startsWith(base) || !Files.isRegularFile(target)) {
+            HttpSupport.sendJson(ctx, 404, Map.of("error", "Offline page not found"));
+            return;
+        }
+        HttpSupport.addCors(ctx);
+        ctx.setHeader("Cache-Control", "public, max-age=86400");
+        ctx.setHeader("Content-Type", HttpSupport.mimeType(target.getFileName().toString()));
+        long len = Files.size(target);
+        try (InputStream in = new BufferedInputStream(Files.newInputStream(target), 32768)) {
+            ctx.sendStream(200, len, in);
+        }
+    }
+
+    private void dispatchLoop() {
+        while (running) {
+            try {
+                if (queuePaused || activeWorkers.get() >= 2) {
+                    synchronized (this) { wait(350L); }
+                    continue;
+                }
+                if (wifiOnly && !isWifiConnected()) {
+                    for (Map<String, Object> cm : chapters.values()) {
+                        if ("queued".equals(Json.str(cm, "status"))) cm.put("status", "waiting_wifi");
+                    }
+                    synchronized (this) { wait(2000L); }
+                    continue;
+                }
+                String jobId = queue.poll();
+                if (jobId == null) {
+                    // Check if any waiting_wifi items can now run
+                    for (Map<String, Object> cm : chapters.values()) {
+                        if ("waiting_wifi".equals(Json.str(cm, "status")) && (!wifiOnly || isWifiConnected())) {
+                            String cid = Json.str(cm, "id");
+                            cm.put("status", "queued");
+                            if (queuedOrActive.add(cid)) queue.offer(cid);
+                        }
+                    }
+                    if (queue.isEmpty()) {
+                        synchronized (this) { wait(800L); }
+                    }
+                    continue;
+                }
+                Map<String, Object> job = chapters.get(jobId);
+                if (job == null || cancelledIds.contains(jobId) || "completed".equals(Json.str(job, "status"))) {
+                    queuedOrActive.remove(jobId);
+                    continue;
+                }
+                if (queuePaused || "paused".equals(Json.str(job, "status"))) {
+                    queuedOrActive.remove(jobId);
+                    continue;
+                }
+                activeWorkers.incrementAndGet();
+                chapterPool.submit(() -> {
+                    try {
+                        runChapterDownload(jobId, job);
+                    } finally {
+                        activeWorkers.decrementAndGet();
+                        queuedOrActive.remove(jobId);
+                        synchronized (this) { notifyAll(); }
+                    }
+                });
+            } catch (InterruptedException ie) {
+                break;
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    private void runChapterDownload(String jobId, Map<String, Object> job) {
+        String storageId = Json.str(job, "storageId");
+        StorageVolume vol = findVolumeExact(storageId);
+        if (vol == null) {
+            job.put("status", "failed");
+            job.put("error", "Target storage not mounted");
+            return;
+        }
+        Path chDir = vol.rootDir().resolve(Json.str(job, "seriesSlug")).resolve(Json.str(job, "chapterSlug"));
+        try {
+            Files.createDirectories(chDir);
+            job.put("status", "downloading");
+            job.put("error", "");
+
+            String chId = Json.str(job, "chapterId");
+            String source = Json.str(job, "source");
+            boolean dataSaver = Json.boolVal(job.get("dataSaver"), false);
+
+            Map<String, Object> pagesRes = switch (source) {
+                case "weebcentral" -> weebCentral.pages(chId);
+                case "mangapill" -> mangaPill.pages(chId);
+                case "mangadex" -> mangaDex.pages(chId, dataSaver);
+                default -> atsu.pages(chId);
+            };
+            List<Object> rawPages = Json.asList(pagesRes.get("pages"));
+            if (rawPages.isEmpty()) {
+                throw new IOException("Source returned 0 pages for Ch." + Json.str(job, "chapter"));
+            }
+
+            List<String> pageFiles = new ArrayList<>(Collections.nCopies(rawPages.size(), ""));
+            job.put("totalPages", rawPages.size());
+            AtomicInteger done = new AtomicInteger(0);
+            AtomicLong bytes = new AtomicLong(0L);
+            Semaphore pageSem = new Semaphore(3);
+            List<Future<?>> futures = new ArrayList<>(rawPages.size());
+
+            for (int i = 0; i < rawPages.size(); i++) {
+                final int idx = i;
+                final String pageRef = Json.str(rawPages.get(i));
+                futures.add(pagePool.submit(() -> {
+                    pageSem.acquire();
+                    try {
+                        if (cancelledIds.contains(jobId) || queuePaused || (wifiOnly && !isWifiConnected())) {
+                            return null;
+                        }
+                        // Resume shortcut: skip already-downloaded valid page file
+                        String existingFn = findExistingPageFile(chDir, idx + 1);
+                        if (existingFn != null) {
+                            long sz = Files.size(chDir.resolve(existingFn));
+                            if (sz > 512L) {
+                                pageFiles.set(idx, existingFn);
+                                bytes.addAndGet(sz);
+                                int d = done.incrementAndGet();
+                                job.put("donePages", d);
+                                job.put("bytes", bytes.get());
+                                job.put("percent", Math.min(99, (d * 100) / rawPages.size()));
+                                return null;
+                            }
+                        }
+
+                        long free = vol.rootDir().toFile().getUsableSpace();
+                        if (free > 0 && free < MIN_FREE_BYTES) {
+                            throw new IOException("Storage full (< 5 MB left on " + vol.label() + ")");
+                        }
+
+                        String[] targetInfo = resolvePageTarget(pageRef);
+                        DownloadedImage img = fetchImageWithRetry(targetInfo[0], targetInfo[1], targetInfo[2], 2);
+                        String fileName = String.format(Locale.ROOT, "page_%04d.%s", idx + 1, img.ext());
+                        Files.write(chDir.resolve(fileName), img.bytes());
+                        pageFiles.set(idx, fileName);
+                        bytes.addAndGet(img.bytes().length);
+                        int d = done.incrementAndGet();
+                        job.put("donePages", d);
+                        job.put("bytes", bytes.get());
+                        job.put("percent", Math.min(99, (d * 100) / rawPages.size()));
+                    } finally {
+                        pageSem.release();
+                    }
+                    return null;
+                }));
+            }
+
+            try {
+                for (Future<?> f : futures) f.get();
+            } catch (Exception e) {
+                for (Future<?> f : futures) f.cancel(true);
+                throw e;
+            }
+
+            if (cancelledIds.contains(jobId) || queuePaused || (wifiOnly && !isWifiConnected())) {
+                if (chapters.containsKey(jobId)) {
+                    job.put("status", (wifiOnly && !isWifiConnected()) ? "waiting_wifi" : "paused");
+                    persistRootIndex(storageId);
+                }
+                return;
+            }
+
+            List<String> finalFiles = new ArrayList<>();
+            for (String fn : pageFiles) {
+                if (fn != null && !fn.isEmpty()) finalFiles.add(fn);
+            }
+            if (finalFiles.size() != rawPages.size()) {
+                throw new IOException("Incomplete chapter (" + finalFiles.size() + "/" + rawPages.size() + " pages)");
+            }
+
+            job.put("pageFiles", finalFiles);
+            job.put("donePages", finalFiles.size());
+            job.put("bytes", bytes.get());
+            job.put("percent", 100);
+            job.put("status", "completed");
+            job.put("completedAt", System.currentTimeMillis());
+            persistRootIndex(storageId);
+        } catch (Exception e) {
+            if (!chapters.containsKey(jobId)) return;
+            if (cancelledIds.contains(jobId)) {
+                job.put("status", "paused");
+            } else {
+                job.put("status", "failed");
+                String msg = e.getCause() != null && e.getCause().getMessage() != null ? e.getCause().getMessage() : e.getMessage();
+                job.put("error", msg != null ? msg : e.toString());
+            }
+            persistRootIndex(storageId);
+        }
+    }
+
+    private void saveLocalCover(StorageVolume vol, String seriesKey, String seriesSlug, String directUrl) {
+        try {
+            DownloadedImage img = fetchImageWithRetry(directUrl, "", "", 1);
+            Path sDir = vol.rootDir().resolve(seriesSlug);
+            Files.createDirectories(sDir);
+            String fn = "cover." + img.ext();
+            Files.write(sDir.resolve(fn), img.bytes());
+            Map<String, Object> sm = seriesMeta.get(seriesKey);
+            if (sm != null) {
+                sm.put("localCoverUrl", "/api/manga-downloads/file/" + vol.id() + "/" + seriesSlug + "/" + fn);
+                persistRootIndex(vol.id());
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private record DownloadedImage(byte[] bytes, String ext) {}
+
+    private static DownloadedImage fetchImageWithRetry(String url, String referer, String origin, int retries) throws IOException {
+        IOException last = null;
+        for (int i = 0; i <= retries; i++) {
+            HttpURLConnection conn = null;
+            try {
+                String ua = url.contains("atsu.moe") ? HttpSupport.APP_UA : HttpSupport.BROWSER_UA;
+                conn = HttpSupport.openFollowingRedirects(url, "GET", ua, referer, origin, null, Duration.ofSeconds(18));
+                int code = conn.getResponseCode();
+                if (code >= 400) throw new IOException("HTTP " + code + " fetching page");
+                String ct = conn.getContentType();
+                try (InputStream in = conn.getInputStream()) {
+                    byte[] data = in != null ? HttpSupport.readAll(in) : new byte[0];
+                    if (data.length < 200) throw new IOException("Image response too small (" + data.length + " bytes)");
+                    if (ct != null && ct.toLowerCase(Locale.ROOT).contains("text/html")) {
+                        String sample = new String(data, 0, Math.min(data.length, 4096), StandardCharsets.UTF_8);
+                        String fg = NetworkCompatManager.detectFortiGuardSignature(conn.getHeaderFields(), HttpSupport.hostOf(url), sample, ct);
+                        if (fg != null) throw new IOException(fg);
+                        String cf = NetworkCompatManager.detectBotProtection(conn.getHeaderFields(), HttpSupport.hostOf(url), sample, code);
+                        if (cf != null) throw new IOException(cf);
+                        throw new IOException("Unsupported format: received HTML instead of image");
+                    }
+                    return new DownloadedImage(data, guessExt(url, ct));
+                }
+            } catch (IOException e) {
+                last = e;
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }
+        throw last != null ? last : new IOException("Failed to fetch image");
+    }
+
+    private static String[] resolvePageTarget(String pageRef) {
+        if (pageRef.startsWith("/api/proxy/asset?t=")) {
+            String tok = pageRef.substring("/api/proxy/asset?t=".length());
+            int amp = tok.indexOf('&');
+            if (amp >= 0) tok = tok.substring(0, amp);
+            HttpSupport.ProxyTarget pt = HttpSupport.resolveToken(tok);
+            if (pt != null && !pt.url().isBlank()) {
+                return new String[]{ pt.url(), pt.referer(), pt.origin() };
+            }
+        }
+        if (pageRef.startsWith("/api/manga/image?url=")) {
+            String encoded = pageRef.substring("/api/manga/image?url=".length());
+            int amp = encoded.indexOf('&');
+            if (amp >= 0) encoded = encoded.substring(0, amp);
+            return new String[]{ HttpSupport.urlDecode(encoded), "", "" };
+        }
+        return new String[]{ pageRef, "", "" };
+    }
+
+    private static String resolveDirectCoverUrl(String coverUrl) {
+        if (coverUrl == null || coverUrl.isBlank()) return "";
+        if (coverUrl.startsWith("http://") || coverUrl.startsWith("https://")) return coverUrl;
+        String[] resolved = resolvePageTarget(coverUrl);
+        return resolved[0].startsWith("http") ? resolved[0] : "";
+    }
+
+    private static String findExistingPageFile(Path chDir, int oneBasedIdx) {
+        String prefix = String.format(Locale.ROOT, "page_%04d.", oneBasedIdx);
+        for (String ext : new String[]{ "jpg", "webp", "png", "jpeg", "gif" }) {
+            if (Files.isRegularFile(chDir.resolve(prefix + ext))) {
+                return prefix + ext;
+            }
+        }
+        return null;
+    }
+
+    private static String guessExt(String url, String ct) {
+        if (ct != null) {
+            String c = ct.toLowerCase(Locale.ROOT);
+            if (c.contains("webp")) return "webp";
+            if (c.contains("png")) return "png";
+            if (c.contains("gif")) return "gif";
+            if (c.contains("jpeg") || c.contains("jpg")) return "jpg";
+        }
+        String lower = url.toLowerCase(Locale.ROOT);
+        int q = lower.indexOf('?');
+        if (q >= 0) lower = lower.substring(0, q);
+        if (lower.endsWith(".webp")) return "webp";
+        if (lower.endsWith(".png")) return "png";
+        if (lower.endsWith(".gif")) return "gif";
+        return "jpg";
+    }
+
+    private long computeRootComicBytes(String storageId) {
+        long sum = 0L;
+        for (Map<String, Object> cm : chapters.values()) {
+            if (storageId.equals(Json.str(cm, "storageId"))) {
+                sum += Json.numLong(cm.get("bytes"), 0L);
+            }
+        }
+        return sum;
+    }
+
+    private static void deleteTree(Path dir) {
+        if (!Files.exists(dir)) return;
+        try (var walk = Files.walk(dir)) {
+            walk.sorted(Comparator.reverseOrder()).forEach(p -> {
+                try { Files.deleteIfExists(p); } catch (IOException ignored) {}
+            });
+        } catch (IOException ignored) {}
+    }
+
+    private static String sanitizeSlug(String raw) {
+        String s = SAFE_SLUG.matcher(raw == null ? "" : raw.toLowerCase(Locale.ROOT)).replaceAll("_");
+        s = s.replaceAll("^_+|_+$", "");
+        return s.isEmpty() ? "item" : s;
+    }
+
+    private static String shortTag(String raw) {
+        int h = Math.abs((raw == null ? "" : raw).hashCode());
+        return Integer.toString(h, 36);
+    }
+
+    private static double parseChNum(String ch) {
+        try { return Double.parseDouble(ch); }
+        catch (Exception e) { return 0.0; }
+    }
+
+    public void shutdown() {
+        running = false;
+        queuePaused = true;
+        synchronized (this) { notifyAll(); }
+        chapterPool.shutdownNow();
+        pagePool.shutdownNow();
+    }
+}

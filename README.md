@@ -1,10 +1,10 @@
 <div align="center">
-  <img src="https://github.com/user-attachments/assets/13d5d84a-b4df-45d4-85d6-cce14300f634" alt="Psi Logo" width="96" height="96" />
-  <h1>Psi (ψ)</h1>
+  <img src="./public/logo.png" alt="Phi Logo" width="96" height="96" />
+  <h1>Phi (φ)</h1>
   <p><strong>A fast, unified Anime, Manhwa, Manga &amp; Manhua streaming and reading platform for Web and Android.</strong></p>
 
   <p>
-    <a href="./dist/Psi.apk">
+    <a href="./dist/Phi.apk">
       <img src="https://img.shields.io/badge/Download-Android%20APK-ff7722?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK" />
     </a>
     <img src="https://img.shields.io/badge/Java-17%2B-orange?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 17+" />
@@ -27,10 +27,10 @@ https://github.com/user-attachments/assets/79fd9221-5401-4817-8044-63f17d195ece
   </tr>
   <tr>
     <td>
-      <img width="1352" height="632" alt="Psi Yotsuba Dark Theme" src="https://github.com/user-attachments/assets/4a883454-7c09-4c7c-999f-dd15038ec4fb" />
+      <img width="1352" height="632" alt="Phi Yotsuba Dark Theme" src="https://github.com/user-attachments/assets/4a883454-7c09-4c7c-999f-dd15038ec4fb" />
     </td>
     <td>
-      <img width="1352" height="633" alt="Psi Yotsuba Light Theme" src="https://github.com/user-attachments/assets/94d7196e-f61c-49b3-a159-818e74055a99" />
+      <img width="1352" height="633" alt="Phi Yotsuba Light Theme" src="https://github.com/user-attachments/assets/94d7196e-f61c-49b3-a159-818e74055a99" />
     </td>
   </tr>
 </table>
@@ -50,10 +50,10 @@ https://github.com/user-attachments/assets/79fd9221-5401-4817-8044-63f17d195ece
 
 ## Download Android App
 
-- **Direct APK**: [**Download Psi.apk**](./dist/Psi.apk) *(Android 8.0+ / API 26+, self-contained with embedded local server)*
-  1. Download `dist/Psi.apk` onto your Android device.
+- **Direct APK**: [**Download Phi.apk**](./dist/Phi.apk) *(Android 8.0+ / API 26+, self-contained with embedded local server)*
+  1. Download `dist/Phi.apk` onto your Android device.
   2. Open the APK and allow **Install unknown apps** if prompted.
-  3. Launch **Psi** — the local server starts automatically inside the app.
+  3. Launch **Phi** — the local server starts automatically inside the app.
 
 ---
 
@@ -86,18 +86,18 @@ Then open [http://127.0.0.1:4862](http://127.0.0.1:4862) in your browser.
 powershell -ExecutionPolicy Bypass -File .\build-apk.ps1
 ```
 
-The signed package is written to `dist/Psi.apk`.
+The signed package is written to `dist/Phi.apk`.
 
 ---
 
 ## Project Structure
 
 ```text
-Psi/
+Phi/
 ├── src/             # Pure-Java HTTP server, media & metadata clients, download manager
 ├── public/          # Responsive HTML/CSS/JS frontend, Yotsuba themes, hls.min.js
 ├── android/         # Android WebView launcher Activity, adaptive icon, manifest & resources
-├── dist/Psi.apk     # Signed standalone Android APK
+├── dist/Phi.apk     # Signed standalone Android APK
 ├── build-apk.ps1    # Android APK build & signing script
 ├── start.ps1        # Desktop launcher (PowerShell)
 └── start.bat        # Desktop launcher (Batch)

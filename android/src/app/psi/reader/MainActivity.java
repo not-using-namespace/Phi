@@ -2,14 +2,26 @@ package app.psi.reader;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.res.AssetManager;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.ProxyInfo;
 import android.net.Uri;
 import android.net.http.HttpResponseCache;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.os.StatFs;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -26,7 +38,11 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -39,9 +55,17 @@ import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 
 /**
  * Embedded launcher Activity running Psi's local Java server inside the Android app,
@@ -60,6 +84,9 @@ public final class MainActivity extends Activity {
     private volatile boolean webLoaded = false;
     private volatile boolean videoModeActive = false;
     private volatile String serverOriginUrl = "";
+    private volatile int bootRetryCount = 0;
+    private ConnectivityManager.NetworkCallback networkCallback;
+    private volatile String lastTransportKey = "";
     private final Map<String, byte[]> apkAssetCache = new ConcurrentHashMap<>();
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingExportJson = "";
@@ -70,6 +97,17 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void setVideoMode(boolean active) {
             videoModeActive = active;
+            setKeepScreenOn(active);
+        }
+
+        @JavascriptInterface
+        public void setKeepScreenOn(boolean keepOn) {
+            runOnUiThread(() -> {
+                try {
+                    if (keepOn) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                } catch (Throwable ignored) {}
+            });
         }
 
         @JavascriptInterface
@@ -78,8 +116,13 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean isWifiConnected() {
+            return checkWifiConnected();
+        }
+
+        @JavascriptInterface
         public void exportJsonFile(String filename, String jsonContent) {
-            final String safeName = (filename == null || filename.isBlank()) ? "psi-library-backup.json" : filename;
+            final String safeName = (filename == null || filename.isBlank()) ? "phi-library-backup.json" : filename;
             pendingExportJson = jsonContent == null ? "{}" : jsonContent;
             runOnUiThread(() -> {
                 try {
@@ -100,7 +143,6 @@ public final class MainActivity extends Activity {
 
         try {
             installDiskHttpCache();
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
             // Start local HTTP server immediately in parallel with WebView initialization
             ensureServerStarted(true);
@@ -170,13 +212,28 @@ public final class MainActivity extends Activity {
 
                 @Override
                 public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                    if (request != null && request.isForMainFrame() && !serverOriginUrl.isEmpty()) {
+                    if (request != null && request.isForMainFrame() && !serverOriginUrl.isEmpty() && !webLoaded && bootRetryCount < 10) {
+                        int attempt = ++bootRetryCount;
+                        long delayMs = Math.min(1200L, 250L * attempt);
                         view.postDelayed(() -> {
                             if (webView != null && !webLoaded) {
                                 webView.loadUrl(serverOriginUrl);
                             }
-                        }, 300);
+                        }, delayMs);
                     }
+                }
+
+                @Override
+                public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                    try {
+                        if (webView != null && !serverOriginUrl.isEmpty()) {
+                            webLoaded = false;
+                            bootRetryCount = 0;
+                            webView.reload();
+                            return true;
+                        }
+                    } catch (Throwable ignored) {}
+                    return false;
                 }
             });
 
@@ -288,12 +345,13 @@ public final class MainActivity extends Activity {
             else if (lower.endsWith(".css")) { mime = "text/css"; encoding = "utf-8"; }
             else if (lower.endsWith(".js")) { mime = "application/javascript"; encoding = "utf-8"; }
             else if (lower.endsWith(".png")) { mime = "image/png"; }
+            else if (lower.endsWith(".gif")) { mime = "image/gif"; }
             else if (lower.endsWith(".svg")) { mime = "image/svg+xml"; encoding = "utf-8"; }
             else if (lower.endsWith(".json")) { mime = "application/json"; encoding = "utf-8"; }
 
             Map<String, String> headers = new HashMap<>();
             headers.put("Access-Control-Allow-Origin", "*");
-            headers.put("Cache-Control", lower.endsWith(".png") || lower.contains("hls.min.js")
+            headers.put("Cache-Control", lower.endsWith(".png") || lower.endsWith(".gif") || lower.contains("hls.min.js")
                 ? "public, max-age=86400" : "no-store");
 
             return new WebResourceResponse(mime, encoding, 200, "OK", headers, new ByteArrayInputStream(bytes));
@@ -338,7 +396,7 @@ public final class MainActivity extends Activity {
             tv.setTextColor(Color.parseColor("#fff5eb"));
             tv.setTextSize(13f);
             tv.setPadding(40, 80, 40, 40);
-            tv.setText("Psi Startup Diagnostic:\n\n" + sw.toString());
+            tv.setText("Phi Startup Diagnostic:\n\n" + sw.toString());
             scroll.addView(tv);
             setContentView(scroll);
         } catch (Throwable ignored) {}
@@ -349,8 +407,8 @@ public final class MainActivity extends Activity {
         try {
             Window w = getWindow();
             w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-            w.setStatusBarColor(Color.parseColor("#140f0a"));
-            w.setNavigationBarColor(Color.parseColor("#100c09"));
+            w.setStatusBarColor(Color.parseColor("#000000"));
+            w.setNavigationBarColor(Color.parseColor("#000000"));
             if (Build.VERSION.SDK_INT >= 30) {
                 Api30Compat.clearLightBars(w);
             }
@@ -455,22 +513,46 @@ public final class MainActivity extends Activity {
 
     private FrameLayout createSplashOverlay() {
         FrameLayout overlay = new FrameLayout(this);
-        overlay.setBackgroundColor(Color.parseColor("#140f0a"));
+        overlay.setBackgroundColor(Color.parseColor("#000000"));
 
-        ProgressBar pb = new ProgressBar(this);
-        FrameLayout.LayoutParams pbLp = new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
-        pbLp.bottomMargin = 64;
-        overlay.addView(pb, pbLp);
+        LinearLayout stack = new LinearLayout(this);
+        stack.setOrientation(LinearLayout.VERTICAL);
+        stack.setGravity(Gravity.CENTER_HORIZONTAL);
+
+        boolean logoShown = false;
+        try (InputStream in = getAssets().open("public/logo.png")) {
+            Bitmap logo = BitmapFactory.decodeStream(in);
+            if (logo != null) {
+                ImageView iv = new ImageView(this);
+                iv.setAdjustViewBounds(true);
+                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                iv.setImageBitmap(logo);
+                int size = (int) (220 * getResources().getDisplayMetrics().density);
+                LinearLayout.LayoutParams ivLp = new LinearLayout.LayoutParams(size, size);
+                stack.addView(iv, ivLp);
+                logoShown = true;
+            }
+        } catch (Throwable ignored) {}
+
+        if (!logoShown) {
+            ProgressBar pb = new ProgressBar(this);
+            LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            stack.addView(pb, pbLp);
+        }
 
         TextView tv = new TextView(this);
-        tv.setText("Psi");
-        tv.setTextColor(Color.parseColor("#ff7722"));
+        tv.setText("Phi");
+        tv.setTextColor(Color.parseColor("#e53935"));
         tv.setTextSize(22f);
-        FrameLayout.LayoutParams tvLp = new FrameLayout.LayoutParams(
+        LinearLayout.LayoutParams tvLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tvLp.topMargin = (int) (12 * getResources().getDisplayMetrics().density);
+        stack.addView(tv, tvLp);
+
+        FrameLayout.LayoutParams stackLp = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
-        tvLp.topMargin = 56;
-        overlay.addView(tv, tvLp);
+        overlay.addView(stack, stackLp);
         return overlay;
     }
 
@@ -490,6 +572,12 @@ public final class MainActivity extends Activity {
         final AssetManager am = getAssets();
         final File appRoot = getFilesDir();
         new File(appRoot, "public").mkdirs();
+
+        // Register real Android Internal + Removable SD Card storage volumes & Wi-Fi checker
+        AniCliWebServer.configureAndroidBridges(this::detectStorageVolumes, this::checkWifiConnected);
+        // Register AndroidKeyStore AES-GCM secret store & read-only network transport diagnostics
+        AniCliWebServer.configureNetworkCompatBridges(createAndroidSecretStore(), this::readAndroidNetworkInfo);
+        registerNetworkChangeCallback();
 
         AssetProvider assets = relPath -> {
             String clean = relPath.startsWith("/") ? relPath.substring(1) : relPath;
@@ -532,6 +620,196 @@ public final class MainActivity extends Activity {
                 serverBooting = false;
             }
         }, "psi-server-boot").start();
+    }
+
+    private List<ComicDownloadManager.StorageVolume> detectStorageVolumes() {
+        List<ComicDownloadManager.StorageVolume> vols = new ArrayList<>();
+        try {
+            File internalDir = new File(getFilesDir(), "manga_downloads");
+            internalDir.mkdirs();
+            long[] intSpace = readSpace(internalDir);
+            vols.add(new ComicDownloadManager.StorageVolume(
+                "internal", "Internal Storage", internalDir.toPath(), false, intSpace[0], intSpace[1]
+            ));
+        } catch (Throwable ignored) {}
+
+        try {
+            File[] extDirs = getExternalFilesDirs(null);
+            if (extDirs != null) {
+                int sdIdx = 0;
+                for (int i = 0; i < extDirs.length; i++) {
+                    File d = extDirs[i];
+                    if (d == null) continue;
+                    String state = Environment.getExternalStorageState(d);
+                    if (!Environment.MEDIA_MOUNTED.equals(state)) continue;
+                    boolean removable = false;
+                    try { removable = Environment.isExternalStorageRemovable(d); } catch (Throwable ignored) {}
+                    if (!removable && i == 0) continue; // Primary emulated shares Internal partition
+                    File comicDir = new File(d, "manga_downloads");
+                    comicDir.mkdirs();
+                    if (!comicDir.isDirectory() || !comicDir.canWrite()) continue;
+                    sdIdx++;
+                    String id = sdIdx == 1 ? "sdcard" : ("sdcard" + sdIdx);
+                    String label = sdIdx == 1 ? "SD Card" : ("SD Card " + sdIdx);
+                    long[] sp = readSpace(comicDir);
+                    vols.add(new ComicDownloadManager.StorageVolume(
+                        id, label, comicDir.toPath(), true, sp[0], sp[1]
+                    ));
+                }
+            }
+        } catch (Throwable ignored) {}
+        return vols;
+    }
+
+    private static long[] readSpace(File dir) {
+        try {
+            StatFs sf = new StatFs(dir.getAbsolutePath());
+            return new long[]{ sf.getAvailableBytes(), sf.getTotalBytes() };
+        } catch (Throwable t) {
+            return new long[]{ Math.max(0L, dir.getUsableSpace()), Math.max(0L, dir.getTotalSpace()) };
+        }
+    }
+
+    private boolean checkWifiConnected() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return true;
+            Network net = cm.getActiveNetwork();
+            if (net == null) return false;
+            NetworkCapabilities caps = cm.getNetworkCapabilities(net);
+            if (caps == null) return false;
+            return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                || caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    private Map<String, Object> readAndroidNetworkInfo() {
+        Map<String, Object> info = new LinkedHashMap<>();
+        info.put("platform", "android");
+        info.put("sdkInt", Build.VERSION.SDK_INT);
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) {
+                info.put("transport", "Unknown");
+                info.put("validated", false);
+                return info;
+            }
+            Network net = cm.getActiveNetwork();
+            if (net == null) {
+                info.put("transport", "Offline");
+                info.put("validated", false);
+                info.put("metered", false);
+                return info;
+            }
+            NetworkCapabilities caps = cm.getNetworkCapabilities(net);
+            String transport = "Connected";
+            boolean validated = false;
+            boolean metered = true;
+            if (caps != null) {
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) transport = "Wi-Fi";
+                else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) transport = "Cellular";
+                else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) transport = "Ethernet";
+                else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) transport = "System VPN";
+                validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+                metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+            }
+            info.put("transport", transport);
+            info.put("validated", validated);
+            info.put("metered", metered);
+
+            LinkProperties lp = cm.getLinkProperties(net);
+            if (lp != null) {
+                ProxyInfo pi = lp.getHttpProxy();
+                if (pi != null && pi.getHost() != null && !pi.getHost().isEmpty()) {
+                    info.put("systemProxy", pi.getHost() + ":" + pi.getPort());
+                }
+            }
+        } catch (Throwable ignored) {
+            info.put("transport", "Unknown");
+        }
+        return info;
+    }
+
+    private NetworkCompatManager.SecretStore createAndroidSecretStore() {
+        final String prefsName = "psi_netcompat_secrets";
+        final String keyAlias = "psi_netcompat_aes_key";
+        final String transform = "AES/GCM/NoPadding";
+
+        return new NetworkCompatManager.SecretStore() {
+            private SecretKey getOrCreateKey() throws Exception {
+                KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+                ks.load(null);
+                if (ks.containsAlias(keyAlias)) {
+                    KeyStore.Entry entry = ks.getEntry(keyAlias, null);
+                    if (entry instanceof KeyStore.SecretKeyEntry) {
+                        return ((KeyStore.SecretKeyEntry) entry).getSecretKey();
+                    }
+                }
+                KeyGenerator kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+                KeyGenParameterSpec spec = new KeyGenParameterSpec.Builder(
+                    keyAlias,
+                    KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT
+                )
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .build();
+                kg.init(spec);
+                return kg.generateKey();
+            }
+
+            @Override
+            public String getSecret(String key) {
+                try {
+                    SharedPreferences prefs = getSharedPreferences(prefsName, Context.MODE_PRIVATE);
+                    String packed = prefs.getString(key, "");
+                    if (packed == null || packed.isEmpty()) return "";
+                    int dot = packed.indexOf(':');
+                    if (dot <= 0) return "";
+                    byte[] iv = Base64.decode(packed.substring(0, dot), Base64.NO_WRAP);
+                    byte[] ct = Base64.decode(packed.substring(dot + 1), Base64.NO_WRAP);
+                    Cipher cipher = Cipher.getInstance(transform);
+                    cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), new GCMParameterSpec(128, iv));
+                    byte[] pt = cipher.doFinal(ct);
+                    return new String(pt, StandardCharsets.UTF_8);
+                } catch (Throwable ignored) {
+                    return "";
+                }
+            }
+
+            @Override
+            public void putSecret(String key, String value) {
+                if (value == null || value.isEmpty()) {
+                    deleteSecret(key);
+                    return;
+                }
+                try {
+                    Cipher cipher = Cipher.getInstance(transform);
+                    cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey());
+                    byte[] iv = cipher.getIV();
+                    byte[] ct = cipher.doFinal(value.getBytes(StandardCharsets.UTF_8));
+                    String packed = Base64.encodeToString(iv, Base64.NO_WRAP)
+                        + ":" + Base64.encodeToString(ct, Base64.NO_WRAP);
+                    getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+                        .edit()
+                        .putString(key, packed)
+                        .apply();
+                } catch (Throwable ignored) {}
+            }
+
+            @Override
+            public void deleteSecret(String key) {
+                try {
+                    getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+                        .edit()
+                        .remove(key)
+                        .apply();
+                } catch (Throwable ignored) {}
+            }
+        };
     }
 
     @Override
@@ -614,8 +892,62 @@ public final class MainActivity extends Activity {
         } catch (Throwable ignored) {}
     }
 
+    private void registerNetworkChangeCallback() {
+        if (networkCallback != null) return;
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return;
+            networkCallback = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network network) {
+                    emitTransportChange();
+                }
+
+                @Override
+                public void onLost(Network network) {
+                    emitTransportChange();
+                }
+
+                @Override
+                public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
+                    emitTransportChange();
+                }
+            };
+            cm.registerDefaultNetworkCallback(networkCallback);
+        } catch (Throwable ignored) {}
+    }
+
+    private void emitTransportChange() {
+        try {
+            Map<String, Object> info = readAndroidNetworkInfo();
+            String key = String.valueOf(info.getOrDefault("transport", ""))
+                + "|" + String.valueOf(info.getOrDefault("validated", false))
+                + "|" + String.valueOf(info.getOrDefault("systemProxy", ""));
+            if (!key.equals(lastTransportKey)) {
+                lastTransportKey = key;
+                final String t = String.valueOf(info.getOrDefault("transport", "Network"));
+                AniCliWebServer.notifyNetworkChanged(t);
+                runOnUiThread(() -> {
+                    try {
+                        if (webView != null && webLoaded) {
+                            String safeT = t.replace("'", "");
+                            webView.evaluateJavascript("window.__psiOnNetworkChanged && window.__psiOnNetworkChanged('" + safeT + "');", null);
+                        }
+                    } catch (Throwable ignored) {}
+                });
+            }
+        } catch (Throwable ignored) {}
+    }
+
     @Override
     protected void onDestroy() {
+        try {
+            if (networkCallback != null) {
+                ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+                if (cm != null) cm.unregisterNetworkCallback(networkCallback);
+                networkCallback = null;
+            }
+        } catch (Throwable ignored) {}
         try {
             HttpResponseCache cache = HttpResponseCache.getInstalled();
             if (cache != null) cache.flush();

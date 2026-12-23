@@ -197,7 +197,7 @@ public final class LibraryStore {
     public synchronized Map<String, Object> exportBackup() {
         Map<String, Object> lib = loadLibrary();
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("app", "Psi");
+        out.put("app", "Phi");
         out.put("version", 2);
         out.put("exportedAt", System.currentTimeMillis());
         out.put("config", loadConfig());
