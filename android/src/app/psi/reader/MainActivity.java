@@ -103,9 +103,9 @@ public final class MainActivity extends Activity {
     private String pendingExportJson = "";
     private static final int REQ_IMPORT_JSON = 4101;
     private static final int REQ_EXPORT_JSON = 4102;
-    private static final String UPDATE_VERSION_JSON_URL = "https://github.com/not-using-namespace/Psi/releases/latest/download/version.json";
-    private static final String UPDATE_API_LATEST_URL = "https://api.github.com/repos/not-using-namespace/Psi/releases/latest";
-    private static final String UPDATE_DEFAULT_APK_URL = "https://github.com/not-using-namespace/Psi/releases/latest/download/Phi.apk";
+    private static final String UPDATE_VERSION_JSON_URL = "https://github.com/not-using-namespace/Phi/releases/latest/download/version.json";
+    private static final String UPDATE_API_LATEST_URL = "https://api.github.com/repos/not-using-namespace/Phi/releases/latest";
+    private static final String UPDATE_DEFAULT_APK_URL = "https://github.com/not-using-namespace/Phi/releases/latest/download/Phi.apk";
     private volatile boolean updateInProgress = false;
 
     public final class PsiAndroidBridge {

@@ -4,7 +4,7 @@
   <p><strong>A fast, unified Anime, Manhwa, Manga &amp; Manhua streaming and reading app for Android and Web.</strong></p>
 
   <p>
-    <a href="https://github.com/not-using-namespace/Psi/releases/latest">
+    <a href="https://github.com/not-using-namespace/Phi/releases/latest">
       <img src="https://img.shields.io/badge/Download-Latest%20APK-e53935?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK" />
     </a>
     <img src="https://img.shields.io/badge/Java-17%2B-orange?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 17+" />
@@ -72,7 +72,7 @@
 
 ## Download Android App
 
-1. Download the latest `Phi.apk` from [**GitHub Releases**](https://github.com/not-using-namespace/Psi/releases/latest) *(Android 8.0+ / API 26+)*.
+1. Download the latest `Phi.apk` from [**GitHub Releases**](https://github.com/not-using-namespace/Phi/releases/latest) *(Android 8.0+ / API 26+)*.
 2. Open the APK on your device and allow **Install unknown apps** if prompted.
 3. Launch **Phi** — the embedded local server starts automatically inside the app.
 
