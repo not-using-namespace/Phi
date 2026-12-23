@@ -232,13 +232,18 @@ public final class MiniHttpServer {
                     } else {
                         staticHandler.handle(ctx);
                     }
-                } catch (Exception e) {
+                } catch (Throwable e) {
                     ctx.forceClose = true;
                     if (!ctx.headersSent) {
-                        byte[] err = Json.stringify(Map.of("error", e.getMessage() != null ? e.getMessage() : e.toString())).getBytes(StandardCharsets.UTF_8);
-                        ctx.setHeader("Access-Control-Allow-Origin", "*");
-                        ctx.setHeader("Connection", "close");
-                        ctx.sendBytes(500, "application/json; charset=utf-8", err);
+                        try {
+                            String msg = e.getMessage() != null && !e.getMessage().isEmpty()
+                                ? e.getMessage()
+                                : e.getClass().getSimpleName();
+                            byte[] err = Json.stringify(Map.of("error", msg)).getBytes(StandardCharsets.UTF_8);
+                            ctx.setHeader("Access-Control-Allow-Origin", "*");
+                            ctx.setHeader("Connection", "close");
+                            ctx.sendBytes(500, "application/json; charset=utf-8", err);
+                        } catch (Throwable ignored) {}
                     }
                     break;
                 }

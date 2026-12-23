@@ -104,7 +104,7 @@ $classFiles = @(Get-ChildItem -Recurse -Filter *.class "$buildDir\classes" | For
 & $d8 --min-api 26 --lib $androidJar --output "$buildDir\dex" $classFiles
 if ($LASTEXITCODE -ne 0) { throw "d8 failed" }
 
-$bad = & $dexdump -d "$buildDir\dex\classes.dex" | Select-String -Pattern "URLEncoder;\.encode:\(Ljava/lang/String;Ljava/nio/charset/Charset;|URLDecoder;\.decode:\(Ljava/lang/String;Ljava/nio/charset/Charset;|Path;\.of:"
+$bad = & $dexdump -d "$buildDir\dex\classes.dex" | Select-String -Pattern "URLEncoder;\.encode:\(Ljava/lang/String;Ljava/nio/charset/Charset;|URLDecoder;\.decode:\(Ljava/lang/String;Ljava/nio/charset/Charset;|Path;\.of:|String;\.(formatted|isBlank|strip|repeat|lines):|InputStream;\.readAllBytes:|Files;\.(readString|writeString):"
 if ($bad) {
     $bad | ForEach-Object { Write-Error $_.Line }
     throw "Detected un-backported API > 26 calls in classes.dex!"

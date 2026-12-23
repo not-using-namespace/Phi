@@ -22,7 +22,7 @@ public final class AniListClient {
         if (cached != null) return (List<Map<String, Object>>) cached;
 
         String countryArg = (country != null && !country.isBlank()) ? ", countryOfOrigin: \"" + country + "\"" : "";
-        String gql = """
+        String gql = String.format(Locale.US, """
             query ($page: Int, $perPage: Int, $type: MediaType, $sort: [MediaSort]) {
               Page(page: $page, perPage: $perPage) {
                 media(type: $type, sort: $sort, isAdult: false%s) {
@@ -43,7 +43,7 @@ public final class AniListClient {
                 }
               }
             }
-            """.formatted(countryArg);
+            """, countryArg);
 
         Map<String, Object> vars = Map.of(
             "page", page,

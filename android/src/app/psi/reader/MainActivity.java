@@ -1072,12 +1072,15 @@ public final class MainActivity extends Activity {
 
         new Thread(() -> {
             try {
+                final String prevOrigin = MainActivity.this.serverOriginUrl;
                 final MiniHttpServer srv = AniCliWebServer.startServer(appRoot.toPath(), 0, assets);
                 MainActivity.this.server = srv;
                 final String url = "http://127.0.0.1:" + srv.getPort() + "/";
                 MainActivity.this.serverOriginUrl = url;
+                final boolean portChanged = prevOrigin != null && !prevOrigin.isEmpty() && !prevOrigin.equals(url);
                 runOnUiThread(() -> {
-                    if (webView != null && !webLoaded) {
+                    if (webView != null && (!webLoaded || portChanged)) {
+                        webLoaded = false;
                         webView.loadUrl(url);
                     }
                 });

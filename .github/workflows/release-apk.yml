@@ -122,7 +122,7 @@ jobs:
           "$BT/d8" --min-api 26 --lib "$ANDROID_JAR" --output "$BUILD/dex" $(cat "$BUILD/classes.txt")
 
           # Check API 26 compatibility
-          if "$BT/dexdump" -d "$BUILD/dex/classes.dex" | grep -E "URLEncoder;\.encode:\(Ljava/lang/String;Ljava/nio/charset/Charset;|URLDecoder;\.decode:\(Ljava/lang/String;Ljava/nio/charset/Charset;|Path;\.of:"; then
+          if "$BT/dexdump" -d "$BUILD/dex/classes.dex" | grep -E "URLEncoder;\.encode:\(Ljava/lang/String;Ljava/nio/charset/Charset;|URLDecoder;\.decode:\(Ljava/lang/String;Ljava/nio/charset/Charset;|Path;\.of:|String;\.(formatted|isBlank|strip|repeat|lines):|InputStream;\.readAllBytes:|Files;\.(readString|writeString):"; then
             echo "::error::Detected API > 26 calls in classes.dex!"
             exit 1
           fi
