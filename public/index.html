@@ -71,6 +71,26 @@
   <meta name="theme-color" content="#140f0a">
   <title>Phi — Anime, Manga &amp; Manhwa</title>
   <link rel="icon" type="image/png" href="/logo.png">
+  <script>
+    (function () {
+      try {
+        var m = localStorage.getItem('phi_perf_mode') || 'auto';
+        var eff = m;
+        if (m !== 'lite' && m !== 'full') {
+          var sdk = 0;
+          if (window.PsiAndroid && typeof window.PsiAndroid.getAndroidSdkInt === 'function') {
+            sdk = Number(window.PsiAndroid.getAndroidSdkInt()) || 0;
+          }
+          if (sdk > 0) eff = sdk <= 32 ? 'lite' : 'full';
+          else {
+            var match = (navigator.userAgent || '').match(/Android\s+(\d+)/i);
+            eff = match && Number(match[1]) <= 12 ? 'lite' : 'full';
+          }
+        }
+        document.documentElement.setAttribute('data-perf-mode', eff);
+      } catch (e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/ui-prototypes.css">
   <link rel="stylesheet" href="/phi-containers.css">
