@@ -95,17 +95,14 @@
   <link rel="stylesheet" href="/ui-prototypes.css">
   <link rel="stylesheet" href="/phi-containers.css">
   <link rel="stylesheet" href="/phi-proto-a.css">
+  <link rel="stylesheet" href="/phi-discovery.css">
   <script src="/vendor/hls.min.js"></script>
 </head>
 <body>
   <header class="topbar" id="topbar">
     <div class="topbar-inner">
-      <button class="brand" id="brandBtn" type="button" title="Phi Home">
-        <img class="brand-logo-img" src="/logo-nav.png" alt="Phi Logo">
-        <span class="brand-text">
-          <strong>Phi</strong>
-          <small>Anime · Comics</small>
-        </span>
+      <button class="brand phi-brand-circle" id="brandBtn" type="button" title="Phi Home" aria-label="Phi Home">
+        <img class="brand-logo-img" src="/logo-nav.png" alt="Phi">
       </button>
 
       <nav class="nav-pills" id="mainNav" aria-label="Primary">
@@ -161,7 +158,7 @@
   <main class="app-root" id="appRoot">
     <div class="loading-screen">
       <img class="loading-gif" src="/loading.gif" alt="Loading...">
-      <p>Loading Phi catalog...</p>
+      <p>Loading catalog...</p>
     </div>
   </main>
 

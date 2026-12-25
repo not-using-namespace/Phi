@@ -1,0 +1,4010 @@
+/* ==========================================================================
+   Phi v2.1.0 Discovery, Filters, Recommendations, Sync Hub & Watch/Reader Polish
+   - 100% Phi theme-token driven (supports all 24 Light/Dark themes)
+   - Zero external CDNs, pure inline SVG icons
+   - Android 8-12 safe (vh fallbacks before dvh, zero forced backdrop-filter)
+   ========================================================================== */
+
+/* ---------- Global Scrollbar Hide (keeps touch/wheel sliding smooth) ---------- */
+.rail,
+.phi-rec-rail,
+.sidebar-panel .chip-group,
+.phi-catalog-toolbar .chip-group {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+.rail::-webkit-scrollbar,
+.phi-rec-rail::-webkit-scrollbar,
+.sidebar-panel .chip-group::-webkit-scrollbar,
+.phi-catalog-toolbar .chip-group::-webkit-scrollbar {
+  display: none;
+  height: 0;
+  width: 0;
+}
+
+/* ---------- 2-Row Swipeable Comic Catalog Toolbar ---------- */
+.phi-catalog-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-bottom: 12px;
+}
+
+.phi-catalog-toolbar .chip-group {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+  padding: 2px 0;
+  touch-action: pan-x pan-y;
+}
+
+.phi-catalog-toolbar .chip {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  min-height: 36px;
+}
+
+/* ---------- Advanced Search & Filter Panel (Comics & Anime) ---------- */
+.phi-adv-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-bottom: 16px;
+  padding: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-sizing: border-box;
+}
+
+.phi-adv-top-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.phi-adv-search-input {
+  flex: 1 1 200px;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text);
+  font-size: 13.5px;
+  box-sizing: border-box;
+}
+
+.phi-adv-search-input:focus {
+  outline: none;
+  border-color: var(--crimson);
+}
+
+.phi-adv-toggle-btn {
+  flex: 0 0 auto;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.phi-adv-toggle-btn.active {
+  border-color: var(--crimson);
+  color: var(--crimson);
+}
+
+.phi-adv-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--crimson);
+  color: var(--on-primary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.phi-adv-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 1160px) {
+  .phi-adv-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .phi-adv-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.phi-adv-field {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+
+.phi-adv-field label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phi-adv-field input,
+.phi-adv-field select {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: normal;
+  box-sizing: border-box;
+}
+
+.phi-adv-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+}
+
+.phi-adv-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  padding-top: 4px;
+}
+
+.phi-adv-actions .btn,
+.phi-adv-actions .btn-sm {
+  min-height: 38px;
+  height: 38px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.phi-filter-note {
+  flex: 0 0 100%;
+  width: 100%;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.35;
+  margin: 2px 0 0;
+}
+
+/* ---------- Searchable Multi-Select Dropdown ---------- */
+.phi-ms {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.phi-ms-trigger {
+  width: 100%;
+  height: 42px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text);
+  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: pointer;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.phi-ms-trigger span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phi-ms-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  min-width: 220px;
+  max-width: min(320px, calc(100vw - 28px));
+  max-height: 300px;
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  z-index: 80;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
+  box-sizing: border-box;
+}
+
+.phi-ms.open .phi-ms-panel {
+  display: flex;
+}
+
+.phi-ms-search {
+  width: 100%;
+  height: 34px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text);
+  font-size: 12px;
+  box-sizing: border-box;
+}
+
+.phi-ms-list {
+  overflow-y: auto;
+  overflow-x: hidden;
+  max-height: 230px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.phi-ms-group-lbl {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  padding: 6px 6px 2px;
+}
+
+.phi-ms-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.phi-ms-opt:hover {
+  background: var(--bg-hover);
+}
+
+.phi-ms-opt input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--crimson);
+}
+
+/* ---------- Recommended For You Carousels ---------- */
+.phi-rec-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0 18px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.phi-rec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.phi-rec-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.phi-rec-title-wrap h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.phi-rec-title-wrap small {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.phi-rec-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.phi-rec-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.phi-rec-icon-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.phi-rec-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 220px;
+  padding: 6px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.44);
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 75;
+}
+
+.phi-rec-menu.open {
+  display: flex;
+}
+
+.phi-rec-menu button {
+  width: 100%;
+  text-align: left;
+  padding: 9px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.phi-rec-menu button:hover {
+  background: var(--bg-hover);
+}
+
+.phi-rec-rail {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0 4px;
+  scroll-snap-type: x proximity;
+  touch-action: pan-x pan-y;
+}
+
+.phi-rec-card {
+  position: relative;
+  flex: 0 0 148px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+}
+
+@media (max-width: 560px) {
+  .phi-rec-card {
+    flex: 0 0 132px;
+  }
+}
+
+.phi-rec-poster {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+}
+
+.phi-rec-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.phi-rec-dismiss {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(14, 14, 18, 0.82);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0.9;
+  z-index: 3;
+}
+
+.phi-rec-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phi-rec-card-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.phi-rec-reason {
+  font-size: 10.5px;
+  color: var(--crimson);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phi-rec-skel {
+  flex: 0 0 138px;
+  height: 210px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  opacity: 0.65;
+}
+
+/* ---------- Library & Sync Hub Redesign ---------- */
+.phi-lib-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px;
+  margin-bottom: 18px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.phi-lib-hub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.phi-lib-hub-head h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.phi-lib-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.phi-lib-actions .btn,
+.phi-lib-actions .btn-sm {
+  min-height: 38px;
+  height: 38px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+@media (max-width: 600px) {
+  .phi-lib-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .phi-lib-actions .btn-primary:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.phi-account-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+@media (max-width: 720px) {
+  .phi-account-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.phi-account-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.phi-account-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--crimson);
+  flex-shrink: 0;
+}
+
+.phi-account-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.phi-account-meta strong {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.phi-account-meta small {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Tracked Lists Overflow Fix ---------- */
+.phi-tracked-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+  margin-bottom: 12px;
+}
+
+html body .tracked-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)) !important;
+  gap: 12px !important;
+  width: 100%;
+  max-width: 100%;
+}
+
+@media (max-width: 768px) {
+  html body .tracked-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+html body .tracked-card {
+  display: flex !important;
+  gap: 10px;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+
+html body .tracked-body {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  flex: 1 1 auto;
+  overflow: hidden !important;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+html body .tracked-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html body .tracked-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+html body .tracked-controls select {
+  height: 36px !important;
+  min-height: 36px !important;
+  line-height: normal !important;
+  padding: 0 26px 0 10px !important;
+  font-size: 12px !important;
+  border-radius: 9px;
+  max-width: 100%;
+}
+
+html body .tracked-controls .tracked-del-btn {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  padding: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+}
+
+/* ---------- Filled Star Override (Save Button Fix) ---------- */
+html body #bookmarkAnimeBtn.is-saved svg,
+html body .manga-fav-pill.is-saved svg,
+html body svg.phi-star-filled {
+  fill: currentColor !important;
+  stroke: currentColor !important;
+}
+
+html body #bookmarkAnimeBtn.is-saved,
+html body .manga-fav-pill.is-saved {
+  color: #fbbf24 !important;
+  border-color: rgba(251, 191, 36, 0.5) !important;
+}
+
+/* ---------- Trackers & Cloud Sync Modal Responsive Fix ---------- */
+.tracker-connect-grid {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 12px !important;
+  width: 100%;
+  max-width: 100%;
+}
+
+.tracker-connect-card {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+.tracker-connect-card h3,
+.tracker-connect-card .tracker-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tracker-connect-card code {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  font-size: 11px;
+}
+
+@media (max-width: 520px) {
+  .tracker-connect-card .btn-row,
+  .tracker-connect-card .btn-row .btn,
+  .tracker-connect-card input {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+  }
+}
+
+/* ---------- Watch Room Dropdown Flex-Sibling Chevron ---------- */
+html body .stream-select-grid .select-group {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 10px 0 12px;
+  gap: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+html body .stream-select-grid .select-group label {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding-right: 8px;
+  border-right: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+html body .stream-select-grid .select-group select.select-pill {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  border: none !important;
+  background: transparent !important;
+  background-image: none !important;
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 0 4px 0 0 !important;
+  color: var(--text);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html body .stream-select-grid .select-group::after {
+  content: "";
+  flex: 0 0 15px;
+  width: 15px;
+  height: 15px;
+  pointer-events: none;
+  background-color: var(--text-muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* ---------- Collapsible Watch Room Summary ---------- */
+.phi-summary-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.phi-summary-text.is-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.phi-summary-toggle {
+  border: none;
+  background: transparent;
+  color: var(--crimson);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 2px 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.phi-summary-toggle svg {
+  transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.phi-summary-toggle.open svg {
+  transform: rotate(180deg);
+}
+
+/* ---------- Animated SVG Chevrons for Downloads & Modal ---------- */
+html body .m3-expand-btn,
+html body .m3-chevron {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+html body .m3-expand-btn svg,
+html body .m3-chevron svg {
+  width: 18px;
+  height: 18px;
+  transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+html body .m3-expand-btn.open svg,
+html body .m3-chevron.open svg {
+  transform: rotate(180deg);
+}
+
+/* ---------- Lite Mode Safety (Android 12 or lower) ---------- */
+html[data-perf-mode="lite"] .phi-ms-panel,
+html[data-perf-mode="lite"] .phi-rec-menu {
+  box-shadow: none !important;
+}
+
+html[data-perf-mode="lite"] .phi-rec-card {
+  contain: layout style paint;
+}
+
+
+/* ---------- Sliding 10-Title Spotlight Carousel ---------- */
+.phi-spotlight-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  margin: 0 0 18px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #0b0d12;
+}
+
+.phi-spotlight-track {
+  display: flex;
+  flex-direction: row;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+}
+
+.phi-spotlight-track::-webkit-scrollbar {
+  display: none;
+  height: 0;
+}
+
+html[data-pc-hero] .phi-spotlight-track > .hero,
+html body .phi-spotlight-track > .hero {
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 100%;
+  max-width: 100%;
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding-bottom: 34px !important;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  cursor: pointer;
+}
+
+.phi-spot-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 20, 34, 0.62);
+  color: #f5f7ff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 6;
+  padding: 0;
+}
+
+.phi-spot-arrow.prev { left: 10px; }
+.phi-spot-arrow.next { right: 10px; }
+
+@media (max-width: 640px) {
+  .phi-spot-arrow {
+    display: none;
+  }
+}
+
+.phi-spot-dots {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 6;
+  max-width: calc(100% - 24px);
+}
+
+.phi-spot-dot {
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(201, 207, 221, 0.42);
+  cursor: pointer;
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.phi-spot-dot.active {
+  width: 18px;
+  background: var(--crimson);
+}
+
+
+/* ---------- Spotlight Title Truncation ---------- */
+html body .phi-spotlight-track > .hero h1 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  word-break: break-word;
+}
+
+/* ---------- Continue Watching Anime Widescreen Card (rest & hover states) ---------- */
+html body .rail.rail-continue {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start !important;
+  gap: 12px !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  grid-auto-flow: unset !important;
+}
+
+html body .rail.rail-continue > .media-card,
+html body .rail.rail-continue > .media-card-wrap:not(.cw-anime-wrap) {
+  flex: 0 0 148px;
+  width: 148px;
+}
+
+html body .cw-anime-wrap {
+  position: relative;
+  flex: 0 0 280px;
+  width: 280px;
+  max-width: 82vw;
+}
+
+html body .cw-anime-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #12141a;
+  color: #f5f7ff;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+@media (min-width: 769px) {
+  html body .cw-anime-wrap {
+    flex: 0 0 320px;
+    width: 320px;
+  }
+}
+
+html body .grid-catalog > .cw-anime-wrap {
+  flex: none;
+  width: 100%;
+  max-width: 100%;
+}
+
+html body .cw-anime-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #0d0f14;
+  overflow: hidden;
+}
+
+html body .cw-anime-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  display: block;
+}
+
+html body .cw-play-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.36);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+  z-index: 2;
+}
+
+html body .cw-play-circle {
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #14161d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  transform: scale(0.88);
+  transition: transform 0.18s ease;
+}
+
+html body .cw-play-circle svg {
+  width: 22px;
+  height: 22px;
+  margin-left: 2px;
+}
+
+html body .cw-anime-card:hover .cw-play-overlay,
+html body .cw-anime-card:focus-visible .cw-play-overlay,
+html body .cw-anime-wrap:hover .cw-play-overlay,
+html body .cw-anime-card:active .cw-play-overlay {
+  opacity: 1;
+}
+
+html body .cw-anime-card:hover .cw-play-circle,
+html body .cw-anime-card:focus-visible .cw-play-circle,
+html body .cw-anime-wrap:hover .cw-play-circle,
+html body .cw-anime-card:active .cw-play-circle {
+  transform: scale(1);
+}
+
+html body .cw-ep-pill,
+html body .cw-time-pill {
+  position: absolute;
+  bottom: 8px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: rgba(12, 14, 20, 0.80);
+  color: #f5f7ff;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  z-index: 3;
+  white-space: nowrap;
+}
+
+html body .cw-ep-pill {
+  left: 8px;
+}
+
+html body .cw-time-pill {
+  right: 8px;
+  font-weight: 500;
+  color: rgba(235, 238, 245, 0.78);
+  font-variant-numeric: tabular-nums;
+}
+
+html body .cw-time-pill strong {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+html body .cw-progress-track {
+  width: 100%;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+html body .cw-progress-fill {
+  display: block;
+  height: 100%;
+  background: #e50914;
+}
+
+html body .cw-anime-title {
+  padding: 9px 11px 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f5f7ff;
+  line-height: 1.28;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html body .cw-anime-wrap .cw-remove-btn {
+  top: 8px;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(220, 224, 232, 0.42);
+  color: #14161d;
+  opacity: 0.75;
+  z-index: 5;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.16s ease, opacity 0.16s ease, transform 0.16s ease;
+}
+
+html body .cw-anime-wrap:hover .cw-remove-btn,
+html body .cw-anime-wrap .cw-remove-btn:hover,
+html body .cw-anime-wrap .cw-remove-btn:focus-visible {
+  background: #ffffff;
+  color: #111318;
+  opacity: 1;
+}
+
+html body .cw-anime-wrap .cw-remove-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+html[data-perf-mode="lite"] .cw-play-circle {
+  box-shadow: none !important;
+}
+
+
+/* ---------- Continue Reading Comic Card: Book width, EXACT same height as Anime 16:9 card ---------- */
+html body .cw-anime-wrap.cw-comic-wrap {
+  flex: 0 0 120px;
+  width: 120px;
+}
+
+html body .cw-comic-card .cw-anime-thumb {
+  aspect-ratio: auto !important;
+  height: 157.5px !important; /* Matches 280px * 9/16 anime thumb height */
+}
+
+@media (min-width: 769px) {
+  html body .cw-anime-wrap.cw-comic-wrap {
+    flex: 0 0 136px;
+    width: 136px;
+  }
+  html body .cw-comic-card .cw-anime-thumb {
+    height: 180px !important; /* Matches 320px * 9/16 anime thumb height */
+  }
+}
+
+html body .grid-catalog > .cw-anime-wrap.cw-comic-wrap {
+  flex: none;
+  width: 100%;
+}
+
+html body .cw-comic-card .cw-ep-pill,
+html body .cw-comic-card .cw-time-pill {
+  font-size: 9.5px;
+  padding: 3px 5px;
+  bottom: 6px;
+  border-radius: 5px;
+}
+
+html body .cw-comic-card .cw-ep-pill {
+  left: 5px;
+  max-width: calc(100% - 46px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html body .cw-comic-card .cw-time-pill {
+  right: 5px;
+}
+
+html body .cw-comic-card .cw-play-circle {
+  width: 42px;
+  height: 42px;
+}
+
+html body .cw-comic-card .cw-play-circle svg {
+  width: 18px;
+  height: 18px;
+  margin-left: 0;
+}
+
+html body .cw-comic-card .cw-anime-title {
+  padding: 9px 8px 10px;
+  font-size: 13px;
+}
+
+/* ==========================================================================
+   Redesigned Anime Watch Room / OLED Video Player
+   Matches reference: #000 bg, 32px rounded-bottom video box, custom HUD,
+   crimson play & next episode pills, 4-icon action bar, 3-row selector card
+   ========================================================================== */
+
+@media (max-width: 768px) {
+  html:has(body.watch-immersive) {
+    background: #000000 !important;
+    border: none !important;
+  }
+  html body.watch-immersive {
+    background: #000000 !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    overflow: hidden !important;
+    border: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  html body.watch-immersive .topbar,
+  html[data-pc-topbar] body.watch-immersive .topbar,
+  html body.watch-immersive .mobile-bottom-nav,
+  html[data-pc-bottom-nav] body.watch-immersive .mobile-bottom-nav {
+    display: none !important;
+  }
+  html[data-pc-app-root] body.watch-immersive .app-root,
+  html body.watch-immersive .app-root {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    overflow: hidden !important;
+    background: #000000 !important;
+    border: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    box-sizing: border-box !important;
+  }
+  html body.watch-immersive .watch-layout.pw-watch-surface {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    gap: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+  html body.watch-immersive .pw-main-col {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    overflow: hidden !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  html body.watch-immersive .pw-scroll-pane {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior: contain !important;
+    padding-bottom: 32px !important;
+    background: #000000;
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+  }
+  html body.watch-immersive .pw-scroll-pane::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+  html body.watch-immersive .pw-sidebar-panel {
+    display: none !important;
+  }
+}
+
+/* Guaranteed Fullscreen Mode on Android WebView + Desktop */
+html body.is-pw-fullscreen {
+  overflow: hidden !important;
+  background: #000000 !important;
+}
+
+html body.is-pw-fullscreen .topbar,
+html body.is-pw-fullscreen .mobile-bottom-nav,
+html body.is-pw-fullscreen .pw-scroll-pane,
+html body.is-pw-fullscreen .pw-sidebar-panel {
+  display: none !important;
+}
+
+html[data-pc-player-shell] .player-shell.pw-player-shell.is-pw-fullscreen,
+html body .player-shell.pw-player-shell.is-pw-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-width: 100vw !important;
+  max-height: 100vh !important;
+  max-height: 100dvh !important;
+  aspect-ratio: auto !important;
+  border-radius: 0 !important;
+  border: none !important;
+  z-index: 9999 !important;
+  margin: 0 !important;
+  background: #000000 !important;
+  background-image: none !important;
+}
+
+html body .player-shell.pw-player-shell.is-pw-fullscreen video {
+  object-fit: contain !important;
+}
+
+.pw-scroll-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+}
+
+.pw-scroll-pane > * {
+  flex-shrink: 0 !important;
+}
+
+/* Quick Episode Strip right beneath the fixed player (mobile/tablet) */
+.pw-ep-strip-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+@media (min-width: 769px) {
+  .pw-ep-strip-section {
+    display: none;
+  }
+}
+
+.pw-ep-strip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pw-ep-strip-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f2efe8;
+  letter-spacing: 0.01em;
+}
+
+.pw-ep-strip-cur {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #d61f2c;
+  letter-spacing: 0.04em;
+}
+
+.pw-ep-ranges {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 2px;
+}
+
+.pw-ep-ranges::-webkit-scrollbar {
+  display: none;
+}
+
+.pw-ep-ranges .chip {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+
+.pw-ep-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 2px 0 6px;
+  overflow: visible;
+}
+
+.pw-ep-pill {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: none;
+  background: #141116;
+  color: #f2efe8;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: transform 0.12s ease, background-color 0.14s ease;
+}
+
+.pw-ep-pill-num {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pw-ep-pill-state {
+  font-size: 12px;
+  font-weight: 600;
+  color: #a9a3ae;
+  flex-shrink: 0;
+}
+
+.pw-ep-pill:active {
+  transform: scale(0.985);
+  background: #1f1b24;
+}
+
+.pw-ep-pill.active {
+  background: #d61f2c;
+  color: #ffffff;
+}
+
+.pw-ep-pill.active .pw-ep-pill-state {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+html body .watch-layout.pw-watch-surface {
+  background: #000000;
+  color: #f2efe8;
+  min-height: 100vh;
+  gap: 16px;
+}
+
+html body .pw-main-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+  background: #000000;
+}
+
+/* Video Box */
+html[data-pc-player-shell] .player-shell.pw-player-shell,
+html body .player-shell.pw-player-shell {
+  position: relative !important;
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 16 / 9 !important;
+  min-height: 220px !important;
+  max-height: 44vh !important;
+  background-color: #000000 !important;
+  border: none !important;
+  border-radius: 0 0 24px 24px !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+  flex-shrink: 0;
+}
+
+html[data-pc-player-shell] .player-shell.pw-player-shell.is-playing,
+html body .player-shell.pw-player-shell.is-playing {
+  background: #000000 !important;
+  background-image: none !important;
+}
+
+@media (min-width: 769px) {
+  html body:not(.is-pw-fullscreen) .player-shell.pw-player-shell {
+    height: auto !important;
+    max-height: 70vh !important;
+    aspect-ratio: 16 / 9 !important;
+    border-radius: 22px !important;
+  }
+  html body:not(.is-pw-fullscreen) .watch-layout.pw-watch-surface {
+    padding: 12px 0 28px;
+    border-radius: 20px;
+  }
+}
+
+html body .player-shell.pw-player-shell:fullscreen,
+html body .player-shell.pw-player-shell:-webkit-full-screen {
+  width: 100vw !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  border-radius: 0 !important;
+  background: #000000 !important;
+  background-image: none !important;
+}
+
+html body .player-shell.pw-player-shell video {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  background: #000000 !important;
+}
+
+html body .player-shell.pw-player-shell.is-playing video {
+  background: #000000 !important;
+}
+
+/* Custom Overlay HUD */
+.pw-hud {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 14px 10px;
+  box-sizing: border-box;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.40) 0%, rgba(0, 0, 0, 0.06) 40%, rgba(0, 0, 0, 0.50) 100%);
+  opacity: 1;
+  transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@keyframes pwIconPop {
+  0% {
+    opacity: 0.25;
+    transform: scale(0.72);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.pw-play-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform, opacity;
+}
+
+.pw-play-glyph.pw-icon-pop {
+  animation: pwIconPop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pw-player-shell.is-loading .pw-hud-center,
+.pw-player-shell.is-loading .pw-hud-bottom,
+.pw-player-shell.is-loading #pwSettingsBtn,
+.pw-player-shell.is-loading .pw-buffer-spinner {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.pw-player-shell.is-loading .pw-hud {
+  background: transparent !important;
+  z-index: 14 !important;
+}
+
+.pw-setting-row.is-disabled {
+  opacity: 0.48;
+  pointer-events: none;
+}
+
+.pw-greek-sym {
+  font-size: 17px;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+.pw-player-shell.hud-hidden .pw-hud {
+  opacity: 0;
+  pointer-events: auto;
+}
+
+.pw-player-shell.hud-hidden .pw-hud button,
+.pw-player-shell.hud-hidden .pw-hud .pw-scrub-wrap {
+  pointer-events: none;
+}
+
+.pw-hud-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 44px;
+}
+
+.pw-hud-circle {
+  appearance: none;
+  border: none;
+  padding: 0;
+  background: rgba(20, 16, 22, 0.82);
+  color: #f2efe8;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1;
+  transition: transform 0.14s ease, background-color 0.14s ease;
+}
+
+.pw-hud-circle:active {
+  transform: scale(0.93);
+}
+
+.pw-hud-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  width: 100%;
+}
+
+.pw-hud-seek {
+  width: 56px;
+  height: 56px;
+  min-width: 56px;
+  font-size: 13.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pw-hud-play {
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
+  background: #d61f2c !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 24px rgba(214, 31, 44, 0.35);
+}
+
+.pw-hud-play svg {
+  width: 30px;
+  height: 30px;
+}
+
+.pw-hud-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.pw-skip-pill {
+  align-self: flex-end;
+  appearance: none;
+  border: none;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 22px;
+  background: #f2efe8;
+  color: #15101a;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+  transition: transform 0.14s ease;
+}
+
+.pw-skip-pill:active {
+  transform: scale(0.95);
+}
+
+.pw-time-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 34px;
+}
+
+.pw-time-label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f2efe8;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+.pw-hud-fs {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+}
+
+/* Interactive Scrubber */
+.pw-scrub-wrap {
+  position: relative;
+  width: 100%;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.pw-scrub-track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(74, 68, 78, 0.88);
+  overflow: visible;
+}
+
+.pw-scrub-buffered {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  border-radius: 999px;
+  background: rgba(242, 239, 232, 0.36);
+  pointer-events: none;
+  transition: width 0.25s linear;
+}
+
+.pw-scrub-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  border-radius: 999px;
+  background: #d61f2c;
+}
+
+.pw-scrub-thumb {
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #ffffff;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+/* Keep overlay message cleanly on top when loading/error */
+html body .player-shell.pw-player-shell .player-overlay-msg {
+  z-index: 12 !important;
+  background: rgba(14, 11, 18, 0.86) !important;
+}
+
+/* Info, Transport, Action Row & Grouped Settings Card */
+.pw-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px 16px 12px;
+  background: #000000;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.pw-info-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pw-title {
+  margin: 0;
+  font-family: var(--font-display, var(--font-sans));
+  font-size: clamp(26px, 7.6vw, 34px);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  color: #f2efe8;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pw-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.pw-preload-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e4dee8;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@keyframes pwRingSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.pw-buffer-spinner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 10;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background: rgba(14, 12, 18, 0.72);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.pw-buffer-spinner[hidden] {
+  display: none !important;
+}
+
+.pw-buf-ring {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 3px solid rgba(255, 255, 255, 0.18);
+  border-top-color: #d61f2c;
+  animation: pwRingSpin 0.78s linear infinite;
+  box-sizing: border-box;
+}
+
+.pw-buf-ring.pw-buf-ring-lg {
+  width: 42px;
+  height: 42px;
+  border-width: 3.5px;
+}
+
+.pw-loading-stats {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #f2efe8;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.86;
+  margin-top: 2px;
+}
+
+.pw-meta {
+  font-size: 14px;
+  font-weight: 500;
+  color: #a9a3ae;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Transport Pills */
+.pw-transport {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 52px;
+}
+
+.pw-prev-pill {
+  appearance: none;
+  border: none;
+  width: 64px;
+  height: 52px;
+  min-width: 64px;
+  border-radius: 26px;
+  background: #1c181f;
+  color: #f2efe8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.14s ease, background-color 0.14s ease;
+}
+
+.pw-prev-pill:active {
+  transform: scale(0.95);
+  background: #28232c;
+}
+
+.pw-next-pill {
+  appearance: none;
+  border: none;
+  flex: 1 1 auto;
+  height: 52px;
+  min-width: 0;
+  padding: 0 20px;
+  border-radius: 26px;
+  background: #d61f2c;
+  color: #ffffff;
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.pw-next-pill:active {
+  transform: scale(0.98);
+  filter: brightness(0.92);
+}
+
+/* 4-Column Action Bar */
+.pw-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  padding: 4px 0;
+}
+
+.pw-action-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #f2efe8;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.pw-action-btn:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.pw-action-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  background: #1c181f;
+  color: #f2efe8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.pw-action-btn:active .pw-action-icon {
+  transform: scale(0.92);
+  background: #2b2530;
+}
+
+.pw-action-btn.is-active .pw-action-icon {
+  background: #d61f2c;
+  color: #ffffff;
+}
+
+.pw-action-btn.is-saved .pw-action-icon {
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.14);
+}
+
+.pw-action-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f2efe8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Grouped 3-Row Selector Card */
+.pw-settings-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border-radius: 20px;
+  background: #141116;
+  overflow: hidden;
+  box-sizing: border-box;
+  transition: box-shadow 0.25s ease;
+}
+
+@keyframes pwCardFlash {
+  0% { box-shadow: 0 0 0 0 rgba(214, 31, 44, 0.7); }
+  50% { box-shadow: 0 0 0 3px rgba(214, 31, 44, 0.65); }
+  100% { box-shadow: 0 0 0 0 rgba(214, 31, 44, 0); }
+}
+
+.pw-settings-card.pw-flash {
+  animation: pwCardFlash 0.9s ease;
+}
+
+.pw-setting-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 54px;
+  padding: 0 18px;
+  box-sizing: border-box;
+}
+
+.pw-setting-row + .pw-setting-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.pw-setting-row:active {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.pw-setting-key {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: #a9a3ae;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pw-setting-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #f2efe8;
+}
+
+.pw-setting-val > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 190px;
+}
+
+.pw-setting-val svg {
+  flex-shrink: 0;
+  color: #a9a3ae;
+}
+
+.pw-setting-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 2;
+  background: #141116;
+  color: #f2efe8;
+  font-size: 15px;
+  border: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.pw-setting-select option {
+  background: #141116;
+  color: #f2efe8;
+}
+
+.pw-extra-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+html body .pw-detail-panel,
+html body .pw-sidebar-panel {
+  flex: 0 0 auto !important;
+  flex-shrink: 0 !important;
+  height: auto !important;
+  overflow: visible !important;
+  background: #141116 !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #f2efe8 !important;
+  margin: 12px 16px 24px !important;
+  padding: 16px !important;
+  border-radius: 20px !important;
+  width: auto !important;
+  box-sizing: border-box;
+}
+
+html body .pw-body {
+  flex: 0 0 auto !important;
+  flex-shrink: 0 !important;
+}
+
+html body.watch-immersive .pw-scroll-pane {
+  padding-bottom: 56px !important;
+}
+
+/* ==========================================================================
+   Manhwa / Manga Reader Non-Stacking Image Slots + Flashing Grey Phi Loader
+   ========================================================================== */
+html body .reader-strip .reader-page-slot {
+  position: relative;
+  width: 100%;
+  max-width: var(--reader-width, 100%);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0a0a0d;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+html body .reader-strip .reader-page-slot.is-loading {
+  min-height: 62vh;
+}
+
+html body .reader-strip .reader-page-slot.is-error {
+  min-height: 44vh;
+  cursor: pointer;
+}
+
+html body .reader-strip .reader-page-slot.is-loaded {
+  min-height: 0;
+  background: transparent;
+}
+
+html body .reader-strip .reader-page-slot > img {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+  transition: opacity 0.2s ease;
+}
+
+html body .reader-strip .reader-page-slot.is-loading > img,
+html body .reader-strip .reader-page-slot.is-error > img {
+  position: absolute !important;
+  inset: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+html body .reader-strip .reader-page-slot.is-loaded > img {
+  position: relative !important;
+  opacity: 1 !important;
+}
+
+.reader-page-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px 16px;
+  pointer-events: none;
+  user-select: none;
+}
+
+html body .reader-strip .reader-page-slot.is-loaded .reader-page-loader {
+  display: none !important;
+}
+
+@keyframes phiReaderFlash {
+  0%, 100% {
+    opacity: 0.22;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.82;
+    transform: scale(1.03);
+  }
+}
+
+.reader-phi-flash {
+  display: block;
+  width: 58px;
+  height: 58px;
+  background: url('/logo-nav.png') center / contain no-repeat;
+  filter: grayscale(1) brightness(1.1);
+  -webkit-filter: grayscale(1) brightness(1.1);
+  animation: phiReaderFlash 1.25s ease-in-out infinite;
+}
+
+html body .reader-strip .reader-page-slot.is-error .reader-phi-flash {
+  animation: none;
+  opacity: 0.45;
+}
+
+.reader-page-loader-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(200, 200, 208, 0.58);
+  letter-spacing: 0.02em;
+}
+
+@media (max-width: 768px) {
+  html body .reader-strip .reader-page-slot {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
+
+/* ---------- Provider Switcher Dropdown inside Floating Reader Widget ---------- */
+.reader-top-pill {
+  max-width: calc(100vw - 20px) !important;
+  flex-wrap: nowrap !important;
+}
+
+.reader-provider-wrap {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+  margin-left: 2px;
+  padding-left: 6px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+  flex-shrink: 0;
+}
+
+.reader-provider-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: rgba(255, 255, 255, 0.10);
+  color: #f2efe8;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  height: 30px;
+  padding: 0 22px 0 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+  max-width: 106px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f2efe8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 6px center;
+  background-size: 12px 12px;
+}
+
+.reader-provider-select option {
+  background: #141116;
+  color: #f2efe8;
+}
+
+.reader-provider-select:disabled {
+  opacity: 0.55;
+}
+
+/* ==========================================================================
+   FINAL FULLSCREEN OVERRIDE (Beats ALL desktop/landscape @media & container rules!)
+   Fixes clipped/offset HUD when rotating phone to landscape fullscreen
+   ========================================================================== */
+html body.is-pw-fullscreen,
+html[data-pc-app-root] body.is-pw-fullscreen .app-root,
+html body.is-pw-fullscreen .app-root,
+html[data-pc-watch-layout] body.is-pw-fullscreen .watch-layout.pw-watch-surface,
+html body.is-pw-fullscreen .watch-layout.pw-watch-surface,
+html body.is-pw-fullscreen .pw-main-col {
+  display: block !important;
+  position: static !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  transform: none !important;
+  overflow: hidden !important;
+  background: #000000 !important;
+  grid-template-columns: none !important;
+}
+
+html body.is-pw-fullscreen .topbar,
+html body.is-pw-fullscreen .mobile-bottom-nav,
+html body.is-pw-fullscreen .pw-scroll-pane,
+html body.is-pw-fullscreen .pw-sidebar-panel {
+  display: none !important;
+}
+
+html[data-pc-player-shell] body.is-pw-fullscreen .player-shell.pw-player-shell,
+html body.is-pw-fullscreen .player-shell.pw-player-shell,
+html body .player-shell.pw-player-shell.is-pw-fullscreen {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-width: 100vw !important;
+  max-height: 100vh !important;
+  max-height: 100dvh !important;
+  min-width: 100vw !important;
+  min-height: 100vh !important;
+  aspect-ratio: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  z-index: 99999 !important;
+  background: #000000 !important;
+  background-image: none !important;
+  overflow: hidden !important;
+  transform: none !important;
+}
+
+html body.is-pw-fullscreen .player-shell.pw-player-shell > video {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  object-fit: contain !important;
+  background: #000000 !important;
+}
+
+html body.is-pw-fullscreen .player-shell.pw-player-shell > .pw-hud {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  padding: 16px max(20px, env(safe-area-inset-right, 20px)) 16px max(20px, env(safe-area-inset-left, 20px)) !important;
+  box-sizing: border-box !important;
+  z-index: 100000 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+}
+
+html body.is-pw-fullscreen .player-shell.pw-player-shell > .pw-hud .pw-hud-top,
+html body.is-pw-fullscreen .player-shell.pw-player-shell > .pw-hud .pw-hud-center,
+html body.is-pw-fullscreen .player-shell.pw-player-shell > .pw-hud .pw-hud-bottom,
+html body.is-pw-fullscreen .player-shell.pw-player-shell > .pw-hud .pw-time-row,
+html body.is-pw-fullscreen .player-shell.pw-player-shell > .pw-hud .pw-scrub-wrap {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+html body.is-pw-fullscreen .player-shell.pw-player-shell > .pw-hud .pw-hud-top {
+  justify-content: space-between !important;
+}
+
+html body.is-pw-fullscreen .player-shell.pw-player-shell > .pw-hud .pw-hud-center {
+  justify-content: center !important;
+  gap: 36px !important;
+}
+
+html body.is-pw-fullscreen .player-shell.pw-player-shell > .pw-hud .pw-skip-pill {
+  height: 40px !important;
+  padding: 0 18px !important;
+}
+
+@media (min-width: 769px) {
+  html body .pw-detail-panel,
+  html body .pw-sidebar-panel {
+    margin-left: 0;
+    margin-right: 0;
+  }
+  html body .pw-body {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
+html[data-perf-mode="lite"] .pw-hud-play,
+html[data-perf-mode="lite"] .pw-skip-pill,
+html[data-perf-mode="lite"] .pw-scrub-thumb {
+  box-shadow: none !important;
+}
+
+/* ==========================================================================
+   Animated Offline / Connection-Lost Activity Screen
+   ========================================================================== */
+.phi-offline-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 62vh;
+  padding: 28px 20px 36px;
+  gap: 14px;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.phi-offline-art-wrap {
+  width: min(320px, 84vw);
+  padding: 18px 16px;
+  border-radius: 24px;
+  background: transparent;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html[data-theme-mode="light"] .phi-offline-art-wrap,
+html[data-mode="light"] .phi-offline-art-wrap {
+  background: #121015;
+}
+
+.phi-offline-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 300px;
+  user-select: none;
+  pointer-events: none;
+}
+
+.phi-offline-title {
+  margin: 4px 0 0;
+  font-family: var(--font-display, var(--font-sans));
+  font-size: clamp(22px, 6vw, 28px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text, #f2efe8);
+  line-height: 1.15;
+}
+
+.phi-offline-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-muted, #a9a3ae);
+  max-width: 38ch;
+}
+
+.phi-offline-detail {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text-dim, #7e7884);
+  background: var(--bg-elevated, rgba(255, 255, 255, 0.05));
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  padding: 6px 10px;
+  border-radius: 10px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.phi-offline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+  width: 100%;
+}
+
+.phi-offline-btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .phi-offline-actions {
+    flex-direction: column;
+    max-width: 280px;
+  }
+  .phi-offline-btn {
+    width: 100%;
+  }
+}
+
+.phi-offline-media-mount {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 6px 0 36px;
+}
+
+.phi-offline-media-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 8px 0 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.10));
+}
+
+.phi-offline-media-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text, #f2efe8);
+}
+
+.phi-off-badge {
+  position: absolute;
+  left: 6px;
+  bottom: 8px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(12, 12, 16, 0.84);
+  color: #f2efe8;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.phi-off-prog {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3.5px;
+  background: rgba(255, 255, 255, 0.2);
+  z-index: 3;
+}
+
+.phi-off-prog > span {
+  display: block;
+  height: 100%;
+  background: var(--crimson, #d61f2c);
+}
+
+/* ---------- Navbar Circled Phi Symbol + Rounded Pill + Fading Grid + Clipped Glow ---------- */
+html body .topbar,
+html[data-pc-topbar] .topbar {
+  border-radius: 999px !important;
+  position: sticky !important;
+  overflow: visible !important;
+  background-image: none !important;
+}
+
+html body .topbar.is-search-open,
+html[data-pc-topbar] .topbar.is-search-open {
+  border-radius: 26px !important;
+}
+
+html body .topbar::before,
+html[data-pc-topbar] .topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--crimson) 26%, transparent) 0%,
+    color-mix(in srgb, var(--crimson) 12%, transparent) 38%,
+    color-mix(in srgb, var(--crimson) 4%, transparent) 72%,
+    transparent 100%
+  );
+}
+
+html body .topbar::after,
+html[data-pc-topbar] .topbar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--text, #ffffff) 11%, transparent) 0 1px, transparent 1px 10px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--text, #ffffff) 11%, transparent) 0 1px, transparent 1px 10px);
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.42) 32%, rgba(0, 0, 0, 0.14) 58%, transparent 82%);
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.42) 32%, rgba(0, 0, 0, 0.14) 58%, transparent 82%);
+}
+
+html body .topbar .topbar-inner,
+html[data-pc-topbar-inner] .topbar-inner {
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 768px) {
+  html body .topbar .topbar-inner {
+    padding: 6px 8px !important;
+  }
+}
+
+html body .topbar .brand.phi-brand-circle,
+html[data-pc-topbar] .topbar .brand.phi-brand-circle {
+  position: relative !important;
+  width: 42px !important;
+  height: 42px !important;
+  min-width: 42px !important;
+  min-height: 42px !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  border: 1px solid color-mix(in srgb, var(--crimson) 38%, rgba(255, 255, 255, 0.08)) !important;
+  background: #0d0c10 !important;
+  background-image: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0 !important;
+  overflow: hidden !important;
+  flex-shrink: 0 !important;
+  box-shadow:
+    0 0 10px 1px color-mix(in srgb, var(--crimson) 42%, transparent),
+    0 0 18px 2px color-mix(in srgb, var(--crimson) 20%, transparent) !important;
+  filter: none !important;
+}
+
+html body .topbar .brand.phi-brand-circle .brand-logo-img {
+  width: 30px !important;
+  height: 30px !important;
+  object-fit: contain !important;
+  display: block !important;
+  margin: 0 !important;
+  position: relative !important;
+  z-index: 1 !important;
+  filter: none !important;
+}
+
+html body .topbar .brand.phi-brand-circle .brand-text {
+  display: none !important;
+}
+
+/* ---------- Card & Video Missing/Loading Placeholder ---------- */
+.media-thumb,
+.phi-rec-poster,
+.cw-anime-thumb,
+.phi-spotlight-wrap {
+  background: #17131A url('/phi-card-placeholder.svg') center / cover no-repeat;
+}
+
+html body .player-shell.pw-player-shell:not(.is-playing) {
+  background: #17131A url('/phi-card-placeholder.svg') center / cover no-repeat !important;
+}
+
+html body .player-shell.pw-player-shell:not(.is-playing) video {
+  background: transparent !important;
+}
+
+/* ---------- Horizontal Scrollable Season / Relation Cards ---------- */
+html body .pw-detail-panel {
+  display: block !important;
+  max-width: calc(100% - 32px) !important;
+  box-sizing: border-box !important;
+}
+
+@media (min-width: 769px) {
+  html body .pw-detail-panel {
+    display: grid !important;
+    max-width: 100% !important;
+  }
+}
+
+.phi-rel-wrap,
+.phi-season-section {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-top: 12px;
+  box-sizing: border-box;
+}
+
+.phi-season-rail-head {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--text-muted, #a9a3ae);
+  margin: 0 0 8px;
+}
+
+.phi-season-rail {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  gap: 10px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  padding: 2px 2px 8px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+  cursor: grab;
+  box-sizing: border-box;
+}
+
+.phi-season-rail:active {
+  cursor: grabbing;
+}
+
+.phi-season-rail::-webkit-scrollbar {
+  display: none;
+  height: 0;
+}
+
+.phi-season-card {
+  position: relative;
+  appearance: none;
+  flex: 0 0 218px;
+  width: 218px;
+  min-width: 218px;
+  height: 104px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #17131A;
+  color: #f2efe8;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-end;
+  box-sizing: border-box;
+  touch-action: pan-x pan-y;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.phi-season-card.is-current {
+  border: 2px solid var(--crimson, #d61f2c) !important;
+  cursor: default;
+}
+
+.phi-season-section + .phi-season-section {
+  margin-top: 14px;
+}
+
+.phi-adapt-section .phi-season-badge {
+  background: var(--cyan, #22d3ee);
+  color: #0b0d12;
+}
+
+.phi-season-card:active {
+  transform: scale(0.97);
+  border-color: var(--crimson, #d61f2c);
+}
+
+html[data-pc-detail-panel] .detail-panel img.phi-season-bg,
+html body .detail-panel img.phi-season-bg,
+.phi-season-bg {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  min-width: 100% !important;
+  aspect-ratio: auto !important;
+  object-fit: cover !important;
+  object-position: center 22% !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  display: block !important;
+}
+
+.phi-season-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 9, 14, 0.18) 0%, rgba(10, 9, 14, 0.68) 58%, rgba(10, 9, 14, 0.92) 100%);
+  pointer-events: none;
+}
+
+.phi-season-body {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  box-sizing: border-box;
+}
+
+.phi-season-badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--crimson, #d61f2c);
+  color: var(--on-primary, #ffffff);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  margin-bottom: 2px;
+}
+
+.phi-season-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phi-season-meta {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: rgba(242, 239, 232, 0.78);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Anime Episode Download Options Dialog ---------- */
+.phi-anime-dl-dialog {
+  width: min(440px, calc(100vw - 24px)) !important;
+  max-height: calc(100vh - 28px) !important;
+  border-radius: 22px !important;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.phi-an-dl-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 0;
+}
+
+.phi-an-dl-meta {
+  font-size: 12.5px;
+  color: var(--text-muted, #a9a3ae);
+}
+
+.phi-an-dl-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.phi-an-dl-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted, #a9a3ae);
+}
+
+.phi-an-dl-seg {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.phi-an-dl-seg-btn {
+  appearance: none;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+  border-radius: 14px;
+  background: var(--bg-surface, #141116);
+  color: var(--text, #f2efe8);
+  padding: 10px 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.phi-an-dl-seg-btn small {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-muted, #a9a3ae);
+}
+
+.phi-an-dl-seg-btn.active {
+  border-color: var(--crimson, #d61f2c);
+  background: color-mix(in srgb, var(--crimson, #d61f2c) 18%, transparent);
+}
+
+.phi-an-dl-seg-btn.active small {
+  color: var(--text, #f2efe8);
+}
+
+.phi-an-dl-seg-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.phi-an-dl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.phi-an-dl-opt {
+  appearance: none;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  border-radius: 12px;
+  background: var(--bg-surface, #141116);
+  color: var(--text, #f2efe8);
+  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 13.5px;
+}
+
+.phi-an-dl-opt.active {
+  border-color: var(--crimson, #d61f2c);
+  background: color-mix(in srgb, var(--crimson, #d61f2c) 16%, transparent);
+}
+
+.phi-an-dl-opt-main {
+  font-weight: 800;
+}
+
+.phi-an-dl-opt-meta {
+  font-size: 12px;
+  color: var(--text-muted, #a9a3ae);
+  font-weight: 600;
+}
+
+.phi-an-dl-select {
+  width: 100%;
+  min-height: 42px;
+  border-radius: 12px;
+}
+
+.phi-an-dl-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.phi-an-dl-actions .btn {
+  min-height: 42px;
+  border-radius: 999px;
+  padding: 0 18px;
+}
+
+/* ==========================================================================
+   Uniform Grid Cards (Fix Library Vertical Enlargement)
+   ========================================================================== */
+html body .grid-catalog > .cw-anime-wrap,
+html body .grid-catalog > .cw-anime-wrap.cw-comic-wrap,
+html body .phi-lib-uniform-grid > .cw-anime-wrap,
+html body .phi-lib-uniform-grid > .cw-anime-wrap.cw-comic-wrap {
+  flex: none !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+html body .grid-catalog > .cw-anime-wrap .cw-anime-card,
+html body .grid-catalog > .cw-anime-wrap.cw-comic-wrap .cw-anime-card,
+html body .phi-lib-uniform-grid > .cw-anime-wrap .cw-anime-card {
+  height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+html body .grid-catalog > .cw-anime-wrap .cw-anime-thumb,
+html body .grid-catalog > .cw-anime-wrap.cw-comic-wrap .cw-anime-thumb,
+html body .phi-lib-uniform-grid > .cw-anime-wrap .cw-anime-thumb,
+html body .phi-lib-uniform-grid > .cw-anime-wrap.cw-comic-wrap .cw-anime-thumb {
+  aspect-ratio: 16 / 9 !important;
+  height: auto !important;
+  width: 100% !important;
+}
+
+html body .grid-catalog > .cw-anime-wrap.cw-comic-wrap .cw-ep-pill,
+html body .grid-catalog > .cw-anime-wrap.cw-comic-wrap .cw-time-pill {
+  font-size: 10.5px;
+  padding: 3px 6px;
+  bottom: 6px;
+  max-width: calc(100% - 54px);
+}
+
+html body .grid-catalog > .media-card-wrap:not(.cw-anime-wrap) .media-thumb {
+  aspect-ratio: 16 / 9 !important;
+  height: auto !important;
+}
+
+/* ==========================================================================
+   Shared Bold Italic Section Heading (Library / Sync & backup / Offline)
+   ========================================================================== */
+.phi-italic-heading {
+  margin: 0;
+  font-family: var(--font-display, var(--font-sans));
+  font-size: clamp(23px, 6.2vw, 28px);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  color: var(--text, #f2efe8);
+}
+
+/* ==========================================================================
+   Library Redesigned Tracked List View (Matches Reference Image 2)
+   ========================================================================== */
+.phi-lib-page,
+.phi-sync-page,
+.phi-offline-page {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 8px 0 42px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.phi-lib-top-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.phi-lib-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 0;
+}
+
+.phi-lib-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.phi-lib-tab {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: #141116;
+  color: #f2efe8;
+  border-radius: 999px;
+  height: 40px;
+  padding: 0 16px;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+.phi-lib-tab:active {
+  transform: scale(0.96);
+}
+
+.phi-lib-tab.active {
+  background: #d61f2c;
+  border-color: #d61f2c;
+  color: #ffffff;
+}
+
+.phi-lib-sync-pill {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: #141116;
+  color: #f2efe8;
+  border-radius: 999px;
+  height: 40px;
+  padding: 0 13px;
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.phi-lib-sync-pill:active {
+  background: #231e27;
+}
+
+.phi-lib-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.phi-lib-card {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 20px;
+  background: #141116;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.phi-lib-cover {
+  width: 76px;
+  height: 106px;
+  flex: 0 0 76px;
+  border-radius: 14px;
+  object-fit: cover;
+  background: #1d1921 url('/phi-card-placeholder.svg') center / cover no-repeat;
+  cursor: pointer;
+  display: block;
+}
+
+.phi-lib-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 1px 0;
+}
+
+.phi-lib-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.phi-lib-title {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #f2efe8;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.phi-lib-more-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.phi-lib-more-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #c9c3cf;
+  width: 28px;
+  height: 28px;
+  margin: -4px -6px -4px 0;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.phi-lib-more-btn:active {
+  background: rgba(255, 255, 255, 0.10);
+}
+
+.phi-lib-more-menu {
+  position: absolute;
+  top: 28px;
+  right: 0;
+  z-index: 30;
+  min-width: 138px;
+  background: #201c24;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.phi-lib-more-menu[hidden] {
+  display: none !important;
+}
+
+.phi-lib-more-menu button {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #f2efe8;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.phi-lib-more-menu button:active {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.phi-lib-more-menu button.is-danger {
+  color: #ff5c67;
+}
+
+.phi-lib-meta {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #a9a3ae;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phi-lib-prog {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  margin: 2px 0;
+}
+
+.phi-lib-prog > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #d61f2c;
+}
+
+.phi-lib-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.phi-lib-select-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 40px;
+  border-radius: 999px;
+  background: #1d1922;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  color: #f2efe8;
+}
+
+.phi-lib-select-label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f2efe8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phi-lib-select-wrap svg {
+  width: 14px;
+  height: 14px;
+  color: #c9c3cf;
+  flex-shrink: 0;
+}
+
+.phi-lib-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  border: none;
+  background: #141116;
+  color: #f2efe8;
+  font-size: 15px;
+}
+
+.phi-lib-select option {
+  background: #141116;
+  color: #f2efe8;
+}
+
+.phi-lib-action-btn {
+  appearance: none;
+  border: none;
+  height: 40px;
+  min-width: 82px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: #f2efe8;
+  color: #141116;
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+.phi-lib-action-btn:active {
+  transform: scale(0.95);
+}
+
+.phi-lib-action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.phi-lib-subsec {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.phi-lib-link-btn {
+  appearance: none;
+  border: none;
+  background: #141116;
+  color: #f2efe8;
+  border-radius: 999px;
+  height: 34px;
+  padding: 0 13px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.phi-lib-count-muted {
+  font-size: 13px;
+  font-weight: 700;
+  color: #a9a3ae;
+}
+
+/* ==========================================================================
+   Sync & Backup Sub-View (Matches Reference Image 3)
+   ========================================================================== */
+.phi-sync-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 4px;
+}
+
+.phi-sync-back {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #141116;
+  color: #f2efe8;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.phi-sync-back:active {
+  background: #231e27;
+}
+
+.phi-sync-group-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #a9a3ae;
+  padding: 6px 4px 0;
+}
+
+.phi-sync-card {
+  border-radius: 20px;
+  background: #141116;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.phi-sync-row {
+  appearance: none;
+  border: none;
+  background: transparent;
+  width: 100%;
+  padding: 15px 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  color: #f2efe8;
+}
+
+.phi-sync-row + .phi-sync-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.phi-sync-row:active {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.phi-sync-ico {
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  border-radius: 999px;
+  background: #1f1a22;
+  color: #ff4757;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.phi-sync-ico svg {
+  width: 19px;
+  height: 19px;
+}
+
+.phi-sync-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.phi-sync-meta strong {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #f2efe8;
+  line-height: 1.25;
+}
+
+.phi-sync-meta small {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #a9a3ae;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phi-sync-act {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #f2efe8;
+  flex-shrink: 0;
+}
+
+.phi-sync-row.is-danger .phi-sync-meta strong {
+  color: #ff4757;
+}
+
+/* ==========================================================================
+   Offline / Downloads Activity Redesign (Matches Reference Image 4)
+   ========================================================================== */
+.phi-dl-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 2px 0;
+}
+
+.phi-dl-sec-spacer {
+  margin-top: 10px;
+}
+
+.phi-dl-head-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.phi-dl-mini-pill {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: #141116;
+  color: #f2efe8;
+  border-radius: 999px;
+  height: 34px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.phi-dl-mini-pill.is-accent {
+  border-color: rgba(214, 31, 44, 0.55);
+  color: #ff6b76;
+}
+
+.phi-dl-icon-pill {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #141116;
+  color: #c9c3cf;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.phi-dl-icon-pill:active {
+  background: #221d26;
+}
+
+.phi-dl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.phi-dl-card,
+.phi-dl-card-wrap {
+  border-radius: 20px;
+  background: #141116;
+  overflow: hidden;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.phi-dl-card,
+.phi-dl-card-inner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.phi-dl-cover {
+  width: 72px;
+  height: 98px;
+  flex: 0 0 72px;
+  border-radius: 14px;
+  object-fit: cover;
+  background: #1d1921 url('/phi-card-placeholder.svg') center / cover no-repeat;
+  display: block;
+}
+
+.phi-dl-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.phi-dl-title {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #f2efe8;
+  line-height: 1.24;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.phi-dl-meta {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #a9a3ae;
+  line-height: 1.3;
+}
+
+.phi-dl-prog {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.phi-dl-prog > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #d61f2c;
+}
+
+.phi-dl-status-txt {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #c9c3cf;
+}
+
+.phi-dl-status-txt.is-err {
+  color: #ff5c67;
+}
+
+.phi-dl-inline-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.phi-dl-del-link,
+.phi-dl-ch-toggle {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #c9c3cf;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.phi-dl-del-link svg {
+  width: 15px;
+  height: 15px;
+}
+
+.phi-dl-ch-toggle svg {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.18s ease;
+}
+
+.phi-dl-ch-toggle.open svg {
+  transform: rotate(180deg);
+}
+
+.phi-dl-del-link:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.phi-dl-round-btn {
+  appearance: none;
+  border: none;
+  width: 52px;
+  height: 52px;
+  min-width: 52px;
+  border-radius: 999px;
+  background: #d61f2c;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.phi-dl-round-btn svg {
+  width: 22px;
+  height: 22px;
+}
+
+.phi-dl-round-btn:active {
+  transform: scale(0.93);
+}
+
+.phi-dl-round-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.phi-dl-ch-list {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 8px 12px 12px;
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.phi-dl-ch-row {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.phi-dl-empty {
+  border-radius: 20px;
+  background: #141116;
+  padding: 18px 16px;
+  font-size: 13.5px;
+  color: #a9a3ae;
+  line-height: 1.45;
+  text-align: center;
+}
+
+/* Storage Card (Matches Reference Image 4) */
+.phi-storage-card {
+  border-radius: 20px;
+  background: #141116;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+}
+
+.phi-storage-vol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.phi-storage-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.phi-storage-row strong {
+  font-weight: 800;
+  color: #f2efe8;
+}
+
+.phi-storage-row span {
+  font-weight: 500;
+  color: #c9c3cf;
+  white-space: nowrap;
+}
+
+.phi-storage-bar {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.phi-storage-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #d61f2c;
+}
+
+.phi-storage-note {
+  font-size: 13px;
+  font-weight: 500;
+  color: #a9a3ae;
+}
+
+.phi-wifi-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #f2efe8;
+  cursor: pointer;
+  padding-top: 2px;
+}
+
+.phi-wifi-chk {
+  width: 24px;
+  height: 24px;
+  accent-color: #d61f2c;
+  border-radius: 6px;
+  cursor: pointer;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.phi-storage-warn {
+  font-size: 12px;
+  font-weight: 600;
+  color: #fbbf24;
+  margin-top: -8px;
+}
+
+.is-deleting {
+  opacity: 0.52;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+html[data-perf-mode="lite"] .phi-lib-more-menu {
+  box-shadow: none !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}

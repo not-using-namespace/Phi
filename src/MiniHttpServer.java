@@ -97,6 +97,7 @@ public final class MiniHttpServer {
                 }
                 if (contentLength >= 0 && written != contentLength) {
                     forceClose = true;
+                    return;
                 }
             }
             out.flush();

@@ -1,6 +1,10 @@
 # Compiled artifacts & build outputs
 out/
+dist/
 android/build/
+
+# Unreferenced duplicate design exports
+icon/
 
 # Signing credentials & keystores (keep release secrets untracked)
 *.jks

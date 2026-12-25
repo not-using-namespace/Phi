@@ -41,6 +41,7 @@ public final class ComicDownloadManager {
     private final WeebCentralClient weebCentral;
     private final MangaPillClient mangaPill;
     private final MangaDexClient mangaDex;
+    private final MgekoClient mgeko;
 
     private final ExecutorService chapterPool;
     private final ExecutorService pagePool;
@@ -66,6 +67,19 @@ public final class ComicDownloadManager {
             MangaPillClient mangaPill,
             MangaDexClient mangaDex
     ) throws IOException {
+        this(projectRoot, storageProvider, wifiChecker, atsu, weebCentral, mangaPill, mangaDex, null);
+    }
+
+    public ComicDownloadManager(
+            Path projectRoot,
+            StorageProvider storageProvider,
+            BooleanSupplier wifiChecker,
+            AtsuClient atsu,
+            WeebCentralClient weebCentral,
+            MangaPillClient mangaPill,
+            MangaDexClient mangaDex,
+            MgekoClient mgeko
+    ) throws IOException {
         this.projectRoot = projectRoot;
         this.settingsFile = projectRoot.resolve("data").resolve("comic_downloads_cfg.json");
         this.storageProvider = storageProvider != null ? storageProvider : () -> defaultDesktopVolumes(projectRoot);
@@ -74,6 +88,7 @@ public final class ComicDownloadManager {
         this.weebCentral = weebCentral;
         this.mangaPill = mangaPill;
         this.mangaDex = mangaDex;
+        this.mgeko = mgeko;
 
         this.chapterPool = Executors.newFixedThreadPool(MAX_CONCURRENT_CHAPTERS, r -> {
             Thread t = new Thread(r, "psi-comic-dl-ch");
@@ -768,15 +783,10 @@ public final class ComicDownloadManager {
             job.put("error", "");
 
             String chId = Json.str(job, "chapterId");
-            String source = Json.str(job, "source");
+            String source = resolveSourceForChapter(chId, Json.str(job, "source"), "atsu");
             boolean dataSaver = Json.boolVal(job.get("dataSaver"), false);
 
-            Map<String, Object> pagesRes = switch (source) {
-                case "weebcentral" -> weebCentral.pages(chId);
-                case "mangapill" -> mangaPill.pages(chId);
-                case "mangadex" -> mangaDex.pages(chId, dataSaver);
-                default -> atsu.pages(chId);
-            };
+            Map<String, Object> pagesRes = fetchPagesForSource(source, chId, dataSaver);
             List<Object> rawPages = Json.asList(pagesRes.get("pages"));
             if (rawPages.isEmpty()) {
                 throw new IOException("Source returned 0 pages for Ch." + Json.str(job, "chapter"));
@@ -847,12 +857,7 @@ public final class ComicDownloadManager {
                                 String[] targetInfo = resolvePageTarget(pageRef);
                                 if (!targetInfo[0].startsWith("http://") && !targetInfo[0].startsWith("https://")) {
                                     if (tokenRefreshed.compareAndSet(false, true)) {
-                                        Map<String, Object> refreshed = switch (source) {
-                                            case "weebcentral" -> weebCentral.pages(chId);
-                                            case "mangapill" -> mangaPill.pages(chId);
-                                            case "mangadex" -> mangaDex.pages(chId, dataSaver);
-                                            default -> atsu.pages(chId);
-                                        };
+                                        Map<String, Object> refreshed = fetchPagesForSource(source, chId, dataSaver);
                                         List<Object> rps = Json.asList(refreshed.get("pages"));
                                         if (rps.size() == currentRawPages.size()) {
                                             for (int r = 0; r < rps.size(); r++) {
@@ -1144,6 +1149,34 @@ public final class ComicDownloadManager {
     private static String shortTag(String raw) {
         int h = (raw == null ? "" : raw).hashCode() & 0x7fffffff;
         return Integer.toString(h, 36);
+    }
+
+    private String resolveSourceForChapter(String chId, String explicit, String fallback) {
+        if (chId != null) {
+            if (chId.startsWith("at:")) return "atsu";
+            if (chId.startsWith("mg:")) return "mgeko";
+            if (chId.startsWith("wc:")) return "weebcentral";
+            if (chId.startsWith("mp:")) return "mangapill";
+        }
+        if (explicit != null && !explicit.trim().isEmpty()) {
+            return explicit.trim().toLowerCase(Locale.ROOT);
+        }
+        return fallback == null || fallback.isEmpty() ? "mangadex" : fallback;
+    }
+
+    private Map<String, Object> fetchPagesForSource(String source, String chId, boolean dataSaver)
+            throws IOException, InterruptedException {
+        String s = resolveSourceForChapter(chId, source, "atsu");
+        return switch (s) {
+            case "weebcentral" -> weebCentral.pages(chId);
+            case "mangapill" -> mangaPill.pages(chId);
+            case "mgeko" -> {
+                if (mgeko == null) throw new IOException("Mgeko source unavailable");
+                yield mgeko.pages(chId);
+            }
+            case "mangadex" -> mangaDex.pages(chId, dataSaver);
+            default -> atsu.pages(chId);
+        };
     }
 
     private static double parseChNum(String ch) {

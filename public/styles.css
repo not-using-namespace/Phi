@@ -3158,10 +3158,39 @@ body.reader-immersive .mobile-bottom-nav {
 }
 
 video::cue {
-  font-size: 0.95em;
-  line-height: 1.35;
-  background-color: rgba(12, 10, 8, 0.78);
+  font-size: 0.86em;
+  line-height: 1.28;
+  background-color: rgba(10, 8, 12, 0.72);
   color: #fffaf0;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.94);
+  padding: 2px 6px;
+}
+
+video::-webkit-media-text-track-container {
+  padding: 0 12px 14px !important;
+  box-sizing: border-box !important;
+  transition: padding-bottom 0.18s ease !important;
+}
+
+.player-shell.has-hud-open video::-webkit-media-text-track-container {
+  padding-bottom: 66px !important;
+}
+
+.player-shell.is-pw-fullscreen.has-hud-open video::-webkit-media-text-track-container {
+  padding-bottom: 84px !important;
+}
+
+.player-shell.is-pw-fullscreen video::-webkit-media-text-track-container {
+  padding-bottom: 22px !important;
+}
+
+video::-webkit-media-text-track-display {
+  width: 100% !important;
+  max-width: 100% !important;
+  left: 0 !important;
+  right: 0 !important;
+  text-align: center !important;
+  box-sizing: border-box !important;
 }
 
 .media-card-wrap {

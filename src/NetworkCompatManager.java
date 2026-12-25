@@ -142,6 +142,7 @@ public final class NetworkCompatManager {
         new ProviderSpec("weebcentral", "WeebCentral (Server 2)", "Manhwa / Manga / Manhua", "https://weebcentral.com/", "html", true, "https://weebcentral.com/", HttpSupport.BROWSER_UA),
         new ProviderSpec("mangapill", "MangaPill (Server 3)", "Manga / Manhwa / Manhua", "https://mangapill.com/", "html", true, "https://mangapill.com/", HttpSupport.BROWSER_UA),
         new ProviderSpec("mangadex", "MangaDex (Server 4)", "Manga / Manhwa / Manhua API", "https://api.mangadex.org/ping", "text_ok", true, "", HttpSupport.APP_UA),
+        new ProviderSpec("mgeko", "Mgeko (Server 5)", "Manhwa / Manga / Manhua", "https://www.mgeko.cc/", "html", true, "https://www.mgeko.cc/", HttpSupport.BROWSER_UA),
         new ProviderSpec("anilist", "AniList", "Metadata & Tracking", "https://graphql.anilist.co/", "anilist_graphql", false, "", HttpSupport.APP_UA),
         new ProviderSpec("jikan", "Jikan", "Metadata Fallback", "https://api.jikan.moe/v4/top/anime?limit=1", "json", false, "", HttpSupport.APP_UA),
         new ProviderSpec("mal", "MyAnimeList API", "Optional Tracker", "https://api.myanimelist.net/v2/anime/1", "api_optional_auth", false, "", HttpSupport.APP_UA),

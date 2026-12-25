@@ -139,6 +139,7 @@ public final class HttpSupport {
             if (referer != null && !referer.isBlank()) conn.setRequestProperty("Referer", referer);
             if (origin != null && !origin.isBlank()) conn.setRequestProperty("Origin", origin);
             if (range != null && !range.isBlank()) conn.setRequestProperty("Range", range);
+            conn.setRequestProperty("Accept-Encoding", "identity");
 
             if ("GET".equals(method)) {
                 int code = conn.getResponseCode();
@@ -608,69 +609,130 @@ public final class HttpSupport {
             }
         }
 
-        HttpURLConnection conn = null;
-        boolean closeUpstream = false;
-        boolean streamingStarted = false;
-        try {
-            String ua = target.url().contains("atsu.moe") ? APP_UA : BROWSER_UA;
-            conn = openFollowingRedirects(target.url(), "GET", ua, target.referer(), target.origin(), range, Duration.ofSeconds(18));
-            int status = conn.getResponseCode();
-            addCors(ctx);
-            if (target.vtt() && status < 400) {
-                try (InputStream in = conn.getInputStream()) {
-                    String rawVtt = in != null ? new String(readAll(in), StandardCharsets.UTF_8) : "";
-                    String cleanVtt = normalizeVttPositions(rawVtt);
-                    ctx.setHeader("Cache-Control", "no-store");
-                    streamingStarted = true;
-                    ctx.sendBytes(200, "text/vtt; charset=utf-8", cleanVtt.getBytes(StandardCharsets.UTF_8));
-                    return;
-                }
-            }
-            String ct = target.vtt() ? "text/vtt; charset=utf-8" : conn.getContentType();
-            if (ct != null && !ct.isBlank()) {
-                ctx.setHeader("Content-Type", ct);
-                if (ct.toLowerCase(Locale.ROOT).startsWith("image/")) {
-                    ctx.setHeader("Cache-Control", "public, max-age=3600");
-                }
-            }
-            String cr = conn.getHeaderField("Content-Range");
-            if (cr != null) ctx.setHeader("Content-Range", cr);
-            String ar = conn.getHeaderField("Accept-Ranges");
-            if (ar != null) ctx.setHeader("Accept-Ranges", ar);
+        String lowerTargetUrl = target.url() != null ? target.url().toLowerCase(Locale.ROOT) : "";
+        int qPos = lowerTargetUrl.indexOf('?');
+        String targetPath = qPos >= 0 ? lowerTargetUrl.substring(0, qPos) : lowerTargetUrl;
+        boolean looksLikeMediaSeg = !target.vtt() && !target.playlist() && range == null
+            && (targetPath.endsWith(".ts") || targetPath.endsWith(".m4s") || targetPath.endsWith(".aac")
+                || targetPath.endsWith(".key") || targetPath.endsWith(".cmfv") || targetPath.endsWith(".cmfa")
+                || targetPath.contains("seg-") || targetPath.contains("/hls/"));
+        int maxAttempts = looksLikeMediaSeg ? 2 : 1;
 
-            long len = conn.getContentLengthLong();
-            boolean isCacheableImg = status == 200 && range == null && !target.playlist()
-                && ct != null && ct.toLowerCase(Locale.ROOT).startsWith("image/")
-                && len > 0 && len <= 1_500_000L;
-
-            try (InputStream in = status >= 400 ? conn.getErrorStream() : conn.getInputStream()) {
-                if (status >= 400) {
-                    closeUpstream = true;
-                    if (!target.vtt() && (status == 403 || status >= 500)) {
-                        markHostUnhealthy(target.url());
+        for (int attempt = 0; attempt < maxAttempts; attempt++) {
+            HttpURLConnection conn = null;
+            boolean closeUpstream = false;
+            boolean streamingStarted = false;
+            try {
+                String ua = target.url().contains("atsu.moe") ? APP_UA : BROWSER_UA;
+                conn = openFollowingRedirects(target.url(), "GET", ua, target.referer(), target.origin(), range, Duration.ofSeconds(18));
+                int status = conn.getResponseCode();
+                addCors(ctx);
+                if (target.vtt() && status < 400) {
+                    try (InputStream in = conn.getInputStream()) {
+                        String rawVtt = in != null ? new String(readAll(in), StandardCharsets.UTF_8) : "";
+                        String cleanVtt = normalizeVttPositions(rawVtt);
+                        ctx.setHeader("Cache-Control", "no-store");
+                        streamingStarted = true;
+                        ctx.sendBytes(200, "text/vtt; charset=utf-8", cleanVtt.getBytes(StandardCharsets.UTF_8));
+                        return;
                     }
                 }
-                if (in == null) {
-                    streamingStarted = true;
-                    ctx.sendEmpty(status);
-                } else if (isCacheableImg) {
-                    byte[] imgBytes = readAll(in);
-                    putCachedImage("tok:" + tok, imgBytes, ct);
-                    streamingStarted = true;
-                    ctx.sendBytes(200, ct, imgBytes);
-                } else {
-                    streamingStarted = true;
-                    ctx.sendStream(status, len, in);
+                String ct = target.vtt() ? "text/vtt; charset=utf-8" : conn.getContentType();
+                String lowCt = ct != null ? ct.toLowerCase(Locale.ROOT) : "";
+                long len = conn.getContentLengthLong();
+                boolean isMediaSegType = status == 200 && range == null && !target.playlist() && !target.vtt()
+                    && (looksLikeMediaSeg || lowCt.contains("mp2t") || lowCt.contains("iso.segment") || lowCt.contains("octet-stream"))
+                    && (len < 0 || len <= 10_000_000L);
+                boolean isCacheableImg = status == 200 && range == null && !target.playlist() && !looksLikeMediaSeg
+                    && lowCt.startsWith("image/")
+                    && len > 0 && len <= 1_500_000L;
+
+                try (InputStream in = status >= 400 ? conn.getErrorStream() : conn.getInputStream()) {
+                    if (status >= 400) {
+                        closeUpstream = true;
+                        if (!target.vtt() && (status == 403 || status >= 500)) {
+                            markHostUnhealthy(target.url());
+                        }
+                    }
+                    if (in == null) {
+                        streamingStarted = true;
+                        if (ct != null && !ct.trim().isEmpty()) ctx.setHeader("Content-Type", ct);
+                        ctx.sendEmpty(status);
+                        return;
+                    } else if (isMediaSegType) {
+                        ByteArrayOutputStream segBuf = new ByteArrayOutputStream(len > 0 ? (int) Math.min(len, 10_000_000L) : 262144);
+                        byte[] tmp = new byte[16384];
+                        int n;
+                        int totalRead = 0;
+                        boolean exceeded = false;
+                        while ((n = in.read(tmp)) != -1) {
+                            totalRead += n;
+                            if (totalRead > 10_000_000) {
+                                exceeded = true;
+                                break;
+                            }
+                            segBuf.write(tmp, 0, n);
+                        }
+                        if (!exceeded) {
+                            if (len >= 0 && totalRead != len) {
+                                closeUpstream = true;
+                                if (attempt + 1 < maxAttempts) continue;
+                                sendJson(ctx, 502, Map.of("error", "Truncated media segment (" + totalRead + "/" + len + ")"));
+                                return;
+                            }
+                            byte[] segBytes = segBuf.toByteArray();
+                            if (ct != null && !ct.trim().isEmpty()) ctx.setHeader("Content-Type", ct);
+                            ctx.setHeader("Cache-Control", "no-store");
+                            streamingStarted = true;
+                            ctx.sendBytes(200, ct, segBytes);
+                            return;
+                        }
+                        // Segment unexpectedly >10MB: fall back to direct streaming with already-read prefix
+                        if (ct != null && !ct.trim().isEmpty()) ctx.setHeader("Content-Type", ct);
+                        String cr = conn.getHeaderField("Content-Range");
+                        if (cr != null) ctx.setHeader("Content-Range", cr);
+                        String ar = conn.getHeaderField("Accept-Ranges");
+                        if (ar != null) ctx.setHeader("Accept-Ranges", ar);
+                        streamingStarted = true;
+                        InputStream combined = new SequenceInputStream(new ByteArrayInputStream(segBuf.toByteArray()), in);
+                        ctx.sendStream(status, len, combined);
+                        return;
+                    } else if (isCacheableImg) {
+                        byte[] imgBytes = readAll(in);
+                        putCachedImage("tok:" + tok, imgBytes, ct);
+                        ctx.setHeader("Cache-Control", "public, max-age=3600");
+                        streamingStarted = true;
+                        ctx.sendBytes(200, ct, imgBytes);
+                        return;
+                    } else {
+                        if (ct != null && !ct.trim().isEmpty()) {
+                            ctx.setHeader("Content-Type", ct);
+                            if (lowCt.startsWith("image/")) {
+                                ctx.setHeader("Cache-Control", "public, max-age=3600");
+                            }
+                        }
+                        String cr = conn.getHeaderField("Content-Range");
+                        if (cr != null) ctx.setHeader("Content-Range", cr);
+                        String ar = conn.getHeaderField("Accept-Ranges");
+                        if (ar != null) ctx.setHeader("Accept-Ranges", ar);
+                        streamingStarted = true;
+                        ctx.sendStream(status, len, in);
+                        return;
+                    }
                 }
+            } catch (Exception e) {
+                closeUpstream = true;
+                if (!streamingStarted && attempt + 1 < maxAttempts) {
+                    continue;
+                }
+                if (!streamingStarted) {
+                    if (!target.vtt()) markHostUnhealthy(target.url());
+                    sendJson(ctx, 502, Map.of("error", "Asset proxy error: " + NetworkCompatManager.sanitizeTextForLog(e.getMessage())));
+                }
+                return;
+            } finally {
+                if (conn != null && closeUpstream) conn.disconnect();
             }
-        } catch (Exception e) {
-            closeUpstream = true;
-            if (!streamingStarted) {
-                if (!target.vtt()) markHostUnhealthy(target.url());
-                sendJson(ctx, 502, Map.of("error", "Asset proxy error: " + NetworkCompatManager.sanitizeTextForLog(e.getMessage())));
-            }
-        } finally {
-            if (conn != null && closeUpstream) conn.disconnect();
         }
     }
 

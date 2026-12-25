@@ -275,9 +275,13 @@ public final class TrackerClient {
         Map<String, Object> mal = Json.asMap(raw.get("mal"));
         String clientId = Json.str(mal, "clientId");
         String verifier = Json.str(mal, "pendingVerifier");
-        String redirectUri = (redirectUriOverride != null && !redirectUriOverride.isBlank())
-            ? redirectUriOverride.trim()
-            : Json.str(mal, "redirectUri");
+        String savedRedirect = Json.str(mal, "redirectUri").trim();
+        String parsedRedirect = extractRedirectOriginPath(codeOrUrl);
+        String redirectUri = !savedRedirect.isEmpty()
+            ? savedRedirect
+            : (!parsedRedirect.isEmpty()
+                ? parsedRedirect
+                : (redirectUriOverride != null ? redirectUriOverride.trim() : ""));
         if (clientId.isEmpty() || verifier.isEmpty()) {
             throw new IllegalStateException("Start MyAnimeList OAuth first so Client ID & PKCE verifier are initialized");
         }
@@ -689,6 +693,22 @@ public final class TrackerClient {
             if (amp >= 0) t = t.substring(0, amp);
         }
         return HttpSupport.urlDecode(t);
+    }
+
+    private static String extractRedirectOriginPath(String input) {
+        if (input == null) return "";
+        String t = input.trim();
+        if (!t.startsWith("http://") && !t.startsWith("https://")) return "";
+        try {
+            java.net.URI u = java.net.URI.create(t);
+            String scheme = u.getScheme();
+            String authority = u.getRawAuthority();
+            String path = u.getRawPath();
+            if (scheme == null || authority == null || authority.isEmpty()) return "";
+            return scheme + "://" + authority + (path == null ? "" : path);
+        } catch (Exception ignored) {
+            return "";
+        }
     }
 
     private static String randomPkce(int len) {

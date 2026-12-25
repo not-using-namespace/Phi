@@ -537,13 +537,22 @@ public final class AniCliEngine {
             toProbe = toProbe.subList(0, 14);
         }
 
-        // Put default / English subtitles at the top and verify the top subtitle URL in parallel (no serial delay)
+        // Prioritize Full English > English (Signs/Forced/Songs) > upstream default (if no English) > alphabetical
         subtitleTracks.sort((a, b) -> {
-            boolean aDef = Json.boolVal(a.get("isDefault"), false);
-            boolean bDef = Json.boolVal(b.get("isDefault"), false);
-            if (aDef != bDef) return aDef ? -1 : 1;
+            int ra = subtitleRank(a);
+            int rb = subtitleRank(b);
+            if (ra != rb) return Integer.compare(ra, rb);
             return Json.str(a, "label").compareToIgnoreCase(Json.str(b, "label"));
         });
+        boolean anyEnglish = false;
+        for (Map<String, Object> st : subtitleTracks) {
+            if (isEnglishSub(st)) { anyEnglish = true; break; }
+        }
+        if (anyEnglish) {
+            for (int i = 0; i < subtitleTracks.size(); i++) {
+                subtitleTracks.get(i).put("isDefault", i == 0);
+            }
+        }
         Future<Boolean> subCheckFut = null;
         if (!subtitleTracks.isEmpty() && !"dub".equals(resolvedMode)) {
             Map<String, Object> topSub = subtitleTracks.get(0);
@@ -663,11 +672,20 @@ public final class AniCliEngine {
 
         Map<String, Object> selected = selectPreferredQuality(verifiedStreams, preferredQuality);
 
+        boolean hasSoftSub = false;
+        boolean hasHardSub = false;
+        for (Map<String, Object> s : verifiedStreams) {
+            if (Json.boolVal(s.get("isSoftSub"), false)) hasSoftSub = true;
+            else hasHardSub = true;
+        }
+
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("miruroId", miruroId);
         out.put("episode", ep);
         out.put("mode", resolvedMode);
         out.put("hasDub", epHasDub);
+        out.put("hasSoftSub", hasSoftSub);
+        out.put("hasHardSub", hasHardSub);
         out.put("dubFallback", dubFallback);
         out.put("availableModes", availableModes);
         out.put("noPlayableSources", false);
@@ -748,11 +766,15 @@ public final class AniCliEngine {
                 primaryReason = Json.str(u, "reason");
             }
         }
+        boolean hasSoftSub = false;
+        boolean hasHardSub = false;
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("miruroId", miruroId);
         out.put("episode", ep);
         out.put("mode", resolvedMode);
         out.put("hasDub", epHasDub);
+        out.put("hasSoftSub", hasSoftSub);
+        out.put("hasHardSub", hasHardSub);
         out.put("dubFallback", dubFallback);
         out.put("availableModes", availableModes);
         out.put("noPlayableSources", true);
@@ -1039,6 +1061,27 @@ public final class AniCliEngine {
             if (sq.contains(needle)) return s;
         }
         return streams.get(0);
+    }
+
+    private static boolean isEnglishLangLabel(String lang, String label) {
+        String l = lang == null ? "" : lang.trim().toLowerCase(Locale.ROOT);
+        String lb = label == null ? "" : label.trim().toLowerCase(Locale.ROOT);
+        if (l.equals("en") || l.startsWith("en-") || l.startsWith("en_") || l.equals("eng") || l.equals("english")) return true;
+        return lb.contains("english") || lb.equals("en") || lb.startsWith("eng ");
+    }
+
+    private static boolean isEnglishSub(Map<String, Object> sub) {
+        return isEnglishLangLabel(Json.str(sub, "language"), Json.str(sub, "label"));
+    }
+
+    private static int subtitleRank(Map<String, Object> sub) {
+        String label = Json.str(sub, "label").toLowerCase(Locale.ROOT);
+        boolean eng = isEnglishSub(sub);
+        boolean signs = label.contains("sign") || label.contains("song") || label.contains("forced") || label.contains("sfx");
+        if (eng && !signs) return 0;
+        if (eng) return 1;
+        if (Json.boolVal(sub.get("isDefault"), false)) return 2;
+        return 3;
     }
 
     private static void collectSubtitles(

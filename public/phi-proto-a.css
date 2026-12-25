@@ -427,14 +427,21 @@ html body .app-root {
 html[data-pc-hero] .hero,
 html body .hero {
   position: relative;
-  min-height: 290px;
+  min-height: 348px;
+  height: 348px;
   border-radius: 14px;
   border: 1px solid var(--border);
-  background: var(--bg-elevated);
+  background: #0b0d12;
+  color: #f5f7ff;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 400;
+  text-align: start;
   box-shadow: none;
   overflow: hidden;
   margin: 0 0 18px;
-  padding: 0;
+  padding: 20px;
+  box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
@@ -444,28 +451,30 @@ html body .hero {
   html[data-pc-hero] .hero,
   html body .hero {
     min-height: 360px;
+    height: auto;
+    padding: 32px;
   }
 }
 
 html[data-pc-hero-backdrop] .hero .hero-backdrop,
 html body .hero .hero-backdrop {
   clip-path: none;
-  opacity: 0.45;
-  filter: saturate(1.1);
+  opacity: 0.85;
+  filter: none;
 }
 
 html[data-pc-hero-backdrop] .hero .hero-scrim,
 html body .hero .hero-scrim {
   display: block;
-  background: linear-gradient(180deg, rgba(5, 7, 13, 0.10) 0%, rgba(5, 7, 13, 0.52) 45%, rgba(5, 7, 13, 0.94) 100%);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.04) 0%, rgba(0, 0, 0, 0.30) 50%, rgba(0, 0, 0, 0.86) 100%);
 }
 
 html[data-pc-hero-content] .hero .hero-content,
 html body .hero .hero-content {
-  padding: 14px;
+  padding: 0;
   margin: 0;
   background: transparent;
-  color: #f5f7ff;
+  color: rgb(201, 207, 221);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -476,7 +485,7 @@ html body .hero .hero-content {
 @media (min-width: 769px) {
   html[data-pc-hero-content] .hero .hero-content,
   html body .hero .hero-content {
-    padding: 32px;
+    padding: 0;
     gap: 8px;
   }
 }

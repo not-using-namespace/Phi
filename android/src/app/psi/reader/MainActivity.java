@@ -160,6 +160,31 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String getNetworkTransport() {
+            try {
+                Map<String, Object> info = readAndroidNetworkInfo();
+                return String.valueOf(info.getOrDefault("transport", "Unknown"));
+            } catch (Throwable ignored) {
+                return "Unknown";
+            }
+        }
+
+        @JavascriptInterface
+        public void setFullscreenMode(boolean enable) {
+            runOnUiThread(() -> {
+                try {
+                    if (enable) {
+                        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                        setFullscreenImmersive(true);
+                    } else {
+                        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                        setFullscreenImmersive(false);
+                    }
+                } catch (Throwable ignored) {}
+            });
+        }
+
+        @JavascriptInterface
         public void exportJsonFile(String filename, String jsonContent) {
             final String safeName = (filename == null || filename.isBlank()) ? "phi-library-backup.json" : filename;
             pendingExportJson = jsonContent == null ? "{}" : jsonContent;
@@ -1027,15 +1052,6 @@ public final class MainActivity extends Activity {
             stack.addView(pb, pbLp);
         }
 
-        TextView tv = new TextView(this);
-        tv.setText("Phi");
-        tv.setTextColor(Color.parseColor("#e53935"));
-        tv.setTextSize(22f);
-        LinearLayout.LayoutParams tvLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tvLp.topMargin = (int) (12 * getResources().getDisplayMetrics().density);
-        stack.addView(tv, tvLp);
-
         FrameLayout.LayoutParams stackLp = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         overlay.addView(stack, stackLp);
@@ -1083,7 +1099,12 @@ public final class MainActivity extends Activity {
         new Thread(() -> {
             try {
                 final String prevOrigin = MainActivity.this.serverOriginUrl;
-                final MiniHttpServer srv = AniCliWebServer.startServer(appRoot.toPath(), 0, assets);
+                MiniHttpServer srv;
+                try {
+                    srv = AniCliWebServer.startServer(appRoot.toPath(), 4862, assets);
+                } catch (Throwable bindErr) {
+                    srv = AniCliWebServer.startServer(appRoot.toPath(), 0, assets);
+                }
                 MainActivity.this.server = srv;
                 final String url = "http://127.0.0.1:" + srv.getPort() + "/";
                 MainActivity.this.serverOriginUrl = url;

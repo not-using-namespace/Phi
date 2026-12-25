@@ -27,6 +27,9 @@ public final class AniCliWebServer {
     private final AtsuClient atsu;
     private final WeebCentralClient weebCentral;
     private final MangaPillClient mangaPill;
+    private final MgekoClient mgeko;
+    private final Map<String, String> comicTitleCache = new ConcurrentHashMap<>();
+    private final Map<String, Object[]> chapterFillCache = new ConcurrentHashMap<>();
     private static volatile ComicDownloadManager.StorageProvider sharedStorageProvider;
     private static volatile BooleanSupplier sharedWifiChecker;
     private static volatile NetworkCompatManager.SecretStore sharedSecretStore;
@@ -43,6 +46,7 @@ public final class AniCliWebServer {
     }
 
     private final LibraryStore store;
+    private final RecommendationEngine recs;
     private final TrackerClient trackers;
     private final DownloadManager downloads;
     private final ComicDownloadManager comicDownloads;
@@ -78,12 +82,14 @@ public final class AniCliWebServer {
         this.atsu = new AtsuClient();
         this.weebCentral = new WeebCentralClient();
         this.mangaPill = new MangaPillClient();
+        this.mgeko = new MgekoClient();
         this.store = new LibraryStore(projectRoot);
+        this.recs = new RecommendationEngine(projectRoot, this.aniList, this.atsu, this.store);
         this.trackers = new TrackerClient(projectRoot);
         this.downloads = new DownloadManager(projectRoot);
         this.comicDownloads = new ComicDownloadManager(
             projectRoot, sharedStorageProvider, sharedWifiChecker,
-            this.atsu, this.weebCentral, this.mangaPill, this.mangaDex
+            this.atsu, this.weebCentral, this.mangaPill, this.mangaDex, this.mgeko
         );
         activeInstance = this;
     }
@@ -228,6 +234,102 @@ public final class AniCliWebServer {
                     catch (Exception e) { items = fetchJikanTrendingAnime(); }
                     HttpSupport.sendJson(ex, 200, Map.of("items", items));
                 }
+                case "/api/anime/browse" -> {
+                    Set<Integer> exclIds = resolveExcludedAnimeIds(q.getOrDefault("excludeList", ""));
+                    Map<String, Object> result;
+                    try {
+                        result = new LinkedHashMap<>(aniList.browseAnime(q, exclIds));
+                    } catch (Exception e) {
+                        List<Map<String, Object>> fb = fetchJikanTrendingAnime();
+                        result = new LinkedHashMap<>();
+                        result.put("items", fb);
+                        result.put("page", parseInt(q.get("page"), 1));
+                        result.put("total", fb.size());
+                        result.put("hasNextPage", false);
+                        result.put("source", "jikan");
+                    }
+                    String lang = q.getOrDefault("language", "").trim().toLowerCase(Locale.ROOT);
+                    String qKw = q.getOrDefault("q", "").trim();
+                    if ("dub".equals(lang) && qKw.isEmpty()) {
+                        result.put("languageNote", "Enter a title keyword to verify dubbed audio availability per anime.");
+                    } else if (("dub".equals(lang) || "sub".equals(lang)) && !qKw.isEmpty()) {
+                        try {
+                            List<Map<String, Object>> mir = aniCli.search(qKw);
+                            Map<String, Map<String, Object>> byTitle = new HashMap<>();
+                            for (Map<String, Object> mr : mir) {
+                                byTitle.put(normalizeTitle(Json.str(mr, "title")), mr);
+                            }
+                            List<Map<String, Object>> filtered = new ArrayList<>();
+                            for (Object obj : Json.asList(result.get("items"))) {
+                                Map<String, Object> it = Json.asMap(obj);
+                                Map<String, Object> mr = byTitle.get(normalizeTitle(Json.str(it, "title")));
+                                if (mr == null) { filtered.add(it); continue; }
+                                int dubC = Json.numInt(mr.get("dubCount"), 0);
+                                int subC = Json.numInt(mr.get("subCount"), 0);
+                                if ("dub".equals(lang) && dubC > 0) filtered.add(it);
+                                else if ("sub".equals(lang) && (subC > 0 || dubC == 0)) filtered.add(it);
+                            }
+                            if (!filtered.isEmpty()) result.put("items", filtered);
+                        } catch (Exception ignored) {}
+                    }
+                    HttpSupport.sendJson(ex, 200, result);
+                }
+                case "/api/anime/lucky" -> {
+                    Set<Integer> exclIds = resolveExcludedAnimeIds(q.getOrDefault("excludeList", ""));
+                    Map<String, String> f = new LinkedHashMap<>(q);
+                    f.put("limit", "20");
+                    int page = 1 + new Random().nextInt(4);
+                    f.put("page", String.valueOf(page));
+                    Map<String, Object> res = aniList.browseAnime(f, exclIds);
+                    List<Object> items = Json.asList(res.get("items"));
+                    if (items.isEmpty() && page > 1) {
+                        f.put("page", "1");
+                        res = aniList.browseAnime(f, exclIds);
+                        items = Json.asList(res.get("items"));
+                    }
+                    Map<String, Object> pick = items.isEmpty() ? Map.of() : Json.asMap(items.get(new Random().nextInt(items.size())));
+                    HttpSupport.sendJson(ex, 200, Map.of("item", pick, "source", "anilist"));
+                }
+                case "/api/recommendations" -> {
+                    String kind = q.getOrDefault("kind", "comics");
+                    int limit = parseInt(q.get("limit"), 15);
+                    boolean refresh = "1".equals(q.get("refresh")) || "true".equalsIgnoreCase(q.get("refresh"));
+                    HttpSupport.sendJson(ex, 200, recs.recommend(kind, limit, refresh));
+                }
+                case "/api/recommendations/feedback" -> {
+                    if (!"POST".equalsIgnoreCase(ex.method())) {
+                        HttpSupport.sendJson(ex, 405, Map.of("error", "POST required"));
+                        return;
+                    }
+                    Map<String, Object> body = ex.bodyString().trim().isEmpty() ? Map.of() : Json.asMap(Json.parse(ex.bodyString()));
+                    HttpSupport.sendJson(ex, 200, recs.feedback(body));
+                }
+                case "/api/manga/filters" -> HttpSupport.sendJson(ex, 200, buildFilterMetadata());
+                case "/api/manga/lucky" -> {
+                    String source = q.getOrDefault("source", "atsu").toLowerCase(Locale.ROOT);
+                    String genresParam = q.getOrDefault("genres", q.getOrDefault("genre", ""));
+                    String demographic = q.getOrDefault("demographic", "");
+                    if ("atsu".equals(source) && AtsuClient.supportsAllFilters(genresParam, demographic)) {
+                        HttpSupport.sendJson(ex, 200, atsu.lucky(q));
+                    } else if ("mgeko".equals(source)) {
+                        Map<String, String> f = new LinkedHashMap<>(q);
+                        f.put("page", String.valueOf(1 + new Random().nextInt(5)));
+                        List<Object> items = Json.asList(mgeko.browseAdvanced(f).get("items"));
+                        Map<String, Object> pick = items.isEmpty() ? Map.of() : Json.asMap(items.get(new Random().nextInt(items.size())));
+                        HttpSupport.sendJson(ex, 200, Map.of("item", pick, "source", "mgeko"));
+                    } else {
+                        Map<String, String> f = new LinkedHashMap<>(q);
+                        f.put("limit", "20");
+                        f.put("page", String.valueOf(1 + new Random().nextInt(3)));
+                        List<Object> items = Json.asList(mangaDex.browseAdvanced(f).get("items"));
+                        if (items.isEmpty()) {
+                            f.put("page", "1");
+                            items = Json.asList(mangaDex.browseAdvanced(f).get("items"));
+                        }
+                        Map<String, Object> pick = items.isEmpty() ? Map.of() : Json.asMap(items.get(new Random().nextInt(items.size())));
+                        HttpSupport.sendJson(ex, 200, Map.of("item", pick, "source", "mangadex"));
+                    }
+                }
                 case "/api/anime/search" -> {
                     String query = q.getOrDefault("q", "").trim();
                     if (query.isEmpty()) {
@@ -274,15 +376,24 @@ public final class AniCliWebServer {
                     String source = q.getOrDefault("source", "atsu").toLowerCase(Locale.ROOT);
                     String type = q.getOrDefault("type", "all");
                     String query = q.getOrDefault("q", "");
-                    String sort = q.getOrDefault("sort", "followedCount");
                     int page = parseInt(q.get("page"), 1);
-                    int limit = parseInt(q.get("limit"), 24);
-                    Map<String, Object> result = switch (source) {
-                        case "weebcentral" -> weebCentral.browse(type, query, sort, page, limit);
+                    String genresParam = q.getOrDefault("genres", q.getOrDefault("genre", ""));
+                    String demographic = q.getOrDefault("demographic", "");
+                    String routedFor = "";
+                    String effectiveSource = source;
+                    if ("atsu".equals(source) && !AtsuClient.supportsAllFilters(genresParam, demographic)) {
+                        effectiveSource = "mangadex";
+                        routedFor = (demographic != null && !demographic.trim().isEmpty()) ? "demographic" : "genre";
+                    }
+                    Map<String, Object> result = new LinkedHashMap<>(switch (effectiveSource) {
+                        case "weebcentral" -> weebCentral.browseAdvanced(q);
                         case "mangapill" -> mangaPill.browse(type, query, page);
-                        case "mangadex" -> mangaDex.browse(type, query, sort, page, limit);
-                        default -> atsu.browse(type, query, sort, page, limit);
-                    };
+                        case "mangadex" -> mangaDex.browseAdvanced(q);
+                        case "mgeko" -> mgeko.browseAdvanced(q);
+                        default -> atsu.browseAdvanced(q);
+                    });
+                    result.put("effectiveSource", effectiveSource);
+                    if (!routedFor.isEmpty()) result.put("routedForFilter", routedFor);
                     HttpSupport.sendJson(ex, 200, result);
                 }
                 case "/api/manga/detail" -> {
@@ -293,11 +404,15 @@ public final class AniCliWebServer {
                     }
                     Map<String, Object> detail = id.startsWith("at:")
                         ? new LinkedHashMap<>(atsu.detail(id))
-                        : (id.startsWith("wc:")
-                            ? new LinkedHashMap<>(weebCentral.detail(id))
-                            : (id.startsWith("mp:")
-                                ? new LinkedHashMap<>(mangaPill.detail(id))
-                                : new LinkedHashMap<>(mangaDex.detail(id))));
+                        : (id.startsWith("mg:")
+                            ? new LinkedHashMap<>(mgeko.detail(id))
+                            : (id.startsWith("wc:")
+                                ? new LinkedHashMap<>(weebCentral.detail(id))
+                                : (id.startsWith("mp:")
+                                    ? new LinkedHashMap<>(mangaPill.detail(id))
+                                    : new LinkedHashMap<>(mangaDex.detail(id)))));
+                    String dTitleCache = Json.str(detail, "title").trim();
+                    if (!dTitleCache.isEmpty()) comicTitleCache.put(id, dTitleCache);
 
                     int alId = parseInt(Json.str(detail, "anilistId"), 0);
                     String adaptKey = alId > 0 ? ("id:" + alId) : ("title:" + Json.str(detail, "title").toLowerCase(Locale.ROOT).trim());
@@ -349,13 +464,78 @@ public final class AniCliWebServer {
                     String order = q.getOrDefault("order", "asc");
                     int offset = parseInt(q.get("offset"), 0);
                     int limit = parseInt(q.get("limit"), 250);
-                    Map<String, Object> ch = id.startsWith("at:")
-                        ? atsu.chapters(id, order)
-                        : (id.startsWith("wc:")
-                            ? weebCentral.chapters(id, order)
-                            : (id.startsWith("mp:")
-                                ? mangaPill.chapters(id, order)
-                                : mangaDex.chapters(id, lang, order, offset, limit)));
+                    String titleHint = q.getOrDefault("title", "").trim();
+                    String typeHint = q.getOrDefault("type", "").trim();
+                    String fillMode = q.getOrDefault("fill", "auto").trim().toLowerCase(Locale.ROOT);
+                    if (!titleHint.isEmpty()) comicTitleCache.put(id, titleHint);
+                    else titleHint = comicTitleCache.getOrDefault(id, "");
+
+                    Map<String, Object> ch = new LinkedHashMap<>(fetchChaptersById(id, lang, order, offset, limit));
+                    String primarySrc = inferComicSource(id);
+                    List<Map<String, Object>> baseList = new ArrayList<>();
+                    for (Object o : Json.asList(ch.get("chapters"))) baseList.add(new LinkedHashMap<>(Json.asMap(o)));
+                    int primaryTotal = baseList.size();
+
+                    Set<Integer> readableInts = new HashSet<>();
+                    int maxInt = 0;
+                    for (Map<String, Object> row : baseList) {
+                        if (!Json.boolVal(row.get("readable"), true)) continue;
+                        int iv = parseChapterFloorInt(Json.str(row, "chapter"));
+                        if (iv > 0) {
+                            readableInts.add(iv);
+                            if (iv > maxInt) maxInt = iv;
+                        }
+                    }
+                    boolean hasGaps = maxInt > 0 && readableInts.size() < maxInt;
+                    boolean shouldFill = !"0".equals(fillMode) && !"false".equals(fillMode)
+                        && !titleHint.isEmpty()
+                        && ("1".equals(fillMode) || "true".equals(fillMode) || readableInts.size() <= 10 || hasGaps);
+
+                    int filledMissingCount = 0;
+                    List<String> filledSources = new ArrayList<>();
+                    boolean checkedAllSources = false;
+                    if (shouldFill) {
+                        checkedAllSources = true;
+                        String fk = id + "|" + canonicalComicTitle(titleHint) + "|" + primarySrc;
+                        Object[] fc = chapterFillCache.get(fk);
+                        List<Map<String, Object>> extras = null;
+                        if (fc != null && System.currentTimeMillis() < (Long) fc[0] && !"1".equals(fillMode)) {
+                            @SuppressWarnings("unchecked")
+                            List<Map<String, Object>> cachedEx = (List<Map<String, Object>>) fc[1];
+                            extras = cachedEx;
+                        } else {
+                            extras = collectMissingChaptersAcrossSources(primarySrc, titleHint, typeHint, readableInts, order);
+                            chapterFillCache.put(fk, new Object[]{ System.currentTimeMillis() + 4L * 60L * 1000L, extras });
+                        }
+                        if (extras != null && !extras.isEmpty()) {
+                            Set<String> srcSet = new LinkedHashSet<>();
+                            for (Map<String, Object> exRow : extras) {
+                                int iv = parseChapterFloorInt(Json.str(exRow, "chapter"));
+                                if (iv > 0 && readableInts.contains(iv)) continue;
+                                baseList.add(exRow);
+                                if (iv > 0) readableInts.add(iv);
+                                filledMissingCount++;
+                                String fs = Json.str(exRow, "filledFrom");
+                                if (!fs.isEmpty()) srcSet.add(fs);
+                            }
+                            filledSources.addAll(srcSet);
+                            boolean desc = "desc".equalsIgnoreCase(order);
+                            baseList.sort((a, b) -> {
+                                double na = parseChapterDouble(Json.str(a, "chapter"));
+                                double nb = parseChapterDouble(Json.str(b, "chapter"));
+                                int cmp = desc ? Double.compare(nb, na) : Double.compare(na, nb);
+                                if (cmp != 0) return cmp;
+                                return Json.str(a, "group").compareToIgnoreCase(Json.str(b, "group"));
+                            });
+                        }
+                    }
+
+                    ch.put("chapters", baseList);
+                    ch.put("total", baseList.size());
+                    ch.put("primaryTotal", primaryTotal);
+                    ch.put("filledMissingCount", filledMissingCount);
+                    ch.put("filledSources", filledSources);
+                    ch.put("checkedAllSources", checkedAllSources);
                     HttpSupport.sendJson(ex, 200, ch);
                 }
                 case "/api/manga/pages" -> handleMangaPages(ex, q);
@@ -381,6 +561,7 @@ public final class AniCliWebServer {
                 case "/api/library/track" -> {
                     Map<String, Object> body = Json.asMap(Json.parse(ex.bodyString()));
                     Map<String, Object> lib = store.upsertTracked(body);
+                    recs.invalidate("anime".equalsIgnoreCase(Json.str(body, "mediaType")) ? "anime" : "comics");
                     HttpSupport.sendJson(ex, 200, lib);
                     String key = Json.str(body, "key");
                     Map<String, Object> tr = Json.asMap(Json.asMap(lib.get("trackedItems")).get(key));
@@ -398,6 +579,7 @@ public final class AniCliWebServer {
                 case "/api/trackers/mal/callback" -> handleMalOAuthCallback(ex, q);
                 case "/api/library/bookmark" -> {
                     Map<String, Object> body = Json.asMap(Json.parse(ex.bodyString()));
+                    recs.invalidate("anime".equalsIgnoreCase(Json.str(body, "mediaType")) ? "anime" : "comics");
                     HttpSupport.sendJson(ex, 200, store.toggleBookmark(body));
                 }
                 case "/api/library/remove" -> {
@@ -913,19 +1095,199 @@ public final class AniCliWebServer {
     private static String inferComicSource(String id) {
         if (id == null) return "atsu";
         if (id.startsWith("at:")) return "atsu";
+        if (id.startsWith("mg:")) return "mgeko";
         if (id.startsWith("wc:")) return "weebcentral";
         if (id.startsWith("mp:")) return "mangapill";
         return "mangadex";
     }
 
+    private static String prettyComicSource(String src) {
+        return switch (src == null ? "" : src.toLowerCase(Locale.ROOT)) {
+            case "atsu" -> "Server 1";
+            case "weebcentral" -> "Server 2";
+            case "mangapill" -> "Server 3";
+            case "mangadex" -> "Server 4";
+            case "mgeko" -> "Server 5";
+            default -> "Server 1";
+        };
+    }
+
+    private Map<String, Object> fetchChaptersById(String id, String lang, String order, int offset, int limit) throws Exception {
+        if (id.startsWith("at:")) return atsu.chapters(id, order);
+        if (id.startsWith("mg:")) return mgeko.chapters(id, order);
+        if (id.startsWith("wc:")) return weebCentral.chapters(id, order);
+        if (id.startsWith("mp:")) return mangaPill.chapters(id, order);
+        return mangaDex.chapters(id, lang, order, offset, limit);
+    }
+
     private Map<String, Object> fetchComicPagesRaw(String chId, boolean saver) throws Exception {
         return chId.startsWith("at:")
             ? atsu.pages(chId)
-            : (chId.startsWith("wc:")
-                ? weebCentral.pages(chId)
-                : (chId.startsWith("mp:")
-                    ? mangaPill.pages(chId)
-                    : mangaDex.pages(chId, saver)));
+            : (chId.startsWith("mg:")
+                ? mgeko.pages(chId)
+                : (chId.startsWith("wc:")
+                    ? weebCentral.pages(chId)
+                    : (chId.startsWith("mp:")
+                        ? mangaPill.pages(chId)
+                        : mangaDex.pages(chId, saver))));
+    }
+
+    private Set<Integer> resolveExcludedAnimeIds(String excludeListCsv) {
+        Set<Integer> out = new HashSet<>();
+        if (excludeListCsv == null || excludeListCsv.trim().isEmpty()) return out;
+        Set<String> want = new HashSet<>();
+        for (String p : excludeListCsv.split(",")) {
+            String k = p.trim().toLowerCase(Locale.ROOT);
+            if (!k.isEmpty()) want.add(k);
+        }
+        if (want.isEmpty()) return out;
+        Map<String, Object> lib = store.loadLibrary();
+        if (want.contains("bookmarked")) {
+            for (Object obj : Json.asList(lib.get("bookmarks"))) {
+                Map<String, Object> b = Json.asMap(obj);
+                if ("anime".equalsIgnoreCase(Json.str(b, "mediaType"))) {
+                    int id = Json.numInt(b.get("anilistId"), 0);
+                    if (id > 0) out.add(id);
+                }
+            }
+        }
+        for (Object obj : Json.asMap(lib.get("trackedItems")).values()) {
+            Map<String, Object> tr = Json.asMap(obj);
+            if (!"anime".equalsIgnoreCase(Json.str(tr, "mediaType"))) continue;
+            String st = Json.str(tr, "status").toLowerCase(Locale.ROOT);
+            boolean match = want.contains(st)
+                || ("plan_to_watch".equals(st) && want.contains("planning"))
+                || ("plan_to".equals(st) && want.contains("planning"));
+            if (match) {
+                int id = Json.numInt(tr.get("anilistId"), 0);
+                if (id > 0) out.add(id);
+            }
+        }
+        return out;
+    }
+
+    private Map<String, Object> buildFilterMetadata() {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("comicGenres", List.of(
+            "Action", "Adventure", "Boys' Love", "Comedy", "Crime", "Drama", "Fantasy",
+            "Girls' Love", "Historical", "Horror", "Isekai", "Magical Girls", "Mecha",
+            "Medical", "Mystery", "Philosophical", "Psychological", "Romance", "Sci-Fi",
+            "Slice of Life", "Sports", "Superhero", "Thriller", "Tragedy", "Wuxia"
+        ));
+        out.put("comicThemes", List.of(
+            "Aliens", "Animals", "Cooking", "Crossdressing", "Delinquents", "Demons",
+            "Genderswap", "Ghosts", "Gyaru", "Harem", "Mafia", "Magic", "Mahjong",
+            "Martial Arts", "Military", "Monster Girls", "Monsters", "Music", "Ninja",
+            "Office Workers", "Police", "Post-Apocalyptic", "Reincarnation", "Reverse Harem",
+            "Samurai", "School Life", "Supernatural", "Survival", "Time Travel",
+            "Traditional Games", "Vampires", "Video Games", "Villainess", "Virtual Reality", "Zombies"
+        ));
+        out.put("animeGenres", AniListClient.ANIME_GENRES);
+        out.put("animeThemes", AniListClient.ANIME_THEMES);
+        out.put("demographics", List.of("shounen", "seinen", "shoujo", "josei"));
+        out.put("sources", List.of(
+            Map.of("id", "atsu", "label", "Server 1 (Atsu)"),
+            Map.of("id", "weebcentral", "label", "Server 2 (WeebCentral)"),
+            Map.of("id", "mangapill", "label", "Server 3 (MangaPill)"),
+            Map.of("id", "mangadex", "label", "Server 4 (MangaDex)"),
+            Map.of("id", "mgeko", "label", "Server 5 (Mgeko)")
+        ));
+        return out;
+    }
+
+    private static String canonicalComicTitle(String title) {
+        if (title == null) return "";
+        String s = title.toLowerCase(Locale.ROOT)
+            .replaceAll("\\b(manhwa|manhua|manga|webtoon|official|colored|color|raw|uncensored)\\b", " ")
+            .replaceAll("[^a-z0-9]+", " ")
+            .trim()
+            .replaceAll("\\s+", "");
+        return s;
+    }
+
+    private static int parseChapterFloorInt(String s) {
+        double d = parseChapterDouble(s);
+        return d > 0 ? (int) Math.floor(d) : 0;
+    }
+
+    private static double parseChapterDouble(String s) {
+        if (s == null || s.trim().isEmpty()) return -1.0;
+        String clean = s.trim().replaceAll("[^0-9.]", "");
+        if (clean.isEmpty()) return -1.0;
+        try { return Double.parseDouble(clean); }
+        catch (Exception e) { return -1.0; }
+    }
+
+    private List<Map<String, Object>> collectMissingChaptersAcrossSources(
+            String primarySrc, String title, String typeHint, Set<Integer> existingInts, String order
+    ) {
+        String canonWant = canonicalComicTitle(title);
+        if (canonWant.isEmpty()) return List.of();
+        List<String> priority = List.of("atsu", "mgeko", "weebcentral", "mangapill", "mangadex");
+        Map<String, Future<List<Map<String, Object>>>> futures = new LinkedHashMap<>();
+        for (String src : priority) {
+            if (src.equals(primarySrc)) continue;
+            futures.put(src, bgExec.submit(() -> {
+                try {
+                    String t = typeHint.isEmpty() ? "all" : typeHint;
+                    Map<String, Object> br = switch (src) {
+                        case "mgeko" -> mgeko.browse(t, title, "popular", 1, 6);
+                        case "weebcentral" -> weebCentral.browse(t, title, "popular", 1, 6);
+                        case "mangapill" -> mangaPill.browse(t, title, 1);
+                        case "mangadex" -> mangaDex.browse(t, title, "popular", 1, 6);
+                        default -> atsu.browse(t, title, "popular", 1, 6);
+                    };
+                    Map<String, Object> exact = null;
+                    for (Object obj : Json.asList(br.get("items"))) {
+                        Map<String, Object> it = Json.asMap(obj);
+                        if (canonicalComicTitle(Json.str(it, "title")).equals(canonWant)) {
+                            exact = it;
+                            break;
+                        }
+                    }
+                    if (exact == null) return List.<Map<String, Object>>of();
+                    String cid = Json.str(exact, "mangadexId");
+                    Map<String, Object> chRes = fetchChaptersById(cid, "en", order, 0, 250);
+                    List<Map<String, Object>> rows = new ArrayList<>();
+                    for (Object cObj : Json.asList(chRes.get("chapters"))) {
+                        Map<String, Object> r = new LinkedHashMap<>(Json.asMap(cObj));
+                        if (!Json.boolVal(r.get("readable"), true)) continue;
+                        r.put("source", src);
+                        r.put("filledFrom", src);
+                        r.put("scanId", "fill:" + src);
+                        String grp = Json.str(r, "group");
+                        r.put("group", (grp.isEmpty() ? prettyComicSource(src) : grp) + " · via " + prettyComicSource(src));
+                        rows.add(r);
+                    }
+                    return rows;
+                } catch (Exception ignored) {
+                    return List.<Map<String, Object>>of();
+                }
+            }));
+        }
+
+        List<Map<String, Object>> extras = new ArrayList<>();
+        Set<Integer> claimed = new HashSet<>(existingInts);
+        long deadline = System.currentTimeMillis() + 5000L;
+        for (String src : priority) {
+            Future<List<Map<String, Object>>> f = futures.get(src);
+            if (f == null) continue;
+            long rem = Math.max(50L, deadline - System.currentTimeMillis());
+            try {
+                List<Map<String, Object>> srcRows = f.get(rem, TimeUnit.MILLISECONDS);
+                Set<Integer> addedFromSrc = new HashSet<>();
+                for (Map<String, Object> r : srcRows) {
+                    int iv = parseChapterFloorInt(Json.str(r, "chapter"));
+                    if (iv <= 0 || claimed.contains(iv)) continue;
+                    extras.add(r);
+                    addedFromSrc.add(iv);
+                }
+                claimed.addAll(addedFromSrc);
+            } catch (Exception ignored) {
+                f.cancel(true);
+            }
+        }
+        return extras;
     }
 
     private String[] resolveProbeTargetFromPageUrl(String pageUrl) {
@@ -1092,7 +1454,7 @@ public final class AniCliWebServer {
         final double fChNum = targetChNum;
         final String fChStr = chapterStr.trim();
 
-        List<String> allSources = List.of("atsu", "weebcentral", "mangapill", "mangadex");
+        List<String> allSources = List.of("atsu", "mgeko", "weebcentral", "mangapill", "mangadex");
         List<Callable<Map<String, Object>>> tasks = new ArrayList<>();
         for (String src : allSources) {
             if (excludedSources.contains(src)) continue;
@@ -1100,6 +1462,7 @@ public final class AniCliWebServer {
                 long t0 = System.currentTimeMillis();
                 try {
                     Map<String, Object> br = switch (src) {
+                        case "mgeko" -> mgeko.browse(type.isEmpty() ? "all" : type, title, "followedCount", 1, 6);
                         case "weebcentral" -> weebCentral.browse(type.isEmpty() ? "all" : type, title, "followedCount", 1, 6);
                         case "mangapill" -> mangaPill.browse(type.isEmpty() ? "all" : type, title, 1);
                         case "mangadex" -> mangaDex.browse(type.isEmpty() ? "all" : type, title, "followedCount", 1, 6);
@@ -1124,6 +1487,7 @@ public final class AniCliWebServer {
                     }
                     String cid = Json.str(match, "mangadexId");
                     Map<String, Object> chRes = switch (src) {
+                        case "mgeko" -> mgeko.chapters(cid, "asc");
                         case "weebcentral" -> weebCentral.chapters(cid, "asc");
                         case "mangapill" -> mangaPill.chapters(cid, "asc");
                         case "mangadex" -> mangaDex.chapters(cid, "en", "asc", 0, 250);
@@ -1196,6 +1560,83 @@ public final class AniCliWebServer {
         }
     }
 
+    private Map<String, Object> fetchComicPagesFromSource(
+            String src,
+            String title,
+            String chapterStr,
+            String type,
+            boolean saver,
+            boolean forceRetry
+    ) {
+        if (src == null || src.trim().isEmpty() || title == null || title.trim().isEmpty() || chapterStr == null || chapterStr.trim().isEmpty()) {
+            return Map.of("source", src == null ? "" : src, "verified", false, "category", "MISSING_CONTENT",
+                "label", "Unavailable", "reason", "Missing title or chapter number.");
+        }
+        String normWanted = normalizeTitle(title);
+        double targetChNum = -1.0;
+        try { targetChNum = Double.parseDouble(chapterStr.trim()); } catch (NumberFormatException ignored) {}
+        final String fChStr = chapterStr.trim();
+        long t0 = System.currentTimeMillis();
+        try {
+            Map<String, Object> br = switch (src) {
+                case "mgeko" -> mgeko.browse(type.isEmpty() ? "all" : type, title, "followedCount", 1, 8);
+                case "weebcentral" -> weebCentral.browse(type.isEmpty() ? "all" : type, title, "followedCount", 1, 8);
+                case "mangapill" -> mangaPill.browse(type.isEmpty() ? "all" : type, title, 1);
+                case "mangadex" -> mangaDex.browse(type.isEmpty() ? "all" : type, title, "followedCount", 1, 8);
+                default -> atsu.browse(type.isEmpty() ? "all" : type, title, "followedCount", 1, 8);
+            };
+            List<Object> items = Json.asList(br.get("items"));
+            Map<String, Object> match = null;
+            for (Object obj : items) {
+                Map<String, Object> it = Json.asMap(obj);
+                String itTitle = normalizeTitle(Json.str(it, "title"));
+                if (itTitle.equals(normWanted)) { match = it; break; }
+                if (match == null && !normWanted.isEmpty() && (itTitle.contains(normWanted) || normWanted.contains(itTitle))) {
+                    match = it;
+                }
+            }
+            if (match == null) {
+                return Map.of("source", src, "verified", false, "category", "MISSING_CONTENT",
+                    "label", "Not found", "reason", "Title not found on " + src + ".");
+            }
+            String cid = Json.str(match, "mangadexId");
+            Map<String, Object> chRes = switch (src) {
+                case "mgeko" -> mgeko.chapters(cid, "asc");
+                case "weebcentral" -> weebCentral.chapters(cid, "asc");
+                case "mangapill" -> mangaPill.chapters(cid, "asc");
+                case "mangadex" -> mangaDex.chapters(cid, "en", "asc", 0, 250);
+                default -> atsu.chapters(cid, "asc");
+            };
+            Map<String, Object> bestCh = null;
+            for (Object cObj : Json.asList(chRes.get("chapters"))) {
+                Map<String, Object> ch = Json.asMap(cObj);
+                if (!Json.boolVal(ch.get("readable"), true)) continue;
+                String cs = Json.str(ch, "chapter").trim();
+                if (cs.equals(fChStr)) { bestCh = ch; break; }
+                if (targetChNum >= 0) {
+                    try {
+                        if (Math.abs(Double.parseDouble(cs) - targetChNum) < 1e-4) { bestCh = ch; break; }
+                    } catch (NumberFormatException ignored) {}
+                }
+            }
+            if (bestCh == null) {
+                return Map.of("source", src, "verified", false, "category", "MISSING_CONTENT",
+                    "label", "Not found", "reason", "Chapter " + fChStr + " not found on " + src + ".");
+            }
+            String altChId = Json.str(bestCh, "id");
+            Map<String, Object> verified = verifyComicPages(src, altChId, saver, forceRetry);
+            verified.put("comicId", cid);
+            verified.put("chapter", Json.str(bestCh, "chapter"));
+            verified.put("group", Json.str(bestCh, "group"));
+            verified.put("scanId", Json.str(bestCh, "scanId"));
+            verified.put("elapsedMs", (int) Math.max(1L, System.currentTimeMillis() - t0));
+            return verified;
+        } catch (Exception ex) {
+            String[] cls = NetworkCompatManager.classifyFailure(ex, src, netCompat.isGatewayActive());
+            return Map.of("source", src, "verified", false, "category", cls[0], "label", cls[1], "reason", cls[2]);
+        }
+    }
+
     private void handleMangaPages(MiniHttpServer.HttpContext ex, Map<String, String> q) throws Exception {
         String chId = q.getOrDefault("chapterId", "").trim();
         if (chId.isEmpty()) {
@@ -1223,6 +1664,10 @@ public final class AniCliWebServer {
         boolean saver = "true".equalsIgnoreCase(q.get("saver")) || "1".equals(q.get("saver"));
         boolean forceRetry = "1".equals(q.get("forceRetry")) || "true".equalsIgnoreCase(q.get("forceRetry"));
         boolean autoFallback = "1".equals(q.get("autoFallback")) || "true".equalsIgnoreCase(q.get("autoFallback"));
+        String preferSource = q.getOrDefault("preferSource", "").trim().toLowerCase(Locale.ROOT);
+        String fbTitle = q.getOrDefault("title", "").trim();
+        String fbChapter = q.getOrDefault("chapter", "").trim();
+        String fbType = q.getOrDefault("type", "all").trim();
         String primarySource = inferComicSource(chId);
         Set<String> excluded = new HashSet<>();
         String exclRaw = q.getOrDefault("excludeSources", "").trim();
@@ -1234,11 +1679,44 @@ public final class AniCliWebServer {
         }
 
         List<Map<String, Object>> unavailable = new ArrayList<>();
+        // If user explicitly requested a different provider, query that exact provider first!
+        if (!preferSource.isEmpty() && !preferSource.equals(primarySource)) {
+            Map<String, Object> prefRes = new LinkedHashMap<>(fetchComicPagesFromSource(preferSource, fbTitle, fbChapter, fbType, saver, forceRetry));
+            if (Json.boolVal(prefRes.get("verified"), false) && !Json.asList(prefRes.get("pages")).isEmpty()) {
+                prefRes.put("noPlayableSources", false);
+                prefRes.put("fallbackUsed", false);
+                prefRes.put("switchedByUser", true);
+                prefRes.put("unavailableSources", unavailable);
+                HttpSupport.sendJson(ex, 200, prefRes);
+                return;
+            }
+            unavailable.add(Map.of(
+                "provider", preferSource,
+                "server", preferSource,
+                "host", Json.str(prefRes, "host"),
+                "category", Json.str(prefRes, "category"),
+                "label", Json.str(prefRes, "label"),
+                "reason", NetworkCompatManager.sanitizeTextForLog(Json.str(prefRes, "reason"))
+            ));
+            excluded.add(preferSource);
+            if (!autoFallback) {
+                Map<String, Object> failOut = new LinkedHashMap<>(prefRes);
+                failOut.put("noPlayableSources", true);
+                failOut.put("verified", false);
+                failOut.put("unavailableSources", unavailable);
+                failOut.put("emptyMessage", Json.str(prefRes, "reason").isEmpty()
+                    ? ("Chapter not available on " + preferSource + ".")
+                    : Json.str(prefRes, "reason"));
+                HttpSupport.sendJson(ex, 200, failOut);
+                return;
+            }
+        }
+
         if (!excluded.contains(primarySource)) {
             Map<String, Object> primary = verifyComicPages(primarySource, chId, saver, forceRetry);
             if (Json.boolVal(primary.get("verified"), false) && !Json.asList(primary.get("pages")).isEmpty()) {
                 primary.put("noPlayableSources", false);
-                primary.put("fallbackUsed", false);
+                primary.put("fallbackUsed", !preferSource.isEmpty() && !preferSource.equals(primarySource));
                 primary.put("unavailableSources", unavailable);
                 HttpSupport.sendJson(ex, 200, primary);
                 return;
@@ -1256,9 +1734,6 @@ public final class AniCliWebServer {
 
         // Only search alternate registered comic sources when primary fails or was excluded (zero cost on healthy chapters!)
         if (autoFallback) {
-            String fbTitle = q.getOrDefault("title", "").trim();
-            String fbChapter = q.getOrDefault("chapter", "").trim();
-            String fbType = q.getOrDefault("type", "all").trim();
             Map<String, Object> fb = findBestComicFallback(fbTitle, fbChapter, fbType, excluded, saver, forceRetry);
             if (fb != null) {
                 for (Object uObj : Json.asList(fb.get("alternateUnavailable"))) {
@@ -1386,6 +1861,10 @@ public final class AniCliWebServer {
     private List<Map<String, Object>> suggestComics(String scope, String source, String query, int limit) throws Exception {
         String type = "all".equals(scope) ? "all" : scope;
         Map<String, Object> raw = switch (source) {
+            case "mgeko" -> {
+                try { yield mgeko.browse(type, query, "followedCount", 1, limit); }
+                catch (Exception e) { yield atsu.browse(type, query, "followedCount", 1, limit); }
+            }
             case "weebcentral" -> {
                 try { yield weebCentral.browse(type, query, "followedCount", 1, limit); }
                 catch (Exception e) { yield atsu.browse(type, query, "followedCount", 1, limit); }

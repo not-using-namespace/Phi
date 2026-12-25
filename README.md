@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/not-using-namespace/Phi/releases/latest">
-      <img src="https://img.shields.io/badge/Download-Latest%20APK-e53935?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK" />
+      <img src="https://img.shields.io/badge/Release-v2.1.0-d61f2c?style=for-the-badge&logo=android&logoColor=white" alt="Download Phi v2.1.0 APK" />
     </a>
     <img src="https://img.shields.io/badge/Java-17%2B-orange?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 17+" />
     <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3ddc84?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0+" />
@@ -14,59 +14,95 @@
 
 ---
 
-## Screenshots
+## Screenshots (v2.1.0)
 
 <table>
   <tr>
-    <td align="center"><strong>Home &amp; Spotlight</strong></td>
-    <td align="center"><strong>Series Details</strong></td>
-    <td align="center"><strong>Settings &amp; Themes</strong></td>
+    <td align="center"><strong>Home &amp; Spotlight (Anime)</strong></td>
+    <td align="center"><strong>Spotlight Carousel (Manhwa)</strong></td>
+    <td align="center"><strong>Anime Watch Room (Controls)</strong></td>
   </tr>
   <tr>
-    <td align="center"><img src="./release_images/1.jpeg" alt="Phi Home Screen" width="230" /></td>
-    <td align="center"><img src="./release_images/3.jpeg" alt="Phi Manga Detail Screen" width="230" /></td>
-    <td align="center"><img src="./release_images/4.jpeg" alt="Phi Settings and Theme Picker" width="230" /></td>
+    <td align="center"><img src="./release_images/1.jpeg" alt="Phi Home and Anime Spotlight" width="230" /></td>
+    <td align="center"><img src="./release_images/2.jpeg" alt="Phi Manhwa Spotlight Carousel" width="230" /></td>
+    <td align="center"><img src="./release_images/6.jpeg" alt="Phi Anime Watch Room Controls" width="230" /></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>Anime Watch Room (Clean View)</strong></td>
+    <td align="center"><strong>Episode Download Options</strong></td>
+    <td align="center"><strong>Redesigned Library</strong></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="./release_images/9.jpeg" alt="Phi Anime Watch Room Playback" width="230" /></td>
+    <td align="center"><img src="./release_images/8.jpeg" alt="Phi Episode Download Options Dialog" width="230" /></td>
+    <td align="center"><img src="./release_images/5.jpeg" alt="Phi Redesigned Library View" width="230" /></td>
   </tr>
   <tr>
     <td align="center"><strong>Offline Downloads &amp; Storage</strong></td>
-    <td align="center"><strong>Loading Screen</strong></td>
-    <td align="center"><strong>Continue &amp; Bookmarks</strong></td>
+    <td align="center"><strong>Manhwa &amp; Recommendations</strong></td>
+    <td align="center"><strong>Anime &amp; Recommendations</strong></td>
   </tr>
   <tr>
-    <td align="center"><img src="./release_images/6.jpeg" alt="Phi Offline Downloads and Storage" width="230" /></td>
-    <td align="center"><img src="./release_images/5.jpeg" alt="Phi Loading Screen" width="230" /></td>
-    <td align="center"><img src="./release_images/8.jpeg" alt="Phi Library Continue and Bookmarks" width="230" /></td>
+    <td align="center"><img src="./release_images/7.jpeg" alt="Phi Offline Downloads and Storage" width="230" /></td>
+    <td align="center"><img src="./release_images/3.jpeg" alt="Phi Manhwa Catalog and Recommendations" width="230" /></td>
+    <td align="center"><img src="./release_images/4.jpeg" alt="Phi Anime Catalog and Recommendations" width="230" /></td>
   </tr>
 </table>
 
 <details>
-  <summary>More Library Screenshots</summary>
+  <summary>More Screenshots</summary>
   <br />
   <table>
     <tr>
-      <td align="center"><strong>Mixed Media Bookmarks</strong></td>
-      <td align="center"><strong>Saved Comics Grid</strong></td>
+      <td align="center"><strong>Manga Catalog Grid</strong></td>
     </tr>
     <tr>
-      <td align="center"><img src="./release_images/7.jpeg" alt="Phi Library Mixed Bookmarks" width="230" /></td>
-      <td align="center"><img src="./release_images/2.jpeg" alt="Phi Saved Bookmarks Grid" width="230" /></td>
+      <td align="center"><img src="./release_images/10.jpeg" alt="Phi Manga Catalog Grid" width="230" /></td>
     </tr>
   </table>
 </details>
 
 ---
 
-## What's New &amp; Features
+## What's New in v2.1.0 (UI Redesign &amp; New Features)
 
-- **Anime Streaming &amp; Offline Downloads** — Adaptive HLS playback (`hls.js`), Subtitled &amp; Dubbed switching, quality/mirror selector, +85s intro skip, Theater mode, and local episode downloads.
-- **Multi-Source Comic Reader** — Browse and read Manhwa, Manga &amp; Manhua across multiple sources (`Atsu`, `MangaDex`, `WeebCentral`, `MangaPill`) with long-strip webtoon mode, paged (`LTR` / `RTL`) mode, scanlation group filtering, accurate single-source chapter counts, auto-scroll, and reader appearance controls (width, gap, dim, greyscale).
-- **Fullscreen Reader Experience** — Distraction-free reading with hidden navigation bars, double-tap HUD toggle with quick-hint pill, and pinch-to-zoom enabled strictly inside the comic reader.
-- **Concurrent Downloads &amp; Storage Control** — Parallel multi-chapter/page downloads with resume support, immediate deleting feedback and *Downloaded* completion badges, Internal Storage &amp; removable SD Card selection, and Wi-Fi-only download queue.
-- **Redesigned Mobile UI &amp; 24 Themes** — Floating pill topbar, compact expandable mobile search, animated expanding bottom navigation pill, elevated chapter sheets, and **24 color themes** (*Yotsuba, Tokyo Night, Monochrome, Lavender, Midnight Dusk, Nord, Strawberry Daiquiri, Tako, Teal &amp; Turquoise, Tidal Wave, Yin &amp; Yang, Monokai*, and more) with **System / Light / Dark** modes and a *Fluid Smooth Animations* toggle.
-- **Library, Schedule &amp; Trackers** — *Continue Watching &amp; Reading* history with non-overlapping bottom progress bars, bookmarks with one-click removal, upcoming episode schedule, and tracker integration (AniList, MyAnimeList, Google backup).
-- **In-App OTA Updates (Android)** — Quiet daily update check plus manual **Settings → App Updates** downloader backed by GitHub Releases (`version.json`), strict HTTPS/host allowlisting, and SHA-256 verification before launching Android's installer.
-- **Network Diagnostics (FortiGuard)** — Built-in connectivity diagnostics and Android Keystore-backed secret storage.
-- **Zero-Dependency Backend** — Pure Java 17 embedded HTTP server shared between Desktop and Android (`API 26+`), requiring no Node.js or Python runtime.
+Phi v2.1.0 is a **ground-up visual redesign** focused on making watching anime, reading comics, and managing your library feel simpler, cleaner, and faster on phones:
+
+- **Brand-New Home &amp; 10-Title Spotlight Carousel** — The top of the home screen now lets you swipe through 10 featured anime, manhwa, and manga picks. Tapping anywhere on a spotlight card opens its details, and the main button smartly says *Watch Episode 1*, *Read Chapter 1*, or *Continue Watching / Reading* based on your history.
+- **Redesigned OLED Anime Player** — A sleek black video player with clean, easy-to-tap overlay controls (back, settings, `-10s`, smooth play/pause, `+10s`, timeline scrubber, and fullscreen). Everything you need sits right beneath the video: *Previous / Next episode*, quick action buttons (*Restart, Save, Download, Theater*), an easy grouped menu for *Audio, Soft/Hard Sub, Server (`α`, `β`, `γ`…), Quality, and Subtitles*, and a vertically stacked episode list.
+- **Choose Subtitle Type &amp; Quality When Downloading** — When saving an anime episode offline, a clean popup now asks whether you want *Soft Sub* (selectable text) or *Hard Sub* (burned into the video), along with which quality and server to download.
+- **Seasons &amp; Adaptations Cards** — Anime pages now show horizontal scrollable cards for every related season (with cover art and season labels) and a separate *Adaptation* row linking to matching manga, manhwa, or light novels.
+- **Smart Recommendations** — Personalized *Recommended for you* rows appear across Anime, Manhwa, and Manga based on what you actually watch and read, with quick options to refresh, scroll, or dismiss titles you aren't interested in.
+- **New Library &amp; Sync Hub** — Tracked titles are now displayed in spacious dark cards with swipeable filter pills (*All, In progress, Plan to, Completed, On hold, Dropped*), a clear progress bar, a quick status dropdown, and one-tap `+1 Ep`, `+1 Ch`, *Start*, or *Rewatch* buttons. A dedicated **Sync &amp; backup** page groups *AniList*, *MyAnimeList*, *Google Drive*, *Export / Import JSON*, and a safe *Clear history* button (asks to confirm first).
+- **Redesigned Offline &amp; Storage Screen** — Downloaded *Anime* and *Manhwa and manga* now feature large cover cards with one-tap crimson Play and Book buttons, inline *Delete* actions, expandable chapter lists, and a clean *Storage* card showing free space on Internal Storage and SD card plus a *Download on Wi-Fi only* toggle.
+- **Polished Offline Mode** — When your phone loses internet, Phi shows a friendly animated offline screen and still surfaces your downloaded anime, manhwa, and manga right on the home screen so you can keep watching or reading without interruption.
+- **Smoother Comic Reading** — Switch comic sources directly from the floating reader bar, see a subtle flashing Phi placeholder while slow pages load instead of blank gaps or stacked images, enjoy automatic preloading of upcoming pages, jump straight to your current chapter inside the chapter picker, and turn manga pages naturally by tapping the right side for next and left side for previous.
+- **Refreshed Navigation &amp; Cleaner Look** — Rounded pill top bar featuring the circled `φ` symbol with a subtle fading grid and soft outer glow, cleaner splash screen without extra text, consistent card artwork placeholders, and **24 color themes** with *System / Light / Dark* modes.
+
+---
+
+## Bug Fixes &amp; Technical Improvements (v2.1.0)
+
+- **Android MediaCodec H.264 Corruption &amp; Smearing (`c2.qti.avc.decoder`)**:
+  - Identified via `adb logcat` (`QC2Comp: Queued/Done: Skip logging corrupted work`, `MediaCodec discarded an unknown buffer`) on `1920×1080` H.264 encodes on Qualcomm `SM4350` devices.
+  - Updated `HttpSupport.handleProxyAsset()` to send `Accept-Encoding: identity`, atomically buffer non-ranged media segments (`≤ 10 MB`) with `Content-Length` integrity checks and 1 retry on truncated reads, and updated `MiniHttpServer.sendStream()` to avoid flushing partial payloads on byte-count mismatch.
+  - Hardened `hls.js` pipeline in `public/app.js`: attached media before `loadSource()` via `MEDIA_ATTACHED`, enabled `enableWorker: true`, passed `startPosition` directly instead of double-seeking inside `onloadedmetadata`/`oncanplay`, merged the overwritten `video.onplaying` handler, raised `maxBufferHole` (`0.5`), `nudgeOffset` (`0.1`), `nudgeMaxRetry` (`5`), and `maxAudioFramesDrift` (`2`), deferred `video.play()` until `>= 2` fragments or `>= 2.5s` buffered, and locked `autoStartLoad: false` until `MANIFEST_PARSED` caps `auto`/`best` streams (including `"auto (1080p)"` regex handling) to `720p` via `startLevel`/`currentLevel`/`nextLevel`/`autoLevelCapping` (keeping explicit `1080p` selectable).
+- **Subtitle State &amp; Rendering**:
+  - Added `clearVideoSubtitles()` to flush disabled `TextTrack` cues and remove stale `<track>` elements across server/quality switches.
+  - Enforced mutual exclusion between soft-sub and hard-sub streams (`hasSoftSub` / `hasHardSub` flags in `AniCliEngine.java`) and dynamically adjusted `VTTCue.line` based on HUD visibility and fullscreen state while flattening redundant hard line breaks on non-dialogue cues.
+- **Fullscreen, Layout &amp; Scroll Stability**:
+  - Implemented `PsiAndroid.setFullscreenMode(boolean)` in `MainActivity.java` paired with high-specificity `body.is-pw-fullscreen` viewport rules (`100vw × 100dvh`, safe-area insets) and back-button fullscreen exit handling in `window.__psiHandleBack`.
+  - Fixed `flex-shrink` collapse on `.pw-detail-panel` / `.pw-scroll-pane` and converted mobile `.pw-detail-panel` to `display: block` with `overscroll-behavior-x: contain` to restore vertical scrolling and horizontal `.phi-season-rail` swiping.
+  - Removed fixed `157.5px` height override on `.grid-catalog > .cw-anime-wrap.cw-comic-wrap .cw-anime-thumb` to eliminate uneven vertical card enlargement in Library grids.
+- **Season &amp; Adaptation Graph Resolution**:
+  - Updated `AniListClient.detail()` to traverse full `PREQUEL`/`SEQUEL` relation chains (up to 8 cached hops via `relhop|<id>`), filter `NOT_YET_RELEASED`/`CANCELLED` entries, sort chronologically into `animeSeasons`, and split non-anime entries into `adaptations`.
+- **Offline API &amp; Reader Networking**:
+  - Fixed offline comic library fetch endpoint mismatch (`/api/downloads/comics` → `/api/manga-downloads`) in `mountOfflineDownloadedMedia()`.
+  - Added explicit provider switching (`preferSource` / `preferOffline=0`) and `fetchComicPagesFromSource()` in `AniCliWebServer.java` with API 26-compatible string checks (`trim().isEmpty()`).
+  - Replaced stacked loading images with fixed-height `.reader-page-slot` placeholders and added `IntersectionObserver`-driven lookahead preloading (`900px` root margin) plus tap-to-retry on failed pages.
+  - Fixed manga paged tap/key direction (`ArrowRight`/right-side tap → `+1`, `ArrowLeft`/left-side tap → `-1`) and auto-centered the active chapter in `openReaderChaptersModal()`.
+- **Core Stack &amp; Android 12+ Performance**:
+  - Added `MgekoClient.java` and `RecommendationEngine.java`, adaptive lite-mode rendering guards (`html[data-perf-mode="lite"]`), and eliminated recursive `150ms` player loading counter redraws in favor of static CSS spinner states.
 
 ---
 
@@ -74,7 +110,8 @@
 
 1. Download the latest `Phi.apk` from [**GitHub Releases**](https://github.com/not-using-namespace/Phi/releases/latest) *(Android 8.0+ / API 26+)*.
 2. Open the APK on your device and allow **Install unknown apps** if prompted.
-3. Launch **Phi** — the embedded local server starts automatically inside the app.
+3. If Google Play Protect shows **Scan app**, tap *Scan app* — this is normal for sideloaded APKs outside Google Play (and because Phi requests `REQUEST_INSTALL_PACKAGES` for in-app OTA updates).
+4. Launch **Phi** — the embedded local server starts automatically inside the app.
 
 > Once installed, future releases can be downloaded and installed directly inside the app via **Settings → App Updates**.
 
@@ -117,7 +154,7 @@ powershell -ExecutionPolicy Bypass -File .\deploy-android.ps1
 
 ### Automated GitHub Releases
 
-Pushing a version tag (e.g. `v1.0.1`) or running **Actions → Release Android APK** triggers [`.github/workflows/release-apk.yml`](./.github/workflows/release-apk.yml), which builds and signs `Phi.apk` using repository secret `PSI_KEYSTORE_B64`, verifies API 26 compatibility, generates `version.json` with its SHA-256 checksum, and publishes both assets to GitHub Releases.
+Pushing a version tag (e.g. `v2.1.0`) or running **Actions → Release Android APK** triggers [`.github/workflows/release-apk.yml`](./.github/workflows/release-apk.yml), which builds and signs `Phi.apk` using repository secret `PSI_KEYSTORE_B64`, verifies API 26 compatibility, generates `version.json` with its SHA-256 checksum, and publishes both assets to GitHub Releases.
 
 ---
 
@@ -125,18 +162,18 @@ Pushing a version tag (e.g. `v1.0.1`) or running **Actions → Release Android A
 
 ```text
 Phi/
-├── src/                                   # Pure-Java HTTP server, media/comic clients, download & network managers
-├── public/                                # Responsive HTML/CSS/JS frontend, 24 themes, transparent brand assets, hls.min.js
+├── src/                                   # Pure-Java HTTP server, media/comic/recommendation clients, download & network managers
+├── public/                                # Responsive HTML/CSS/JS frontend, 24 themes, SVGs, logo assets, hls.min.js
 ├── android/
 │   ├── AndroidManifest.xml                # Permissions, launcher activity & UpdateFileProvider registration
 │   ├── res/                               # Adaptive app icon, splash & network security config
 │   └── src/app/psi/reader/
-│       ├── MainActivity.java              # WebView host, embedded server boot, storage & OTA updater bridges
+│       ├── MainActivity.java              # WebView host, embedded server boot, fullscreen, storage & OTA updater bridges
 │       └── UpdateFileProvider.java        # Pure-SDK read-only ContentProvider for in-app APK installs
 ├── .github/workflows/release-apk.yml      # Automated CI APK build, signing & GitHub Release publisher
 ├── release_images/                        # App screenshots featured in this README
 ├── build-apk.ps1                          # Local Android APK build & signing script
 ├── deploy-android.ps1                     # Rebuild & reinstall helper for USB-connected Android devices
-├── start.ps1                              # Desktop launcher (PowerShell)
-└── start.bat                              # Desktop launcher (Batch)
+├── start.bat                              # Desktop launcher (Batch)
+└── start.ps1                              # Desktop launcher (PowerShell)
 ```

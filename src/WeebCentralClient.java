@@ -42,17 +42,41 @@ public final class WeebCentralClient {
     @SuppressWarnings("unchecked")
     public Map<String, Object> browse(String type, String query, String sort, int page, int limit)
             throws IOException, InterruptedException {
-        int safeLimit = Math.max(1, Math.min(limit, 32));
-        int safePage = Math.max(1, page);
-        int offset = (safePage - 1) * safeLimit;
+        Map<String, String> f = new LinkedHashMap<>();
+        if (type != null) f.put("type", type);
+        if (query != null) f.put("q", query);
+        if (sort != null) f.put("sort", sort);
+        f.put("page", String.valueOf(page));
+        f.put("limit", String.valueOf(limit));
+        return browseAdvanced(f);
+    }
 
-        String cacheKey = "wc|browse|" + type + "|" + query + "|" + sort + "|" + safePage + "|" + safeLimit;
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> browseAdvanced(Map<String, String> filters)
+            throws IOException, InterruptedException {
+        Map<String, String> f = filters == null ? Collections.emptyMap() : filters;
+        int safeLimit = Math.max(1, Math.min(parseIntSafeDefault(f.get("limit"), 24), 32));
+        int safePage = Math.max(1, parseIntSafeDefault(f.get("page"), 1));
+        int offset = (safePage - 1) * safeLimit;
+        String type = f.getOrDefault("type", "all");
+        String query = f.getOrDefault("q", "");
+        String sort = f.getOrDefault("sort", "popular");
+        String status = f.getOrDefault("status", "");
+        String genres = f.getOrDefault("genres", f.getOrDefault("genre", ""));
+        String excludeGenres = f.getOrDefault("excludeGenres", f.getOrDefault("excludeGenre", ""));
+        String author = f.getOrDefault("author", "");
+        int yearFrom = parseIntSafeDefault(f.get("yearFrom"), 0);
+        int yearTo = parseIntSafeDefault(f.get("yearTo"), 0);
+
+        String cacheKey = "wc|adv|" + type + "|" + query + "|" + sort + "|" + status + "|" + genres
+            + "|" + excludeGenres + "|" + author + "|" + yearFrom + "|" + yearTo + "|" + safePage + "|" + safeLimit;
         Object cached = getCached(cacheKey);
         if (cached != null) return (Map<String, Object>) cached;
 
-        String wcSort = switch (sort == null ? "" : sort) {
-            case "latestUploadedChapter", "latest" -> "Latest%20Updates";
-            case "rating" -> "Best%20Match";
+        String wcSort = switch (sort == null ? "" : sort.toLowerCase(Locale.ROOT)) {
+            case "latestuploadedchapter", "latest" -> "Latest%20Updates";
+            case "rating", "score" -> "Best%20Match";
+            case "newest", "year" -> "Newest";
             default -> "Popularity";
         };
         StringBuilder url = new StringBuilder(BASE)
@@ -62,10 +86,11 @@ public final class WeebCentralClient {
             .append("&order=Descending")
             .append("&display_mode=Full+Display");
 
-        if (query != null && !query.isBlank()) {
+        if (query != null && !query.trim().isEmpty()) {
             url.append("&text=").append(HttpSupport.urlEncode(query.trim()));
         }
-        String wcType = switch (type == null ? "" : type.toLowerCase(Locale.ROOT)) {
+        String firstType = type == null ? "" : type.split(",")[0].trim().toLowerCase(Locale.ROOT);
+        String wcType = switch (firstType) {
             case "manhwa" -> "Manhwa";
             case "manga" -> "Manga";
             case "manhua" -> "Manhua";
@@ -73,6 +98,31 @@ public final class WeebCentralClient {
         };
         if (!wcType.isEmpty()) {
             url.append("&included_type=").append(wcType);
+        }
+        if (status != null && !status.trim().isEmpty() && !"all".equalsIgnoreCase(status.trim())) {
+            String wcStatus = switch (status.trim().toLowerCase(Locale.ROOT)) {
+                case "ongoing", "releasing" -> "Ongoing";
+                case "completed", "complete", "finished" -> "Complete";
+                case "hiatus" -> "Hiatus";
+                case "cancelled", "canceled" -> "Canceled";
+                default -> "";
+            };
+            if (!wcStatus.isEmpty()) url.append("&included_status=").append(HttpSupport.urlEncode(wcStatus));
+        }
+        if (genres != null && !genres.trim().isEmpty()) {
+            for (String g : genres.split(",")) {
+                String gc = g.trim();
+                if (!gc.isEmpty()) url.append("&included_tag=").append(HttpSupport.urlEncode(gc));
+            }
+        }
+        if (excludeGenres != null && !excludeGenres.trim().isEmpty()) {
+            for (String eg : excludeGenres.split(",")) {
+                String ec = eg.trim();
+                if (!ec.isEmpty()) url.append("&excluded_tag=").append(HttpSupport.urlEncode(ec));
+            }
+        }
+        if (author != null && !author.trim().isEmpty()) {
+            url.append("&author=").append(HttpSupport.urlEncode(author.trim()));
         }
 
         String html = HttpSupport.httpGetText(url.toString(), HttpSupport.BROWSER_UA, BASE + "/search", BASE, Duration.ofSeconds(15));
@@ -92,15 +142,17 @@ public final class WeebCentralClient {
             String coverProxy = proxyImg(coverRaw);
             String itemType = firstMatch(TYPE_PAT, block, 1).toLowerCase(Locale.ROOT);
             if (itemType.isEmpty()) itemType = wcType.isEmpty() ? "manga" : wcType.toLowerCase(Locale.ROOT);
-            String status = firstMatch(STATUS_PAT, block, 1).toUpperCase(Locale.ROOT);
+            String itemStatus = firstMatch(STATUS_PAT, block, 1).toUpperCase(Locale.ROOT);
             int year = parseIntSafe(firstMatch(YEAR_PAT, block, 1));
+            if (yearFrom > 0 && year > 0 && year < yearFrom) continue;
+            if (yearTo > 0 && year > 0 && year > yearTo) continue;
 
             List<String> authors = allMatches(AUTHOR_PAT, block, 1);
-            List<String> genres = new ArrayList<>();
+            List<String> genresList = new ArrayList<>();
             String tagBlock = firstMatch(TAG_SPAN_PAT, block, 1);
             if (!tagBlock.isEmpty()) {
                 for (String g : allMatches(SPAN_TEXT, tagBlock, 1)) {
-                    genres.add(g.replace(",", "").trim());
+                    genresList.add(g.replace(",", "").trim());
                 }
             }
 
@@ -110,10 +162,10 @@ public final class WeebCentralClient {
             item.put("mediaType", itemType);
             item.put("title", title);
             item.put("coverUrl", coverProxy);
-            item.put("status", status);
+            item.put("status", itemStatus);
             item.put("seasonYear", year);
             item.put("authors", authors);
-            item.put("genres", genres);
+            item.put("genres", genresList);
             items.add(item);
         }
 
@@ -123,8 +175,15 @@ public final class WeebCentralClient {
         out.put("page", safePage);
         out.put("limit", safeLimit);
         out.put("total", items.size());
+        out.put("hasNextPage", blocks.length - 1 >= safeLimit);
         cache.put(cacheKey, new CacheEntry(System.currentTimeMillis() + CACHE_TTL_MS, out));
         return out;
+    }
+
+    private static int parseIntSafeDefault(String s, int def) {
+        if (s == null || s.trim().isEmpty()) return def;
+        try { return Integer.parseInt(s.trim()); }
+        catch (NumberFormatException e) { return def; }
     }
 
     @SuppressWarnings("unchecked")
