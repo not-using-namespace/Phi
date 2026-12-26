@@ -21,6 +21,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.StatFs;
 import android.provider.Settings;
+import android.speech.tts.TextToSpeech;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
@@ -98,11 +99,14 @@ public final class MainActivity extends Activity {
     private volatile int bootRetryCount = 0;
     private ConnectivityManager.NetworkCallback networkCallback;
     private volatile String lastTransportKey = "";
+    private TextToSpeech novelTts;
+    private volatile boolean novelTtsReady = false;
     private final Map<String, byte[]> apkAssetCache = new ConcurrentHashMap<>();
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingExportJson = "";
     private static final int REQ_IMPORT_JSON = 4101;
     private static final int REQ_EXPORT_JSON = 4102;
+    private static final int REQ_NATIVE_PLAYER = 4103;
     private static final String UPDATE_VERSION_JSON_URL = "https://github.com/not-using-namespace/Phi/releases/latest/download/version.json";
     private static final String UPDATE_API_LATEST_URL = "https://api.github.com/repos/not-using-namespace/Phi/releases/latest";
     private static final String UPDATE_DEFAULT_APK_URL = "https://github.com/not-using-namespace/Phi/releases/latest/download/Phi.apk";
@@ -170,6 +174,46 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean ttsIsAvailable() {
+            return true;
+        }
+
+        @JavascriptInterface
+        public void ttsSpeak(String text, float rate) {
+            final String safeText = text == null ? "" : text.trim();
+            final float safeRate = Math.max(0.5f, Math.min(2.2f, rate <= 0f ? 1.0f : rate));
+            if (safeText.isEmpty()) return;
+            runOnUiThread(() -> {
+                try {
+                    if (novelTts == null) {
+                        novelTts = new TextToSpeech(MainActivity.this, status -> {
+                            novelTtsReady = (status == TextToSpeech.SUCCESS);
+                            if (novelTtsReady && novelTts != null) {
+                                try {
+                                    novelTts.setLanguage(Locale.getDefault());
+                                    novelTts.setSpeechRate(safeRate);
+                                    novelTts.speak(safeText, TextToSpeech.QUEUE_FLUSH, null, "phi_novel_tts");
+                                } catch (Throwable ignored) {}
+                            }
+                        });
+                    } else if (novelTtsReady) {
+                        novelTts.setSpeechRate(safeRate);
+                        novelTts.speak(safeText, TextToSpeech.QUEUE_FLUSH, null, "phi_novel_tts");
+                    }
+                } catch (Throwable ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public void ttsStop() {
+            runOnUiThread(() -> {
+                try {
+                    if (novelTts != null) novelTts.stop();
+                } catch (Throwable ignored) {}
+            });
+        }
+
+        @JavascriptInterface
         public void setFullscreenMode(boolean enable) {
             runOnUiThread(() -> {
                 try {
@@ -224,6 +268,233 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void installDownloadedUpdate() {
             runOnUiThread(() -> triggerApkInstall(new File(new File(getFilesDir(), "updates"), UpdateFileProvider.UPDATE_FILE_NAME)));
+        }
+
+        @JavascriptInterface
+        public void openExternalUrl(String url) {
+            if (url == null) return;
+            final String trimmed = url.trim();
+            if (!trimmed.startsWith("https://") && !trimmed.startsWith("http://")) return;
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(trimmed));
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (Throwable t) {
+                    android.widget.Toast.makeText(MainActivity.this,
+                            "Could not open link", android.widget.Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String getInstalledExternalPlayers() {
+            JSONArray out = new JSONArray();
+            String[][] known = new String[][]{
+                    {"mpv", "mpv", "is.xyz.mpv"},
+                    {"vlc", "VLC", "org.videolan.vlc"},
+                    {"mx-pro", "MX Player Pro", "com.mxtech.videoplayer.pro"},
+                    {"mx", "MX Player", "com.mxtech.videoplayer.ad"}
+            };
+            android.content.pm.PackageManager pm = getPackageManager();
+            for (String[] row : known) {
+                try {
+                    pm.getPackageInfo(row[2], 0);
+                    JSONObject o = new JSONObject();
+                    o.put("id", row[0]);
+                    o.put("label", row[1]);
+                    o.put("pkg", row[2]);
+                    out.put(o);
+                } catch (Throwable ignored) {}
+            }
+            return out.toString();
+        }
+
+        @JavascriptInterface
+        public String openExternalPlayer(String url, String title, String referer, String origin, String subUrl, String preferredPkg) {
+            final String fullUrl = resolveLoopbackUrl(url);
+            final String fullSub = resolveLoopbackUrl(subUrl);
+            try {
+                runOnUiThread(() -> launchExternalPlayerStatic(
+                        MainActivity.this, fullUrl, title, referer, origin, fullSub, preferredPkg));
+                JSONObject ok = new JSONObject();
+                ok.put("ok", true);
+                return ok.toString();
+            } catch (Throwable t) {
+                try {
+                    JSONObject err = new JSONObject();
+                    err.put("ok", false);
+                    err.put("error", String.valueOf(t.getMessage()));
+                    return err.toString();
+                } catch (Throwable ignored) {
+                    return "{\"ok\":false}";
+                }
+            }
+        }
+
+        @JavascriptInterface
+        public String openNativePlayer(String jsonArgs) {
+            try {
+                JSONObject o = new JSONObject(jsonArgs == null ? "{}" : jsonArgs);
+                final String url = resolveLoopbackUrl(o.optString("url", ""));
+                if (url.isEmpty()) {
+                    return "{\"ok\":false,\"error\":\"Missing stream URL\"}";
+                }
+                final String title = o.optString("title", "Phi Player");
+                final String ep = o.optString("episode", "");
+                final String quality = o.optString("quality", "");
+                final String format = o.optString("format", "");
+                final String referer = o.optString("referer", "");
+                final String origin = o.optString("origin", "");
+                final String ua = o.optString("userAgent", "");
+                final String decoderMode = o.optString("decoderMode", "auto");
+                final long resumeMs = Math.max(0L, o.optLong("resumeMs", 0L));
+                final boolean hasPrev = o.optBoolean("hasPrev", false);
+                final boolean hasNext = o.optBoolean("hasNext", false);
+                JSONArray subsIn = o.optJSONArray("subtitles");
+                JSONArray subsOut = new JSONArray();
+                if (subsIn != null) {
+                    for (int i = 0; i < subsIn.length(); i++) {
+                        JSONObject s = subsIn.optJSONObject(i);
+                        if (s == null) continue;
+                        JSONObject copy = new JSONObject();
+                        String su = s.optString("url", "");
+                        if (su.isEmpty()) su = s.optString("proxyUrl", "");
+                        if (su.isEmpty()) su = s.optString("directUrl", "");
+                        copy.put("url", resolveLoopbackUrl(su));
+                        copy.put("label", s.optString("label", ""));
+                        copy.put("language", s.optString("language", "en"));
+                        copy.put("isDefault", s.optBoolean("isDefault", false));
+                        subsOut.put(copy);
+                    }
+                }
+                final String subsJson = subsOut.toString();
+                runOnUiThread(() -> {
+                    try {
+                        Intent intent = new Intent(MainActivity.this, NativePlayerActivity.class);
+                        intent.putExtra(NativePlayerActivity.EXTRA_URL, url);
+                        intent.putExtra(NativePlayerActivity.EXTRA_TITLE, title);
+                        intent.putExtra(NativePlayerActivity.EXTRA_EPISODE, ep);
+                        intent.putExtra(NativePlayerActivity.EXTRA_QUALITY, quality);
+                        intent.putExtra(NativePlayerActivity.EXTRA_FORMAT, format);
+                        intent.putExtra(NativePlayerActivity.EXTRA_REFERER, referer);
+                        intent.putExtra(NativePlayerActivity.EXTRA_ORIGIN, origin);
+                        intent.putExtra(NativePlayerActivity.EXTRA_USER_AGENT, ua);
+                        intent.putExtra(NativePlayerActivity.EXTRA_SUBTITLES_JSON, subsJson);
+                        intent.putExtra(NativePlayerActivity.EXTRA_DECODER_MODE, decoderMode);
+                        intent.putExtra(NativePlayerActivity.EXTRA_RESUME_MS, resumeMs);
+                        intent.putExtra(NativePlayerActivity.EXTRA_HAS_PREV, hasPrev);
+                        intent.putExtra(NativePlayerActivity.EXTRA_HAS_NEXT, hasNext);
+                        startActivityForResult(intent, REQ_NATIVE_PLAYER);
+                    } catch (Throwable t) {
+                        android.widget.Toast.makeText(MainActivity.this,
+                                "Native player failed: " + t.getMessage(),
+                                android.widget.Toast.LENGTH_LONG).show();
+                    }
+                });
+                return "{\"ok\":true}";
+            } catch (Throwable t) {
+                try {
+                    JSONObject err = new JSONObject();
+                    err.put("ok", false);
+                    err.put("error", String.valueOf(t.getMessage()));
+                    return err.toString();
+                } catch (Throwable ignored) {
+                    return "{\"ok\":false}";
+                }
+            }
+        }
+    }
+
+    private String resolveLoopbackUrl(String raw) {
+        if (raw == null) return "";
+        String s = raw.trim();
+        if (s.isEmpty()) return "";
+        if (s.startsWith("/")) {
+            String base = serverOriginUrl == null ? "" : serverOriginUrl.trim();
+            if (base.isEmpty() && server != null) {
+                base = "http://127.0.0.1:" + server.getPort();
+            }
+            if (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+            return base + s;
+        }
+        return s;
+    }
+
+    static void launchExternalPlayerStatic(Activity activity, String url, String title,
+                                           String referer, String origin, String subUrl,
+                                           String preferredPkg) {
+        if (url == null || url.trim().isEmpty()) {
+            android.widget.Toast.makeText(activity, "No stream URL available", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Uri uri = Uri.parse(url.trim());
+        String lower = url.toLowerCase(Locale.ROOT);
+        String mime = lower.contains(".m3u8") ? "application/vnd.apple.mpegurl" : "video/*";
+        String pkg = preferredPkg == null ? "" : preferredPkg.trim();
+        String safeTitle = title == null ? "" : title.trim();
+        String safeRef = referer == null ? "" : referer.trim();
+        String safeOrg = origin == null ? "" : origin.trim();
+        String safeSub = subUrl == null ? "" : subUrl.trim();
+
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(uri, mime);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (!safeTitle.isEmpty()) {
+            intent.putExtra("title", safeTitle);
+        }
+        if (!pkg.isEmpty()) {
+            intent.setPackage(pkg);
+            if ("is.xyz.mpv".equals(pkg)) {
+                if (!safeSub.isEmpty()) {
+                    intent.putExtra("subs", new android.os.Parcelable[]{Uri.parse(safeSub)});
+                    intent.putExtra("subs.enable", new android.os.Parcelable[]{Uri.parse(safeSub)});
+                }
+                List<String> hdrs = new ArrayList<>();
+                if (!safeRef.isEmpty()) hdrs.add("Referer:" + safeRef);
+                if (!safeOrg.isEmpty()) hdrs.add("Origin:" + safeOrg);
+                if (!hdrs.isEmpty()) intent.putExtra("headers", hdrs.toArray(new String[0]));
+            } else if ("org.videolan.vlc".equals(pkg)) {
+                intent.putExtra("from_start", false);
+                if (!safeSub.isEmpty()) {
+                    intent.putExtra("subtitles_location", safeSub);
+                }
+            } else if (pkg.startsWith("com.mxtech.videoplayer.")) {
+                List<String> hdrs = new ArrayList<>();
+                if (!safeRef.isEmpty()) {
+                    hdrs.add("Referer");
+                    hdrs.add(safeRef);
+                }
+                if (!safeOrg.isEmpty()) {
+                    hdrs.add("Origin");
+                    hdrs.add(safeOrg);
+                }
+                if (!hdrs.isEmpty()) intent.putExtra("headers", hdrs.toArray(new String[0]));
+                if (!safeSub.isEmpty()) {
+                    Uri su = Uri.parse(safeSub);
+                    intent.putExtra("subs", new android.os.Parcelable[]{su});
+                    intent.putExtra("subs.enable", new android.os.Parcelable[]{su});
+                }
+            }
+            try {
+                activity.startActivity(intent);
+                return;
+            } catch (Throwable ignored) {
+                // Fall through to generic chooser
+            }
+        }
+
+        Intent chooserIntent = new Intent(Intent.ACTION_VIEW);
+        chooserIntent.setDataAndType(uri, mime);
+        chooserIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (!safeTitle.isEmpty()) chooserIntent.putExtra("title", safeTitle);
+        if (!safeSub.isEmpty()) chooserIntent.putExtra("subtitles_location", safeSub);
+        Intent chooser = Intent.createChooser(chooserIntent, "Open video with");
+        try {
+            activity.startActivity(chooser);
+        } catch (Throwable t) {
+            android.widget.Toast.makeText(activity,
+                    "No external video player found", android.widget.Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -342,8 +613,35 @@ public final class MainActivity extends Activity {
                     try {
                         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                         intent.addCategory(Intent.CATEGORY_OPENABLE);
+                        String[] accepts = params != null ? params.getAcceptTypes() : null;
+                        boolean wantsEpub = false;
+                        if (accepts != null) {
+                            for (String a : accepts) {
+                                if (a != null) {
+                                    String low = a.toLowerCase(Locale.ROOT);
+                                    if (low.contains("epub") || low.contains("zip")) {
+                                        wantsEpub = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
                         intent.setType("*/*");
                         intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/json", "text/plain"});
+                        if (wantsEpub) {
+                            intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                                    "application/epub+zip",
+                                    "application/zip",
+                                    "application/x-zip-compressed",
+                                    "application/octet-stream",
+                                    "text/plain"
+                            });
+                        } else {
+                            intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                                    "application/json",
+                                    "text/plain"
+                            });
+                        }
                         startActivityForResult(intent, REQ_IMPORT_JSON);
                         return true;
                     } catch (Throwable t) {
@@ -1374,6 +1672,23 @@ public final class MainActivity extends Activity {
             pendingExportJson = "";
             return;
         }
+        if (requestCode == REQ_NATIVE_PLAYER) {
+            if (resultCode == RESULT_OK && data != null && webView != null) {
+                try {
+                    JSONObject payload = new JSONObject();
+                    payload.put("positionMs", data.getLongExtra(NativePlayerActivity.RESULT_POSITION_MS, 0L));
+                    payload.put("durationMs", data.getLongExtra(NativePlayerActivity.RESULT_DURATION_MS, 0L));
+                    payload.put("episode", data.getStringExtra(NativePlayerActivity.RESULT_EPISODE));
+                    payload.put("action", data.getStringExtra(NativePlayerActivity.RESULT_ACTION));
+                    payload.put("decoderMode", data.getStringExtra(NativePlayerActivity.RESULT_DECODER_MODE));
+                    final String js = "window.__psiOnNativePlayerResult && window.__psiOnNativePlayerResult(" + payload.toString() + ");";
+                    runOnUiThread(() -> {
+                        try { webView.evaluateJavascript(js, null); } catch (Throwable ignored) {}
+                    });
+                } catch (Throwable ignored) {}
+            }
+            return;
+        }
         super.onActivityResult(requestCode, resultCode, data);
     }
 
@@ -1461,6 +1776,14 @@ public final class MainActivity extends Activity {
         try {
             HttpResponseCache cache = HttpResponseCache.getInstalled();
             if (cache != null) cache.flush();
+        } catch (Throwable ignored) {}
+        try {
+            if (novelTts != null) {
+                novelTts.stop();
+                novelTts.shutdown();
+                novelTts = null;
+                novelTtsReady = false;
+            }
         } catch (Throwable ignored) {}
         try {
             if (webView != null) {

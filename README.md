@@ -1,16 +1,49 @@
 <div align="center">
   <img src="./public/logo-nav.png" alt="Phi Logo" width="88" height="88" />
   <h1>Phi (φ)</h1>
-  <p><strong>A fast, unified Anime, Manhwa, Manga &amp; Manhua streaming and reading app for Android and Web.</strong></p>
+  <p><strong>A fast, unified Anime, Manhwa, Manga, Manhua &amp; Light Novel streaming and reading app for Android and Web.</strong></p>
 
   <p>
     <a href="https://github.com/not-using-namespace/Phi/releases/latest">
-      <img src="https://img.shields.io/badge/Release-v2.1.0-d61f2c?style=for-the-badge&logo=android&logoColor=white" alt="Download Phi v2.1.0 APK" />
+      <img src="https://img.shields.io/badge/Release-v2.1.1%20Christmas%20Update-d61f2c?style=for-the-badge&logo=android&logoColor=white" alt="Download Phi v2.1.1 Christmas Update APK" />
     </a>
     <img src="https://img.shields.io/badge/Java-17%2B-orange?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 17+" />
     <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3ddc84?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0+" />
   </p>
 </div>
+
+---
+
+## Promo Video — v2.1.1 Christmas Update
+
+<p align="center">
+  <video src="https://raw.githubusercontent.com/not-using-namespace/Phi/main/release_images/Phi_promo.mp4" controls width="720"></video>
+</p>
+
+<p align="center">
+  <a href="./release_images/Phi_promo.mp4">Watch or download <code>Phi_promo.mp4</code></a>
+</p>
+
+---
+
+## What's New in v2.1.1 — Christmas Update
+
+- **Native Media3 ExoPlayer &amp; External Player Handoff** — Smooth, smear-free `1080p` anime playback on Snapdragon/Qualcomm devices via a built-in native **Media3 `1.4.1` ExoPlayer** activity with a custom `MediaCodecSelector` (falls back cleanly to `c2.android.avc.decoder` at `24 fps`, `0` dropped frames), plus a one-tap **External Player** picker supporting **VLC**, **mpv**, **MX Player**, and the Android app chooser for both live streams and downloaded episodes.
+- **Light Novels Module &amp; Local `.epub` / `.txt` Importer** — Browse **Discovery**, **Royal Road**, **Baka-Tsuki**, **RanobeDB**, and **Syosetu JP**, read inside a distraction-free OLED text reader with device Text-to-Speech, save chapters offline, and import your own local `.epub` or `.txt` files (up to 60 MB) with automatic **cover extraction**, **NCX / EPUB3 chapter titles**, and **inline chapter artwork**.
+- **Radial Explore Wheel &amp; Clubbed Library/Offline Menu** — Compact 3-slot bottom nav bar with the new centered 4-quadrant **Explore** wheel (`Novel`, `Manhwa`, `Anime`, `Manga`) using custom SVG icons, plus **Library** and **Offline** grouped cleanly under one button.
+- **Offline Continue &amp; Resume Everywhere** — Downloaded **Anime**, **Manhwa**, **Manga**, and **Light Novels / Imported EPUBs** now track reading/watching progress, display progress bars and `Continue` pills, and resume from the exact timestamp, chapter, or scroll position — both online and on the offline home screen.
+- **Bulk &amp; Parallel FDM-Style Anime Downloads** — New **Bulk** episode download tab with server-checked quality &amp; sub availability, concurrent multi-episode downloads, parallel HTTP `Range` chunking for MP4s, per-host rate-limit throttling with `HTTP 429`/`503` backoff, live speed/ETA display, and one-tap **Resume** for failed downloads.
+- **Cleaner Anime Server, Quality &amp; Subtitle Handling** — Never defaults to `auto` (explicit separate **Auto (Adaptive)** toggle), lists all server versions including unlabeled (`Standard`) streams, color-codes *Soft Sub* / *Hard Sub* per server card, fixes duplicate stacked subtitles, and preserves separate HLS audio tracks in both live and offline playback.
+
+### Technical Fixes (v2.1.1)
+- Fixed `NativePlayerActivity` startup stall on streams with 14+ external subtitle tracks by attaching only the active subtitle track inside `MergingMediaSource` (all languages remain selectable in the `CC` dialog).
+- Fixed HLS proxy MIME detection by passing explicit stream `format` into `NativePlayerActivity` (`MimeTypes.APPLICATION_M3U8`).
+- Fixed Android `onShowFileChooser()` MIME filters in `MainActivity.java` to allow selecting `.epub` files (`application/epub+zip`, `application/zip`, `application/octet-stream`).
+- Fixed `openOfflineComicSeries()` omitting `resumePosition` (`readerMode`, `pageIndex`, `scrollY`, `scrollRatio`) when opening downloaded manhwa/manga chapters.
+- Fixed `novel-reader` missing from `buildCurrentProgressPayload()` and throttled scroll progress persistence.
+- Fixed RanobeDB external link path (`/search?q=` → `/series?q=`).
+- Fixed `MiniHttpServer` request body cap (`20 MB` → `60 MB`) and added `GET /api/novel/asset` with path-traversal protection for extracted EPUB covers and illustrations.
+- Updated `build-apk.ps1` and `.github/workflows/release-apk.yml` to fetch Media3 `1.4.1`, compile with `-cp android/libs/*`, support multi-dex (`classes*.dex`), and keep strict API 26 verification on app classes.
 
 ---
 

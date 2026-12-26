@@ -48,6 +48,10 @@ public final class MiniHttpServer {
             return reqHeaders.get(name.toLowerCase(Locale.ROOT));
         }
 
+        public byte[] bodyBytes() {
+            return bodyBytes;
+        }
+
         public String bodyString() {
             return new String(bodyBytes, StandardCharsets.UTF_8);
         }
@@ -89,7 +93,7 @@ public final class MiniHttpServer {
             writeHeaderBlock(status);
             long written = 0;
             if (!"HEAD".equalsIgnoreCase(method)) {
-                byte[] buf = new byte[16384];
+                byte[] buf = new byte[65536];
                 int n;
                 while ((n = in.read(buf)) != -1) {
                     out.write(buf, 0, n);
@@ -216,7 +220,7 @@ public final class MiniHttpServer {
                 int contentLength = 0;
                 String cl = headers.get("content-length");
                 if (cl != null) {
-                    try { contentLength = Math.min(4 * 1024 * 1024, Math.max(0, Integer.parseInt(cl))); }
+                    try { contentLength = Math.min(60 * 1024 * 1024, Math.max(0, Integer.parseInt(cl))); }
                     catch (NumberFormatException ignored) {}
                 }
                 byte[] body = contentLength > 0 ? readExact(in, contentLength) : new byte[0];

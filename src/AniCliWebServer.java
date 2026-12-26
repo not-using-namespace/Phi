@@ -28,6 +28,11 @@ public final class AniCliWebServer {
     private final WeebCentralClient weebCentral;
     private final MangaPillClient mangaPill;
     private final MgekoClient mgeko;
+    private final RoyalRoadClient royalRoad;
+    private final BakaTsukiClient bakaTsuki;
+    private final RanobeDbClient ranobeDb;
+    private final SyosetuClient syosetu;
+    private final NovelDownloadManager novelDownloads;
     private final Map<String, String> comicTitleCache = new ConcurrentHashMap<>();
     private final Map<String, Object[]> chapterFillCache = new ConcurrentHashMap<>();
     private static volatile ComicDownloadManager.StorageProvider sharedStorageProvider;
@@ -83,6 +88,11 @@ public final class AniCliWebServer {
         this.weebCentral = new WeebCentralClient();
         this.mangaPill = new MangaPillClient();
         this.mgeko = new MgekoClient();
+        this.royalRoad = new RoyalRoadClient();
+        this.bakaTsuki = new BakaTsukiClient();
+        this.ranobeDb = new RanobeDbClient();
+        this.syosetu = new SyosetuClient();
+        this.novelDownloads = new NovelDownloadManager(projectRoot);
         this.store = new LibraryStore(projectRoot);
         this.recs = new RecommendationEngine(projectRoot, this.aniList, this.atsu, this.store);
         this.trackers = new TrackerClient(projectRoot);
@@ -540,6 +550,14 @@ public final class AniCliWebServer {
                 }
                 case "/api/manga/pages" -> handleMangaPages(ex, q);
                 case "/api/manga/image" -> HttpSupport.handleMangaImageProxy(ex);
+                case "/api/novel/catalog" -> handleNovelCatalog(ex, q);
+                case "/api/novel/detail" -> handleNovelDetail(ex, q);
+                case "/api/novel/chapter" -> handleNovelChapter(ex, q);
+                case "/api/novel/asset" -> handleNovelAsset(ex, q);
+                case "/api/novel/downloads" -> HttpSupport.sendJson(ex, 200, Map.of("items", novelDownloads.listDownloads()));
+                case "/api/novel/downloads/enqueue" -> handleNovelDownloadEnqueue(ex);
+                case "/api/novel/downloads/delete" -> handleNovelDownloadDelete(ex, q);
+                case "/api/novel/import" -> handleNovelImport(ex);
                 case "/api/library" -> handleLibrary(ex);
                 case "/api/library/export" -> handleLibraryExport(ex, q);
                 case "/api/library/import" -> handleLibraryImport(ex);
@@ -596,6 +614,14 @@ public final class AniCliWebServer {
                     }
                     Map<String, Object> body = Json.asMap(Json.parse(ex.bodyString()));
                     HttpSupport.sendJson(ex, 200, downloads.startDownload(body));
+                }
+                case "/api/downloads/resume" -> {
+                    if (!"POST".equalsIgnoreCase(ex.method())) {
+                        HttpSupport.sendJson(ex, 405, Map.of("error", "POST required"));
+                        return;
+                    }
+                    Map<String, Object> body = Json.asMap(Json.parse(ex.bodyString()));
+                    HttpSupport.sendJson(ex, 200, downloads.resumeDownload(Json.str(body, "id")));
                 }
                 case "/api/downloads/delete" -> {
                     String id = q.getOrDefault("id", "").trim();
@@ -1634,6 +1660,285 @@ public final class AniCliWebServer {
         } catch (Exception ex) {
             String[] cls = NetworkCompatManager.classifyFailure(ex, src, netCompat.isGatewayActive());
             return Map.of("source", src, "verified", false, "category", cls[0], "label", cls[1], "reason", cls[2]);
+        }
+    }
+
+    private void handleNovelCatalog(MiniHttpServer.HttpContext ex, Map<String, String> q) throws IOException {
+        String source = q.getOrDefault("source", "anilist").trim().toLowerCase(Locale.ROOT);
+        String sort = q.getOrDefault("sort", "TRENDING_DESC").trim();
+        String query = q.getOrDefault("q", "").trim();
+        int page = Math.max(1, parseInt(q.get("page"), 1));
+        try {
+            List<Map<String, Object>> items;
+            if ("royalroad".equals(source)) {
+                items = royalRoad.browse(query, sort, page);
+            } else if ("bakatsuki".equals(source)) {
+                items = bakaTsuki.browse(query, page);
+            } else if ("ranobedb".equals(source)) {
+                items = ranobeDb.browse(query, sort, page);
+            } else if ("syosetu".equals(source)) {
+                items = syosetu.browse(query, sort, page);
+            } else if ("local".equals(source)) {
+                items = novelDownloads.listDownloads();
+            } else {
+                items = aniList.browseNovels(sort, query, page, 24);
+            }
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("source", source);
+            out.put("page", page);
+            out.put("items", items);
+            out.put("localItems", novelDownloads.listDownloads());
+            HttpSupport.sendJson(ex, 200, out);
+        } catch (Exception e) {
+            HttpSupport.sendJson(ex, 502, Map.of("error", "Novel catalog error: " + NetworkCompatManager.sanitizeTextForLog(e.getMessage())));
+        }
+    }
+
+    private void handleNovelDetail(MiniHttpServer.HttpContext ex, Map<String, String> q) throws IOException {
+        String id = q.getOrDefault("id", "").trim();
+        String source = q.getOrDefault("source", "").trim().toLowerCase(Locale.ROOT);
+        String titleHint = q.getOrDefault("title", "").trim();
+        int alIdHint = parseInt(q.get("anilistId"), 0);
+
+        if (source.isEmpty()) {
+            if (id.startsWith("rr:")) source = "royalroad";
+            else if (id.startsWith("bt:")) source = "bakatsuki";
+            else if (id.startsWith("syo:")) source = "syosetu";
+            else if (id.startsWith("rdb:")) source = "ranobedb";
+            else if (id.startsWith("local:")) source = "local";
+            else if (id.startsWith("al:") || alIdHint > 0) source = "anilist";
+        }
+
+        try {
+            Map<String, Object> detail;
+            if ("local".equals(source)) {
+                detail = novelDownloads.getSeriesDetail(id);
+                if (detail == null) {
+                    HttpSupport.sendJson(ex, 404, Map.of("error", "Offline novel not found"));
+                    return;
+                }
+            } else if ("royalroad".equals(source)) {
+                detail = royalRoad.detail(id);
+            } else if ("bakatsuki".equals(source)) {
+                detail = bakaTsuki.detail(id);
+            } else if ("syosetu".equals(source)) {
+                detail = syosetu.detail(id);
+            } else if ("ranobedb".equals(source)) {
+                detail = ranobeDb.detail(id);
+            } else {
+                int alId = alIdHint > 0 ? alIdHint : parseInt(id.startsWith("al:") ? id.substring(3) : id, 0);
+                if (alId > 0) {
+                    detail = new LinkedHashMap<>(aniList.detail(alId));
+                    detail.put("id", "al:" + alId);
+                    detail.put("source", "anilist");
+                    detail.put("mediaType", "novel");
+                    detail.put("format", "NOVEL");
+                    detail.put("metadataOnly", true);
+                    detail.put("chapters", Collections.emptyList());
+                    if (titleHint.isEmpty()) titleHint = Json.str(detail, "title");
+                } else {
+                    detail = new LinkedHashMap<>();
+                    detail.put("id", "search:" + titleHint);
+                    detail.put("source", "anilist");
+                    detail.put("mediaType", "novel");
+                    detail.put("format", "NOVEL");
+                    detail.put("title", titleHint.isEmpty() ? "Light Novel" : titleHint);
+                    detail.put("metadataOnly", true);
+                    detail.put("chapters", Collections.emptyList());
+                }
+            }
+
+            // Merge offline availability badge on chapters if already saved locally
+            String sid = Json.str(detail, "id");
+            Map<String, Object> localMatch = novelDownloads.getSeriesDetail(sid);
+            if (localMatch != null) {
+                Set<String> offIds = new HashSet<>();
+                for (Object lo : Json.asList(localMatch.get("chapters"))) {
+                    offIds.add(Json.str(Json.asMap(lo), "id"));
+                }
+                List<Map<String, Object>> mergedCh = new ArrayList<>();
+                for (Object co : Json.asList(detail.get("chapters"))) {
+                    Map<String, Object> row = new LinkedHashMap<>(Json.asMap(co));
+                    if (offIds.contains(Json.str(row, "id"))) row.put("offline", true);
+                    mergedCh.add(row);
+                }
+                detail.put("chapters", mergedCh);
+                detail.put("offlineCount", offIds.size());
+            }
+
+            // For metadata-only entries (AniList / RanobeDB), offer quick live source matches from Royal Road & Baka-Tsuki
+            String qTitle = !titleHint.isEmpty() ? titleHint : Json.str(detail, "title");
+            if (Boolean.TRUE.equals(detail.get("metadataOnly")) && !qTitle.isEmpty()) {
+                List<Map<String, Object>> matches = new ArrayList<>();
+                Future<List<Map<String, Object>>> btFut = bgExec.submit(() -> {
+                    try { return bakaTsuki.browse(qTitle, 1); }
+                    catch (Exception ignored) { return Collections.emptyList(); }
+                });
+                Future<List<Map<String, Object>>> rrFut = bgExec.submit(() -> {
+                    try { return royalRoad.browse(qTitle, "trending", 1); }
+                    catch (Exception ignored) { return Collections.emptyList(); }
+                });
+                try {
+                    List<Map<String, Object>> btRes = btFut.get(3500, TimeUnit.MILLISECONDS);
+                    for (int i = 0; i < Math.min(3, btRes.size()); i++) matches.add(btRes.get(i));
+                } catch (Exception ignored) { btFut.cancel(true); }
+                try {
+                    List<Map<String, Object>> rrRes = rrFut.get(3500, TimeUnit.MILLISECONDS);
+                    for (int i = 0; i < Math.min(3, rrRes.size()); i++) matches.add(rrRes.get(i));
+                } catch (Exception ignored) { rrFut.cancel(true); }
+                detail.put("sourceMatches", matches);
+            }
+
+            HttpSupport.sendJson(ex, 200, detail);
+        } catch (Exception e) {
+            HttpSupport.sendJson(ex, 502, Map.of("error", "Novel detail error: " + NetworkCompatManager.sanitizeTextForLog(e.getMessage())));
+        }
+    }
+
+    private void handleNovelChapter(MiniHttpServer.HttpContext ex, Map<String, String> q) throws IOException {
+        String seriesId = q.getOrDefault("seriesId", "").trim();
+        String chapterId = q.getOrDefault("chapterId", "").trim();
+        String source = q.getOrDefault("source", "").trim().toLowerCase(Locale.ROOT);
+        String url = q.getOrDefault("url", "").trim();
+        boolean preferOffline = !"0".equals(q.getOrDefault("preferOffline", "1"));
+
+        if (preferOffline && !seriesId.isEmpty() && !chapterId.isEmpty()) {
+            Map<String, Object> off = novelDownloads.getOfflineChapter(seriesId, chapterId);
+            if (off != null && !Json.str(off, "html").isEmpty()) {
+                Map<String, Object> copy = new LinkedHashMap<>(off);
+                copy.put("offline", true);
+                HttpSupport.sendJson(ex, 200, copy);
+                return;
+            }
+        }
+        if ("local".equals(source) || seriesId.startsWith("local:")) {
+            HttpSupport.sendJson(ex, 404, Map.of("error", "Offline chapter not found"));
+            return;
+        }
+        if (source.isEmpty()) {
+            if (chapterId.startsWith("rr:") || url.contains("royalroad.com")) source = "royalroad";
+            else if (chapterId.startsWith("bt:") || url.contains("baka-tsuki.org")) source = "bakatsuki";
+            else if (chapterId.startsWith("syo:") || url.contains("syosetu.com")) source = "syosetu";
+        }
+        try {
+            Map<String, Object> ch;
+            String target = !url.isEmpty() ? url : chapterId;
+            if ("royalroad".equals(source)) {
+                ch = royalRoad.chapter(target);
+            } else if ("bakatsuki".equals(source)) {
+                ch = bakaTsuki.chapter(chapterId.isEmpty() ? target : chapterId);
+            } else if ("syosetu".equals(source)) {
+                ch = syosetu.chapter(target);
+            } else {
+                HttpSupport.sendJson(ex, 400, Map.of("error", "Unsupported novel source: " + source));
+                return;
+            }
+            ch.put("id", chapterId);
+            ch.put("seriesId", seriesId);
+            ch.put("offline", false);
+            HttpSupport.sendJson(ex, 200, ch);
+        } catch (Exception e) {
+            HttpSupport.sendJson(ex, 502, Map.of("error", "Novel chapter error: " + NetworkCompatManager.sanitizeTextForLog(e.getMessage())));
+        }
+    }
+
+    private void handleNovelDownloadEnqueue(MiniHttpServer.HttpContext ex) throws IOException {
+        if (!"POST".equalsIgnoreCase(ex.method())) {
+            HttpSupport.sendJson(ex, 405, Map.of("error", "POST required"));
+            return;
+        }
+        Map<String, Object> body = Json.asMap(Json.parse(ex.bodyString()));
+        Map<String, Object> sMeta = Json.asMap(body.get("series"));
+        List<Object> chList = Json.asList(body.get("chapters"));
+        String src = Json.str(sMeta, "source").toLowerCase(Locale.ROOT);
+        if (sMeta.isEmpty() || chList.isEmpty()) {
+            HttpSupport.sendJson(ex, 400, Map.of("error", "Missing series or chapters"));
+            return;
+        }
+        int saved = 0;
+        int failed = 0;
+        String lastErr = "";
+        int maxBatch = Math.min(25, chList.size());
+        for (int i = 0; i < maxBatch; i++) {
+            Map<String, Object> cMeta = Json.asMap(chList.get(i));
+            String cid = Json.str(cMeta, "id");
+            String url = Json.str(cMeta, "url");
+            String cSrc = !Json.str(cMeta, "source").isEmpty() ? Json.str(cMeta, "source").toLowerCase(Locale.ROOT) : src;
+            try {
+                Map<String, Object> data;
+                if ("royalroad".equals(cSrc)) data = royalRoad.chapter(!url.isEmpty() ? url : cid);
+                else if ("bakatsuki".equals(cSrc)) data = bakaTsuki.chapter(cid);
+                else if ("syosetu".equals(cSrc)) data = syosetu.chapter(!url.isEmpty() ? url : cid);
+                else throw new IOException("Unsupported offline download source: " + cSrc);
+                novelDownloads.saveChapter(sMeta, cMeta, data);
+                saved++;
+            } catch (Exception e) {
+                failed++;
+                lastErr = e.getMessage() == null ? "Failed" : e.getMessage();
+            }
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("saved", saved);
+        out.put("failed", failed);
+        if (!lastErr.isEmpty()) out.put("lastError", NetworkCompatManager.sanitizeTextForLog(lastErr));
+        out.put("items", novelDownloads.listDownloads());
+        HttpSupport.sendJson(ex, saved > 0 ? 200 : 502, out);
+    }
+
+    private void handleNovelDownloadDelete(MiniHttpServer.HttpContext ex, Map<String, String> q) throws IOException {
+        String sid = q.getOrDefault("id", "").trim();
+        boolean ok = novelDownloads.deleteSeries(sid);
+        HttpSupport.sendJson(ex, 200, Map.of("deleted", ok, "items", novelDownloads.listDownloads()));
+    }
+
+    private void handleNovelAsset(MiniHttpServer.HttpContext ex, Map<String, String> q) throws IOException {
+        String sid = q.getOrDefault("seriesId", "").trim();
+        String file = q.getOrDefault("file", "").trim();
+        java.io.File f = novelDownloads.getLocalAsset(sid, file);
+        if (f == null || !f.isFile()) {
+            HttpSupport.sendJson(ex, 404, Map.of("error", "Asset not found"));
+            return;
+        }
+        String low = f.getName().toLowerCase(Locale.ROOT);
+        String ct = "application/octet-stream";
+        if (low.endsWith(".jpg") || low.endsWith(".jpeg")) ct = "image/jpeg";
+        else if (low.endsWith(".png")) ct = "image/png";
+        else if (low.endsWith(".webp")) ct = "image/webp";
+        else if (low.endsWith(".gif")) ct = "image/gif";
+        ex.setHeader("Cache-Control", "public, max-age=86400");
+        byte[] data = java.nio.file.Files.readAllBytes(f.toPath());
+        ex.sendBytes(200, ct, data);
+    }
+
+    private void handleNovelImport(MiniHttpServer.HttpContext ex) throws IOException {
+        if (!"POST".equalsIgnoreCase(ex.method())) {
+            HttpSupport.sendJson(ex, 405, Map.of("error", "POST required"));
+            return;
+        }
+        try {
+            Map<String, String> q = HttpSupport.parseQuery(ex.rawQuery());
+            String ct = ex.header("content-type");
+            byte[] bytes;
+            String filename;
+            if (ct != null && ct.toLowerCase(Locale.ROOT).contains("application/json")) {
+                Map<String, Object> body = Json.asMap(Json.parse(ex.bodyString()));
+                filename = Json.str(body, "filename");
+                String b64 = Json.str(body, "contentBase64");
+                if (b64.isEmpty()) {
+                    HttpSupport.sendJson(ex, 400, Map.of("error", "Missing file data"));
+                    return;
+                }
+                int comma = b64.indexOf(',');
+                if (comma >= 0) b64 = b64.substring(comma + 1);
+                bytes = Base64.getDecoder().decode(b64);
+            } else {
+                filename = q.getOrDefault("filename", "novel.epub");
+                bytes = ex.bodyBytes();
+            }
+            Map<String, Object> imported = novelDownloads.importLocalFile(filename, bytes);
+            HttpSupport.sendJson(ex, 200, Map.of("series", imported, "items", novelDownloads.listDownloads()));
+        } catch (Exception e) {
+            HttpSupport.sendJson(ex, 400, Map.of("error", "Import failed: " + NetworkCompatManager.sanitizeTextForLog(e.getMessage())));
         }
     }
 

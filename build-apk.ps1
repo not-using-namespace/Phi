@@ -95,29 +95,53 @@ if ($LASTEXITCODE -ne 0) { throw "aapt2 compile failed" }
 if ($LASTEXITCODE -ne 0) { throw "aapt2 link failed" }
 
 Write-Host "[3/6] Compiling Java sources against Android API 36 + JDK 17..."
+$libJars = @()
+$libsDir = "$androidDir\libs"
+if (Test-Path $libsDir) {
+    $libJars = @(Get-ChildItem "$libsDir\*.jar" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+}
+$javacCp = $androidJar
+if ($libJars.Count -gt 0) {
+    Write-Host "Using $($libJars.Count) library JAR(s) from android\libs"
+    $javacCp = "$androidJar;" + ($libJars -join ";")
+}
 $javaFiles = @(Get-ChildItem -Recurse -Filter *.java "$buildDir\gen_r", "$buildDir\gen_src" | ForEach-Object { $_.FullName })
-& $javac -encoding UTF-8 --release 17 -cp $androidJar -d "$buildDir\classes" $javaFiles
+& $javac -encoding UTF-8 --release 17 -cp $javacCp -d "$buildDir\classes" $javaFiles
 if ($LASTEXITCODE -ne 0) { throw "javac failed" }
 
 Write-Host "[4/6] Translating bytecode to Dalvik DEX (min-api 26)..."
-$classFiles = @(Get-ChildItem -Recurse -Filter *.class "$buildDir\classes" | ForEach-Object { $_.FullName })
-& $d8 --min-api 26 --lib $androidJar --output "$buildDir\dex" $classFiles
+$appClassesJar = "$buildDir\app-classes.jar"
+& "$jdkHome\bin\jar.exe" cf $appClassesJar -C "$buildDir\classes" .
+if ($LASTEXITCODE -ne 0) { throw "jar packaging app classes failed" }
+$d8Inputs = @($appClassesJar) + @($libJars)
+& $d8 --min-api 26 --lib $androidJar --output "$buildDir\dex" $d8Inputs
 if ($LASTEXITCODE -ne 0) { throw "d8 failed" }
 
-$bad = & $dexdump -d "$buildDir\dex\classes.dex" | Select-String -Pattern "URLEncoder;\.encode:\(Ljava/lang/String;Ljava/nio/charset/Charset;|URLDecoder;\.decode:\(Ljava/lang/String;Ljava/nio/charset/Charset;|Path;\.of:|String;\.(formatted|isBlank|strip|repeat|lines):|InputStream;\.readAllBytes:|Files;\.(readString|writeString):"
+$dexFiles = @(Get-ChildItem "$buildDir\dex\classes*.dex" | Sort-Object Name)
+if ($dexFiles.Count -eq 0) { throw "d8 produced no classes*.dex files" }
+Write-Host "d8 produced $($dexFiles.Count) dex file(s): $(($dexFiles | ForEach-Object { $_.Name }) -join ', ')"
+
+# Verify our own app classes stay strictly API 26 safe (skip third-party lib jars like guava/kotlin-stdlib)
+$appDexOut = "$buildDir\dex_app_check"
+New-Item -ItemType Directory -Force $appDexOut | Out-Null
+& $d8 --min-api 26 --lib $androidJar --output $appDexOut $appClassesJar
+if ($LASTEXITCODE -ne 0) { throw "d8 app check failed" }
+$bad = & $dexdump -d "$appDexOut\classes.dex" | Select-String -Pattern "URLEncoder;\.encode:\(Ljava/lang/String;Ljava/nio/charset/Charset;|URLDecoder;\.decode:\(Ljava/lang/String;Ljava/nio/charset/Charset;|Path;\.of:|String;\.(formatted|isBlank|strip|repeat|lines):|InputStream;\.readAllBytes:|Files;\.(readString|writeString):"
 if ($bad) {
     $bad | ForEach-Object { Write-Error $_.Line }
-    throw "Detected un-backported API > 26 calls in classes.dex!"
+    throw "Detected un-backported API > 26 calls in app classes!"
 }
 
-Write-Host "[5/6] Packaging assets/public (POSIX /) + classes.dex and aligning APK..."
+Write-Host "[5/6] Packaging assets/public (POSIX /) + classes*.dex and aligning APK..."
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [System.IO.Compression.ZipFile]::Open("$buildDir\base.apk", [System.IO.Compression.ZipArchiveMode]::Update)
 try {
-    $oldDex = $zip.GetEntry("classes.dex")
-    if ($oldDex) { $oldDex.Delete() }
-    [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$buildDir\dex\classes.dex", "classes.dex", [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+    foreach ($df in $dexFiles) {
+        $oldDex = $zip.GetEntry($df.Name)
+        if ($oldDex) { $oldDex.Delete() }
+        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $df.FullName, $df.Name, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+    }
 
     $pubRoot = (Resolve-Path "$proj\public").Path
     Get-ChildItem -Recurse -File $pubRoot | ForEach-Object {

@@ -1119,6 +1119,57 @@ public final class AniListClient {
         return out;
     }
 
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> browseNovels(String sort, String search, int page, int perPage)
+            throws IOException, InterruptedException {
+        String sNorm = trimSafe(sort).toUpperCase(Locale.ROOT);
+        if (sNorm.isEmpty() || "TRENDING".equals(sNorm)) sNorm = "TRENDING_DESC";
+        else if ("POPULAR".equals(sNorm)) sNorm = "POPULARITY_DESC";
+        else if ("TOP".equals(sNorm) || "SCORE".equals(sNorm)) sNorm = "SCORE_DESC";
+        else if (!Arrays.asList("TRENDING_DESC", "POPULARITY_DESC", "SCORE_DESC", "UPDATED_AT_DESC", "START_DATE_DESC").contains(sNorm)) {
+            sNorm = "TRENDING_DESC";
+        }
+        String qClean = trimSafe(search);
+        int safePage = Math.max(1, page);
+        int safePer = Math.max(1, Math.min(36, perPage));
+        String key = "novels|" + sNorm + "|" + qClean + "|" + safePage + "|" + safePer;
+        Object cached = getCached(key);
+        if (cached != null) return (List<Map<String, Object>>) cached;
+
+        String varDefs = "$page: Int, $perPage: Int, $sort: [MediaSort]" + (qClean.isEmpty() ? "" : ", $search: String");
+        String searchArg = qClean.isEmpty() ? "" : ", search: $search";
+        String gql = "query (" + varDefs + ") {\n"
+            + "  Page(page: $page, perPage: $perPage) {\n"
+            + "    media(type: MANGA, format: NOVEL, sort: $sort, isAdult: false" + searchArg + ") {\n"
+            + "      id idMal type format status seasonYear countryOfOrigin popularity\n"
+            + "      title { english romaji native }\n"
+            + "      coverImage { extraLarge large color }\n"
+            + "      bannerImage chapters volumes averageScore genres description(asHtml: false)\n"
+            + "    }\n"
+            + "  }\n"
+            + "}";
+        Map<String, Object> vars = new LinkedHashMap<>();
+        vars.put("page", safePage);
+        vars.put("perPage", safePer);
+        vars.put("sort", Collections.singletonList(sNorm));
+        if (!qClean.isEmpty()) vars.put("search", qClean);
+
+        Map<String, Object> res = query(gql, vars);
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Object obj : Json.asList(Json.path(res, "data", "Page", "media"))) {
+            Map<String, Object> item = new LinkedHashMap<>(normalizeMedia(Json.asMap(obj)));
+            String alId = Json.str(item, "anilistId");
+            item.put("id", "al:" + alId);
+            item.put("source", "anilist");
+            item.put("mediaType", "novel");
+            item.put("format", "NOVEL");
+            item.put("metadataOnly", true);
+            out.add(item);
+        }
+        cache.put(key, new CacheEntry(System.currentTimeMillis() + CACHE_TTL_MS, out));
+        return out;
+    }
+
     private static String canonicalGenre(String raw) {
         String low = raw.trim().toLowerCase(Locale.ROOT);
         for (String g : ANIME_GENRES) {

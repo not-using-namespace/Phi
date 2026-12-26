@@ -2124,6 +2124,214 @@ html body .player-shell.pw-player-shell .player-overlay-msg {
   max-width: 100%;
 }
 
+/* Explore links beneath Light Novel detail & Offline Continue pill */
+.phi-nv-explore-links {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.phi-nv-explore-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.phi-nv-ext-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #17141a;
+  color: #f2efe8;
+  border-radius: 14px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+  cursor: pointer;
+  min-width: 0;
+  transition: transform 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.phi-nv-ext-btn:active {
+  transform: scale(0.96);
+  background: #251f2b;
+  border-color: rgba(165, 148, 255, 0.45);
+}
+
+.phi-nv-ext-btn span {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f2efe8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.phi-nv-ext-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.phi-nv-ext-row svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.phi-nv-ext-btn small {
+  font-size: 10px;
+  color: #a8a0b2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.phi-dl-cont-pill {
+  appearance: none;
+  border: 1px solid rgba(56, 213, 238, 0.35);
+  background: rgba(56, 213, 238, 0.14);
+  color: #7ee8f7;
+  border-radius: 999px;
+  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.phi-dl-cont-pill svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+/* Native ExoPlayer + External Player Handoff Row */
+.pw-ext-bar {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.pw-ext-pill {
+  flex: 1 1 0;
+  min-width: 0;
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #17141a;
+  color: #f2efe8;
+  border-radius: 14px;
+  padding: 10px 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: transform 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.pw-ext-pill svg {
+  flex-shrink: 0;
+}
+
+.pw-ext-pill:active {
+  transform: scale(0.97);
+  background: #241f29;
+}
+
+.pw-ext-native {
+  border-color: rgba(56, 213, 238, 0.35);
+  background: linear-gradient(180deg, rgba(56, 213, 238, 0.12), rgba(23, 20, 26, 0.96));
+  color: #e6fbff;
+}
+
+.phi-ext-dialog {
+  border: none;
+  padding: 0;
+  background: transparent;
+  width: min(360px, 92vw);
+  max-width: 92vw;
+  color: #f2efe8;
+}
+
+.phi-ext-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(8px);
+}
+
+.phi-ext-sheet {
+  background: #161218;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 22px;
+  padding: 16px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+
+.phi-ext-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 15px;
+}
+
+.phi-ext-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.phi-ext-opt {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #1f1a24;
+  color: #f2efe8;
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.phi-ext-opt:active {
+  background: #2b2431;
+}
+
+.phi-ext-opt span {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.phi-ext-opt small {
+  font-size: 11px;
+  color: #b5aebc;
+}
+
+.phi-ext-hint {
+  margin: 12px 2px 2px;
+  font-size: 11.5px;
+  color: #9e97a6;
+  line-height: 1.45;
+}
+
 /* Grouped 3-Row Selector Card */
 .pw-settings-card {
   display: flex;
@@ -4007,4 +4215,1202 @@ html body .grid-catalog > .media-card-wrap:not(.cw-anime-wrap) .media-thumb {
 html[data-perf-mode="lite"] .phi-lib-more-menu {
   box-shadow: none !important;
   border-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+/* ==========================================================================
+   Clubbed Library / Offline Popup Menu
+   ========================================================================== */
+.phi-collection-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1990;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.phi-collection-backdrop[hidden],
+.phi-collection-menu[hidden] {
+  display: none !important;
+}
+
+.phi-collection-menu {
+  position: fixed;
+  right: 16px;
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  z-index: 2000;
+  width: min(296px, calc(100vw - 24px));
+  background: #141116;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 22px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+  box-sizing: border-box;
+}
+
+.phi-collection-menu.is-desktop {
+  bottom: auto;
+  top: 72px;
+  right: max(20px, 8vw);
+}
+
+.phi-collection-opt {
+  appearance: none;
+  border: none;
+  background: transparent;
+  width: 100%;
+  padding: 12px 12px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  color: #f2efe8;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.phi-collection-opt:hover,
+.phi-collection-opt:active {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.phi-collection-ico {
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  border-radius: 999px;
+  background: #211c25;
+  color: #ff4757;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.phi-collection-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.phi-collection-meta strong {
+  font-size: 15px;
+  font-weight: 800;
+  color: #f2efe8;
+}
+
+.phi-collection-meta small {
+  font-size: 12px;
+  color: #a9a3ae;
+  line-height: 1.25;
+}
+
+/* ==========================================================================
+   Light Novels Catalog, Detail & Distraction-Free OLED Reader
+   ========================================================================== */
+.phi-nv-page {
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 8px 0 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-sizing: border-box;
+}
+
+.phi-nv-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.phi-nv-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-muted, #a9a3ae);
+}
+
+.phi-nv-import-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: #141116;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f2efe8;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.phi-nv-chip-row,
+.phi-nv-sort-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+
+.phi-nv-chip-row::-webkit-scrollbar,
+.phi-nv-sort-row::-webkit-scrollbar {
+  display: none;
+}
+
+.phi-nv-search-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.phi-nv-search-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #141116;
+  color: #f2efe8;
+  font-size: 14px;
+}
+
+.phi-nv-sec-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text, #f2efe8);
+}
+
+.phi-nv-local-rail {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px 0 2px;
+}
+
+.phi-nv-local-rail::-webkit-scrollbar { display: none; }
+
+.phi-nv-local-pill {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #141116;
+  color: #f2efe8;
+  border-radius: 16px;
+  padding: 10px 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  max-width: 240px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.phi-nv-local-pill strong {
+  display: block;
+  font-size: 13.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 160px;
+}
+
+.phi-nv-local-pill small {
+  font-size: 11.5px;
+  color: #a9a3ae;
+}
+
+.phi-nv-local-ico {
+  color: #ff4757;
+  display: inline-flex;
+}
+
+.phi-nv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 520px) {
+  .phi-nv-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+.phi-nv-card {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.phi-nv-cover-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #141116 url('/phi-card-placeholder.svg') center / cover no-repeat;
+}
+
+.phi-nv-cover-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.phi-nv-badge,
+.phi-nv-subbadge {
+  position: absolute;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(10, 10, 14, 0.82);
+  color: #f2efe8;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.phi-nv-badge { top: 6px; left: 6px; }
+.phi-nv-subbadge { bottom: 6px; right: 6px; }
+
+.phi-nv-card-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text, #f2efe8);
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.phi-nv-det-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.phi-nv-det-src {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ff4757;
+  background: rgba(214, 31, 44, 0.14);
+  padding: 5px 11px;
+  border-radius: 999px;
+}
+
+.phi-nv-hero {
+  display: flex;
+  gap: 16px;
+  background: #141116;
+  border-radius: 22px;
+  padding: 16px;
+  align-items: flex-start;
+}
+
+.phi-nv-hero-cover {
+  width: 104px;
+  height: 148px;
+  flex: 0 0 104px;
+  border-radius: 14px;
+  object-fit: cover;
+  background: #1d1921 url('/phi-card-placeholder.svg') center / cover no-repeat;
+}
+
+.phi-nv-hero-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.phi-nv-hero-meta h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  color: #f2efe8;
+  line-height: 1.2;
+}
+
+.phi-nv-author {
+  font-size: 13px;
+  color: #a9a3ae;
+  font-weight: 600;
+}
+
+.phi-nv-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.phi-nv-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.phi-nv-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-muted, #c9c3cf);
+  background: #141116;
+  border-radius: 18px;
+  padding: 14px 16px;
+}
+
+.phi-nv-matches .phi-dl-list {
+  background: #141116;
+  border-radius: 20px;
+  overflow: hidden;
+  gap: 0;
+}
+
+.phi-nv-ch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.phi-nv-ch-row {
+  appearance: none;
+  border: none;
+  background: #141116;
+  color: #f2efe8;
+  border-radius: 14px;
+  padding: 13px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.phi-nv-ch-row:active {
+  background: #201b24;
+}
+
+.phi-nv-ch-num {
+  min-width: 34px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #a9a3ae;
+  font-variant-numeric: tabular-nums;
+}
+
+.phi-nv-ch-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phi-nv-off-dot {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #4ade80;
+  background: rgba(74, 222, 128, 0.14);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+/* Immersive Novel Reader */
+body.novel-immersive .topbar,
+body.novel-immersive .mobile-bottom-nav {
+  display: none !important;
+}
+
+body.novel-immersive .app-root {
+  padding: 0 !important;
+  max-width: none !important;
+}
+
+.phi-nv-reader {
+  min-height: 100vh;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 76px 20px 104px;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.phi-nv-reader.theme-oled { background: #000000; color: #e8e5de; }
+.phi-nv-reader.theme-dark { background: #141216; color: #eae6df; }
+.phi-nv-reader.theme-sepia { background: #f4ecd8; color: #3b2f21; }
+.phi-nv-reader.theme-light { background: #faf9f6; color: #1b1917; }
+
+.phi-nv-reader.font-serif .phi-nv-article {
+  font-family: Georgia, "Noto Serif", "Times New Roman", serif;
+}
+
+.phi-nv-reader.font-sans .phi-nv-article {
+  font-family: var(--font-sans, system-ui, sans-serif);
+}
+
+.phi-nv-article {
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.phi-nv-ch-heading {
+  font-size: 1.45em;
+  line-height: 1.25;
+  margin: 0 0 24px;
+  font-weight: 800;
+}
+
+.phi-nv-prose p {
+  margin: 0 0 1.05em;
+}
+
+.phi-nv-prose img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 18px auto;
+  border-radius: 10px;
+}
+
+.phi-nv-prose hr {
+  border: none;
+  border-top: 1px solid currentColor;
+  opacity: 0.2;
+  margin: 26px auto;
+  width: 50%;
+}
+
+.phi-nv-end-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 38px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(128, 128, 128, 0.25);
+}
+
+.phi-nv-hud-top,
+.phi-nv-hud-bottom {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: rgba(16, 13, 19, 0.92);
+  color: #f2efe8;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  box-sizing: border-box;
+}
+
+.phi-nv-hud-top {
+  top: 0;
+  padding-top: max(10px, env(safe-area-inset-top, 10px));
+}
+
+.phi-nv-hud-top.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-100%);
+}
+
+.phi-nv-hud-bottom {
+  bottom: 0;
+  justify-content: space-around;
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 12px));
+}
+
+.phi-nv-hud-bottom.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(100%);
+}
+
+.phi-nv-hud-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.phi-nv-hud-title strong,
+.phi-nv-hud-title small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phi-nv-hud-title strong { font-size: 14px; font-weight: 800; }
+.phi-nv-hud-title small { font-size: 11.5px; color: #a9a3ae; }
+
+.phi-nv-tool {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #f2efe8;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.phi-nv-tool.is-active {
+  background: #d61f2c;
+  color: #ffffff;
+}
+
+.phi-nv-tool:disabled {
+  opacity: 0.35;
+}
+
+.phi-nv-settings-sheet {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  z-index: 1250;
+  max-width: 460px;
+  margin: 0 auto;
+  background: #18141c;
+  color: #f2efe8;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 22px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+}
+
+.phi-nv-settings-sheet[hidden] {
+  display: none !important;
+}
+
+.phi-nv-set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.phi-nv-set-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.phi-nv-set-btns button {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #231e28;
+  color: #f2efe8;
+  border-radius: 999px;
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.phi-nv-set-btns button.active {
+  background: #d61f2c;
+  border-color: #d61f2c;
+  color: #ffffff;
+}
+
+/* Custom colorful vector icons in Mobile Bottom Nav */
+html body .mobile-bottom-nav .mb-nav-btn .mb-nav-svg-icon {
+  width: 23px;
+  height: 23px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+  opacity: 0.85;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+html body .mobile-bottom-nav .mb-nav-btn.active .mb-nav-svg-icon {
+  opacity: 1;
+  transform: scale(1.06);
+}
+
+/* ==========================================================================
+   3-Slot Bottom Nav + Curved Radial Media Mode Switcher
+   Matches reference: Home | Center Mode Bubble (Anime/Manga/Manhwa/Novel) | Library
+   ========================================================================== */
+html[data-pc-bottom-nav] .mobile-bottom-nav.phi-nav-3,
+html body .mobile-bottom-nav.phi-nav-3 {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: fit-content !important;
+  min-width: 0 !important;
+  max-width: calc(100vw - 24px) !important;
+  min-height: 58px !important;
+  padding: 6px 8px !important;
+  gap: 8px !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
+  z-index: 2005 !important;
+}
+
+html[data-pc-bottom-nav] .mobile-bottom-nav.phi-nav-3 .mb-nav-btn,
+html body .mobile-bottom-nav.phi-nav-3 .mb-nav-btn {
+  flex: 0 0 auto !important;
+  width: 46px !important;
+  min-width: 46px !important;
+  height: 46px !important;
+  min-height: 46px !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0 !important;
+  box-sizing: border-box !important;
+  overflow: visible !important;
+}
+
+html[data-pc-bottom-nav] .mobile-bottom-nav.phi-nav-3 .mb-nav-btn.active,
+html body .mobile-bottom-nav.phi-nav-3 .mb-nav-btn.active {
+  width: auto !important;
+  min-width: 96px !important;
+  padding: 0 16px !important;
+  gap: 8px !important;
+}
+
+html body .mobile-bottom-nav.phi-nav-3 .mb-nav-btn.active span {
+  display: inline !important;
+  max-width: 110px !important;
+  opacity: 1 !important;
+  margin-left: 0 !important;
+  overflow: visible !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+  line-height: 1 !important;
+}
+
+html body .mobile-bottom-nav.phi-nav-3 .mb-nav-btn span {
+  margin-left: 0 !important;
+}
+
+html[data-pc-bottom-nav] .mobile-bottom-nav.phi-nav-3 .phi-mode-center-btn,
+html body .mobile-bottom-nav.phi-nav-3 .phi-mode-center-btn {
+  position: relative;
+  --mode-accent: #f59e0b;
+  width: 48px !important;
+  min-width: 48px !important;
+  height: 46px !important;
+  min-height: 46px !important;
+  padding: 0 !important;
+}
+
+html[data-pc-bottom-nav] .mobile-bottom-nav.phi-nav-3 .phi-mode-center-btn.active,
+html body .mobile-bottom-nav.phi-nav-3 .phi-mode-center-btn.active {
+  width: auto !important;
+  min-width: 104px !important;
+  padding: 0 15px 0 13px !important;
+  gap: 8px !important;
+  background: color-mix(in srgb, var(--mode-accent) 18%, transparent) !important;
+  color: var(--mode-accent) !important;
+}
+
+/* No circular bounding box when a mode icon is selected in the activity bar */
+html body .mobile-bottom-nav.phi-nav-3 .phi-mode-center-btn:not(.is-placeholder):not(.is-arc-open) .phi-mode-center-ring {
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  min-height: 24px !important;
+  max-width: 24px !important;
+  max-height: 24px !important;
+  flex: 0 0 24px !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+html body .mobile-bottom-nav.phi-nav-3 .phi-mode-center-btn:not(.is-placeholder):not(.is-arc-open) .mb-nav-svg-icon {
+  width: 23px !important;
+  height: 23px !important;
+  min-width: 23px !important;
+  min-height: 23px !important;
+  flex: 0 0 23px !important;
+}
+
+html body .mobile-bottom-nav.phi-nav-3 .phi-mode-center-ring {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  max-width: 36px !important;
+  max-height: 36px !important;
+  flex: 0 0 36px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  opacity: 1 !important;
+  overflow: visible !important;
+  font-style: normal !important;
+  border-radius: 999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: color-mix(in srgb, var(--mode-accent) 20%, #151218) !important;
+  border: 1.5px solid color-mix(in srgb, var(--mode-accent) 78%, transparent) !important;
+  box-sizing: border-box !important;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.16s ease;
+}
+
+html body .mobile-bottom-nav.phi-nav-3 .phi-mode-center-btn .mb-nav-svg-icon {
+  width: 22px !important;
+  height: 22px !important;
+  min-width: 22px !important;
+  min-height: 22px !important;
+  flex: 0 0 22px !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+html body .mobile-bottom-nav.phi-nav-3 .phi-mode-center-btn:active .phi-mode-center-ring {
+  transform: scale(0.92);
+}
+
+html body .mobile-bottom-nav.phi-nav-3 .phi-mode-center-btn.is-placeholder .phi-mode-center-ring {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+}
+
+/* Deactivate other activity pills while Explore is open so Explore sits dead-center */
+html[data-pc-bottom-nav] .mobile-bottom-nav.phi-nav-3.is-explore-focus .mb-nav-btn:not(.phi-mode-center-btn),
+html body .mobile-bottom-nav.phi-nav-3.is-explore-focus .mb-nav-btn:not(.phi-mode-center-btn) {
+  width: 46px !important;
+  min-width: 46px !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: rgba(255, 255, 255, 0.44) !important;
+  opacity: 0.46 !important;
+}
+
+html body .mobile-bottom-nav.phi-nav-3.is-explore-focus .mb-nav-btn:not(.phi-mode-center-btn) span {
+  display: none !important;
+  max-width: 0 !important;
+  opacity: 0 !important;
+}
+
+html[data-pc-bottom-nav] .mobile-bottom-nav.phi-nav-3 .phi-mode-center-btn.is-arc-open,
+html body .mobile-bottom-nav.phi-nav-3 .phi-mode-center-btn.is-arc-open {
+  width: auto !important;
+  min-width: 112px !important;
+  padding: 0 15px 0 6px !important;
+  gap: 7px !important;
+  background: rgba(214, 31, 44, 0.2) !important;
+  color: #f6f3ec !important;
+}
+
+html body .mobile-bottom-nav.phi-nav-3 .phi-mode-center-btn.is-arc-open span {
+  display: inline !important;
+  max-width: 90px !important;
+  opacity: 1 !important;
+  margin-left: 0 !important;
+  overflow: visible !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+  line-height: 1 !important;
+  color: #f6f3ec !important;
+}
+
+html[data-pc-bottom-nav] .mobile-bottom-nav.phi-nav-3 .phi-mode-center-btn.is-arc-open .phi-mode-center-ring,
+html body .mobile-bottom-nav.phi-nav-3 .phi-mode-center-btn.is-arc-open .phi-mode-center-ring {
+  border-color: rgba(214, 31, 44, 0.88) !important;
+  background: rgba(214, 31, 44, 0.22) !important;
+  box-shadow: 0 0 18px rgba(214, 31, 44, 0.42);
+}
+
+html body .mobile-bottom-nav.phi-nav-3 .phi-mode-center-btn.is-arc-open .mb-nav-svg-icon {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  flex: 0 0 28px !important;
+}
+
+.phi-mode-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1980;
+  background: rgba(7, 7, 10, 0.8);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+html[data-perf-mode="lite"] .phi-mode-backdrop {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: rgba(7, 7, 10, 0.92);
+}
+
+.phi-mode-backdrop[hidden],
+.phi-mode-arc[hidden] {
+  display: none !important;
+}
+
+/* Phi Section Wheel (matches extras/phi-wheel.html design) */
+.phi-mode-arc.phi-mode-refwheel {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: min(92vw, 376px);
+  height: min(92vw, 376px);
+  z-index: 2010;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.75) rotate(-25deg);
+  opacity: 0;
+  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2), opacity 0.22s ease;
+}
+
+.phi-mode-arc.phi-mode-refwheel.is-open {
+  transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  opacity: 1;
+}
+
+.phi-refwheel-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  font-family: Figtree, system-ui, -apple-system, sans-serif;
+}
+
+.phi-rw-s {
+  cursor: pointer;
+  pointer-events: auto;
+  outline: none;
+  transition: transform 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.phi-rw-s:hover,
+.phi-rw-s:focus-visible,
+.phi-rw-s:active {
+  transform: translate(var(--x), var(--y));
+}
+
+.phi-rw-bg {
+  fill: var(--c);
+  fill-opacity: 0.13;
+  stroke: var(--c);
+  stroke-opacity: 0.3;
+  stroke-width: 1;
+  transition: fill-opacity 0.15s ease, stroke-opacity 0.15s ease;
+}
+
+.phi-rw-s:hover .phi-rw-bg,
+.phi-rw-s:focus-visible .phi-rw-bg,
+.phi-rw-s:active .phi-rw-bg,
+.phi-rw-s.is-selected .phi-rw-bg {
+  fill-opacity: 0.32;
+  stroke-opacity: 0.6;
+}
+
+.phi-rw-rim {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 5;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.phi-rw-ic,
+.phi-rw-ic path,
+.phi-rw-ic rect {
+  fill: none !important;
+  stroke: var(--c) !important;
+  stroke-width: 1.5 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+  pointer-events: none;
+}
+
+.phi-refwheel-svg text {
+  text-anchor: middle;
+  pointer-events: none;
+  user-select: none;
+}
+
+.phi-rw-n {
+  fill: #ffffff;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.phi-rw-j {
+  fill: var(--c);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.phi-rw-hub {
+  cursor: pointer;
+  pointer-events: auto;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phi-mode-arc.phi-mode-refwheel,
+  .phi-rw-s {
+    transition: none !important;
+  }
+}
+
+/* Anime Player: Server List Cards (Soft/Hard Sub + Available Qualities) & Separate Auto Row */
+.pw-srv-list-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.pw-srv-list-wrap:empty {
+  display: none;
+}
+
+.pw-srv-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.pw-srv-card.active {
+  border-color: rgba(214, 31, 44, 0.65);
+  background: rgba(214, 31, 44, 0.08);
+}
+
+.pw-srv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pw-srv-sym {
+  font-size: 14px;
+  font-weight: 800;
+  color: #f6f3ec;
+}
+
+.pw-srv-sub {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+  border: 1px solid transparent;
+}
+
+.pw-srv-sub.is-soft {
+  color: #38d5ee;
+  background: rgba(56, 213, 238, 0.14);
+  border-color: rgba(56, 213, 238, 0.35);
+}
+
+.pw-srv-sub.is-hard {
+  color: #ffb53d;
+  background: rgba(255, 181, 61, 0.14);
+  border-color: rgba(255, 181, 61, 0.35);
+}
+
+.pw-srv-sub.is-both {
+  color: #a594ff;
+  background: rgba(165, 148, 255, 0.14);
+  border-color: rgba(165, 148, 255, 0.35);
+}
+
+.pw-srv-sub.is-dub {
+  color: #ff6b6b;
+  background: rgba(255, 107, 107, 0.14);
+  border-color: rgba(255, 107, 107, 0.35);
+}
+
+.pw-srv-qlist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pw-srv-qchip {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.35);
+  color: rgba(246, 243, 236, 0.86);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.pw-srv-qchip.active {
+  background: #d61f2c;
+  border-color: #d61f2c;
+  color: #ffffff;
+}
+
+.pw-auto-tag {
+  font-size: 10px;
+  font-weight: 700;
+  margin-left: 5px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(246, 243, 236, 0.68);
+  vertical-align: middle;
+}
+
+/* Anime Bulk Download Modal Controls */
+.phi-an-dl-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.phi-an-dl-tab {
+  appearance: none;
+  border: none;
+  border-radius: 9px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  background: transparent;
+  color: rgba(246, 243, 236, 0.68);
+  cursor: pointer;
+}
+
+.phi-an-dl-tab.active {
+  background: #d61f2c;
+  color: #ffffff;
+}
+
+.phi-an-dl-bulk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.phi-an-dl-count {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #ff6b6b;
+}
+
+.phi-an-dl-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.phi-an-dl-qbtn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #f6f3ec;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.phi-an-dl-epgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  gap: 6px;
+  max-height: 164px;
+  overflow-y: auto;
+  padding: 2px 2px 4px;
+}
+
+.phi-an-dl-epbtn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+  color: rgba(246, 243, 236, 0.85);
+  font-size: 12px;
+  font-weight: 700;
+  height: 36px;
+  cursor: pointer;
+}
+
+.phi-an-dl-epbtn.active {
+  background: #d61f2c;
+  border-color: #d61f2c;
+  color: #ffffff;
+}
+
+/* Search Input Placeholder: Phi Symbol + Search Icon */
+html body .phi-adv-search-input,
+html body .phi-nv-search-row input,
+html body #omniSearchInput {
+  padding-left: 44px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none'%3E%3Ccircle cx='10.5' cy='10.5' r='7.2' stroke='%23a9a3ae' stroke-width='1.9'/%3E%3Cpath d='M16 16l4.6 4.6' stroke='%23a9a3ae' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M10.4 5.9C8.2 6.6 6.8 8.3 6.8 10.3C6.8 12.1 8.4 13.3 10.6 13.3C12.9 13.3 14.4 11.4 14.4 9.5C14.4 7.7 13.3 6.7 12.1 6.7C11.1 6.7 10.7 7.6 10.5 8.8L10.3 15.1' stroke='%23d61f2c' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: 13px center !important;
+  background-size: 20px 20px !important;
 }

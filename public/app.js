@@ -43,145 +43,145 @@
     {
       id: 'yotsuba',
       name: 'Yotsuba',
-      dark:  { bg: '#14100d', card: '#281f1a', bar: '#c8b2a2', pill: '#4a362a', s1: '#f6d167', s2: '#f29f8f', dot: '#f47200' },
+      dark: { bg: '#14100d', card: '#281f1a', bar: '#c8b2a2', pill: '#4a362a', s1: '#f6d167', s2: '#f29f8f', dot: '#f47200' },
       light: { bg: '#fff8ee', card: '#f4e1cc', bar: '#664c3a', pill: '#dec2a2', s1: '#d95b00', s2: '#4d7c2b', dot: '#d95b00' },
     },
     {
       id: 'tokyo-night',
       name: 'Tokyo Night',
-      dark:  { bg: '#16161e', card: '#24283b', bar: '#9aa5ce', pill: '#343b58', s1: '#bb9af7', s2: '#7dcfff', dot: '#7aa2f7' },
+      dark: { bg: '#16161e', card: '#24283b', bar: '#9aa5ce', pill: '#343b58', s1: '#bb9af7', s2: '#7dcfff', dot: '#7aa2f7' },
       light: { bg: '#e6e7ed', card: '#d5d6db', bar: '#50587a', pill: '#c0c2cc', s1: '#5a4a78', s2: '#0f4b6e', dot: '#34548a' },
     },
     {
       id: 'monochrome',
       name: 'Monochrome',
-      dark:  { bg: '#000000', card: '#181818', bar: '#d4d4d4', pill: '#2e2e2e', s1: '#7a7a7a', s2: '#ffffff', dot: '#ffffff' },
+      dark: { bg: '#000000', card: '#181818', bar: '#d4d4d4', pill: '#2e2e2e', s1: '#7a7a7a', s2: '#ffffff', dot: '#ffffff' },
       light: { bg: '#ffffff', card: '#e8e8e8', bar: '#222222', pill: '#cfcfcf', s1: '#737373', s2: '#000000', dot: '#000000' },
     },
     {
       id: 'lavender',
       name: 'Lavender',
-      dark:  { bg: '#110e1c', card: '#251e3a', bar: '#beb0e6', pill: '#3a2f5c', s1: '#7b46af', s2: '#cbb2ff', dot: '#a177ff' },
+      dark: { bg: '#110e1c', card: '#251e3a', bar: '#beb0e6', pill: '#3a2f5c', s1: '#7b46af', s2: '#cbb2ff', dot: '#a177ff' },
       light: { bg: '#f6f3ff', card: '#e0d7f7', bar: '#58467a', pill: '#cbbce9', s1: '#7b46af', s2: '#a177ff', dot: '#7b46af' },
     },
     {
       id: 'midnight-dusk',
       name: 'Midnight Dusk',
-      dark:  { bg: '#16151d', card: '#2a2736', bar: '#c2b6ca', pill: '#3d384d', s1: '#2ed965', s2: '#f02475', dot: '#f02475' },
+      dark: { bg: '#16151d', card: '#2a2736', bar: '#c2b6ca', pill: '#3d384d', s1: '#2ed965', s2: '#f02475', dot: '#f02475' },
       light: { bg: '#fff5f8', card: '#f2d9e3', bar: '#664958', pill: '#e3becd', s1: '#2c7a26', s2: '#bb0054', dot: '#bb0054' },
     },
     {
       id: 'nord',
       name: 'Nord',
-      dark:  { bg: '#242933', card: '#3b4252', bar: '#c2cad8', pill: '#4c566a', s1: '#81a1c1', s2: '#88c0d0', dot: '#88c0d0' },
+      dark: { bg: '#242933', card: '#3b4252', bar: '#c2cad8', pill: '#4c566a', s1: '#81a1c1', s2: '#88c0d0', dot: '#88c0d0' },
       light: { bg: '#eceff4', card: '#d8dee9', bar: '#4c566a', pill: '#c0c9da', s1: '#5e81ac', s2: '#88c0d0', dot: '#5e81ac' },
     },
     {
       id: 'strawberry',
       name: 'Strawberry Daiquiri',
-      dark:  { bg: '#1b1316', card: '#34242a', bar: '#d6b6be', pill: '#4c353e', s1: '#f4c26b', s2: '#ff6e8c', dot: '#ff6e8c' },
+      dark: { bg: '#1b1316', card: '#34242a', bar: '#d6b6be', pill: '#4c353e', s1: '#f4c26b', s2: '#ff6e8c', dot: '#ff6e8c' },
       light: { bg: '#fff5f7', card: '#f4d8df', bar: '#6c4751', pill: '#e7bfc9', s1: '#d99a26', s2: '#b61e40', dot: '#b61e40' },
     },
     {
       id: 'tako',
       name: 'Tako',
-      dark:  { bg: '#1b1b26', card: '#2f2f43', bar: '#c4bed6', pill: '#44445e', s1: '#8e84d6', s2: '#f3b375', dot: '#f3b375' },
+      dark: { bg: '#1b1b26', card: '#2f2f43', bar: '#c4bed6', pill: '#44445e', s1: '#8e84d6', s2: '#f3b375', dot: '#f3b375' },
       light: { bg: '#f7f5f9', card: '#e3dde9', bar: '#584e69', pill: '#cfc6da', s1: '#66577e', s2: '#f3b375', dot: '#66577e' },
     },
     {
       id: 'teal-turquoise',
       name: 'Teal & Turquoise',
-      dark:  { bg: '#0c1718', card: '#1b3133', bar: '#a6cfc9', pill: '#29484b', s1: '#bf2828', s2: '#40e0d0', dot: '#40e0d0' },
+      dark: { bg: '#0c1718', card: '#1b3133', bar: '#a6cfc9', pill: '#29484b', s1: '#bf2828', s2: '#40e0d0', dot: '#40e0d0' },
       light: { bg: '#effbfa', card: '#cdebe8', bar: '#39615e', pill: '#add8d4', s1: '#bf2828', s2: '#008080', dot: '#008080' },
     },
     {
       id: 'tidal-wave',
       name: 'Tidal Wave',
-      dark:  { bg: '#071726', card: '#12314d', bar: '#a6cde6', pill: '#1e4a70', s1: '#4ade80', s2: '#38a5ff', dot: '#38a5ff' },
+      dark: { bg: '#071726', card: '#12314d', bar: '#a6cde6', pill: '#1e4a70', s1: '#4ade80', s2: '#38a5ff', dot: '#38a5ff' },
       light: { bg: '#f0f7ff', card: '#cde2f5', bar: '#395c75', pill: '#afcce8', s1: '#1c8549', s2: '#0066a8', dot: '#0066a8' },
     },
     {
       id: 'yin-yang',
       name: 'Yin & Yang',
-      dark:  { bg: '#101012', card: '#232327', bar: '#b3b3bd', pill: '#34343a', s1: '#050506', s2: '#ffffff', dot: '#ffffff' },
+      dark: { bg: '#101012', card: '#232327', bar: '#b3b3bd', pill: '#34343a', s1: '#050506', s2: '#ffffff', dot: '#ffffff' },
       light: { bg: '#fdfdfd', card: '#e6e6ea', bar: '#3f3f46', pill: '#d1d1d6', s1: '#ffffff', s2: '#111113', dot: '#111113' },
     },
     {
       id: 'monokai',
       name: 'Monokai',
-      dark:  { bg: '#1e1f1c', card: '#35362e', bar: '#c2c2b6', pill: '#494a3f', s1: '#a6e22e', s2: '#f92672', dot: '#f92672' },
+      dark: { bg: '#1e1f1c', card: '#35362e', bar: '#c2c2b6', pill: '#494a3f', s1: '#a6e22e', s2: '#f92672', dot: '#f92672' },
       light: { bg: '#fafafa', card: '#e3e3d8', bar: '#575447', pill: '#cfcfbe', s1: '#5a8a00', s2: '#d61f61', dot: '#d61f61' },
     },
     {
       id: 'manga-ink',
       name: 'Manga Ink',
-      dark:  { bg: '#111111', card: '#1c1c1c', bar: '#b3b3b3', pill: '#333333', s1: '#eab308', s2: '#ffffff', dot: '#eab308' },
+      dark: { bg: '#111111', card: '#1c1c1c', bar: '#b3b3b3', pill: '#333333', s1: '#eab308', s2: '#ffffff', dot: '#eab308' },
       light: { bg: '#f6f4ee', card: '#e2dfd4', bar: '#404040', pill: '#c9c4b6', s1: '#111111', s2: '#eab308', dot: '#111111' },
     },
     {
       id: 'oled-crimson',
       name: 'OLED Crimson',
-      dark:  { bg: '#000000', card: '#121216', bar: '#9a9aa4', pill: '#25252b', s1: '#dc2626', s2: '#f87171', dot: '#dc2626' },
+      dark: { bg: '#000000', card: '#121216', bar: '#9a9aa4', pill: '#25252b', s1: '#dc2626', s2: '#f87171', dot: '#dc2626' },
       light: { bg: '#faf8f5', card: '#e8e3dc', bar: '#52525b', pill: '#cfc8be', s1: '#b91c1c', s2: '#3f3f46', dot: '#b91c1c' },
     },
     {
       id: 'indigo-night',
       name: 'Indigo Night',
-      dark:  { bg: '#14122b', card: '#211e42', bar: '#c2bde8', pill: '#342f61', s1: '#9e96f5', s2: '#ffb83d', dot: '#ffb83d' },
+      dark: { bg: '#14122b', card: '#211e42', bar: '#c2bde8', pill: '#342f61', s1: '#9e96f5', s2: '#ffb83d', dot: '#ffb83d' },
       light: { bg: '#f4f3ff', card: '#dcd9f5', bar: '#464270', pill: '#c0bce8', s1: '#3c3591', s2: '#9a6000', dot: '#9a6000' },
     },
     {
       id: 'sakura-day',
       name: 'Sakura Day',
-      dark:  { bg: '#1e1017', card: '#361e2b', bar: '#d6b2c2', pill: '#4e2b3f', s1: '#f8bbd0', s2: '#f06292', dot: '#f06292' },
+      dark: { bg: '#1e1017', card: '#361e2b', bar: '#d6b2c2', pill: '#4e2b3f', s1: '#f8bbd0', s2: '#f06292', dot: '#f06292' },
       light: { bg: '#fff5f8', card: '#f7e4ea', bar: '#694456', pill: '#e6c5d0', s1: '#f48fb1', s2: '#c2185b', dot: '#c2185b' },
     },
     {
       id: 'deep-sea',
       name: 'Deep Sea',
-      dark:  { bg: '#06222b', card: '#0d3440', bar: '#9fd0d6', pill: '#194d5e', s1: '#7ce8ff', s2: '#35d0ba', dot: '#35d0ba' },
+      dark: { bg: '#06222b', card: '#0d3440', bar: '#9fd0d6', pill: '#194d5e', s1: '#7ce8ff', s2: '#35d0ba', dot: '#35d0ba' },
       light: { bg: '#edfcfc', card: '#c8ebea', bar: '#2d5f69', pill: '#a6d6d5', s1: '#0b6482', s2: '#0d7a6c', dot: '#0d7a6c' },
     },
     {
       id: 'manga-print',
       name: 'Manga Print',
-      dark:  { bg: '#111111', card: '#242424', bar: '#b8b8b8', pill: '#383838', s1: '#f7f7f7', s2: '#d7261e', dot: '#d7261e' },
+      dark: { bg: '#111111', card: '#242424', bar: '#b8b8b8', pill: '#383838', s1: '#f7f7f7', s2: '#d7261e', dot: '#d7261e' },
       light: { bg: '#ffffff', card: '#f0f0f0', bar: '#444444', pill: '#d4d4d4', s1: '#111111', s2: '#d7261e', dot: '#d7261e' },
     },
     {
       id: 'twilight-plum',
       name: 'Twilight Plum',
-      dark:  { bg: '#24102f', card: '#371a47', bar: '#d6b6e3', pill: '#4e2763', s1: '#c4a7ff', s2: '#ff7ac6', dot: '#ff7ac6' },
+      dark: { bg: '#24102f', card: '#371a47', bar: '#d6b6e3', pill: '#4e2763', s1: '#c4a7ff', s2: '#ff7ac6', dot: '#ff7ac6' },
       light: { bg: '#fcf4ff', card: '#ebd4f5', bar: '#613f73', pill: '#d6b7e6', s1: '#5f2e91', s2: '#a61a6e', dot: '#a61a6e' },
     },
     {
       id: 'forest-spirit',
       name: 'Forest Spirit',
-      dark:  { bg: '#10211a', card: '#1a3328', bar: '#b6d1ad', pill: '#294d3d', s1: '#7fd4c0', s2: '#a8d86e', dot: '#a8d86e' },
+      dark: { bg: '#10211a', card: '#1a3328', bar: '#b6d1ad', pill: '#294d3d', s1: '#7fd4c0', s2: '#a8d86e', dot: '#a8d86e' },
       light: { bg: '#f3f8f0', card: '#d7e6cf', bar: '#3c5947', pill: '#b8d1ab', s1: '#1f6b5c', s2: '#41701f', dot: '#41701f' },
     },
     {
       id: 'cel-sky',
       name: 'Cel Sky',
-      dark:  { bg: '#0c1729', card: '#1a2f52', bar: '#a6c1e8', pill: '#274373', s1: '#7dd3fc', s2: '#60a5fa', dot: '#60a5fa' },
+      dark: { bg: '#0c1729', card: '#1a2f52', bar: '#a6c1e8', pill: '#274373', s1: '#7dd3fc', s2: '#60a5fa', dot: '#60a5fa' },
       light: { bg: '#eaf4ff', card: '#d7e8fb', bar: '#3d5880', pill: '#b6d1f0', s1: '#0b6e99', s2: '#1d5fd1', dot: '#1d5fd1' },
     },
     {
       id: 'oled-blue',
       name: 'OLED Blue',
-      dark:  { bg: '#000000', card: '#141414', bar: '#a6a6a6', pill: '#292929', s1: '#7fd4ff', s2: '#8ab4ff', dot: '#8ab4ff' },
+      dark: { bg: '#000000', card: '#141414', bar: '#a6a6a6', pill: '#292929', s1: '#7fd4ff', s2: '#8ab4ff', dot: '#8ab4ff' },
       light: { bg: '#f7f9fc', card: '#e0e6f0', bar: '#4b5563', pill: '#c3cde0', s1: '#0b6482', s2: '#1a73e8', dot: '#1a73e8' },
     },
     {
       id: 'retro-vhs',
       name: 'Retro VHS',
-      dark:  { bg: '#1d1b2f', card: '#2d2a47', bar: '#cfc4a9', pill: '#423d66', s1: '#67e8f9', s2: '#ff6b4a', dot: '#ff6b4a' },
+      dark: { bg: '#1d1b2f', card: '#2d2a47', bar: '#cfc4a9', pill: '#423d66', s1: '#67e8f9', s2: '#ff6b4a', dot: '#ff6b4a' },
       light: { bg: '#fff9eb', card: '#eae0c9', bar: '#524b63', pill: '#d1c4a7', s1: '#0b6e7d', s2: '#c74022', dot: '#c74022' },
     },
     {
       id: 'paper-mint',
       name: 'Paper Mint',
-      dark:  { bg: '#0c1c18', card: '#18362f', bar: '#a2d1c1', pill: '#254f45', s1: '#67e8f9', s2: '#34d399', dot: '#34d399' },
+      dark: { bg: '#0c1c18', card: '#18362f', bar: '#a2d1c1', pill: '#254f45', s1: '#67e8f9', s2: '#34d399', dot: '#34d399' },
       light: { bg: '#f3faf7', card: '#deefe8', bar: '#3d6359', pill: '#bddcd0', s1: '#0b6482', s2: '#08735c', dot: '#08735c' },
     },
   ];
@@ -198,7 +198,7 @@
         if (devDef.name && PHI_THEMES.some((t) => t.id === devDef.name)) themeName = devDef.name;
         if (['system', 'light', 'dark'].includes(devDef.mode)) themeMode = devDef.mode;
         if (typeof devDef.anim === 'boolean') fluidAnim = devDef.anim;
-        try { localStorage.setItem('phi_theme_default_ts', String(devDef.ts)); } catch (_) {}
+        try { localStorage.setItem('phi_theme_default_ts', String(devDef.ts)); } catch (_) { }
       }
     }
 
@@ -231,6 +231,47 @@
     trackers: null,
     libraryFilter: 'all',
     librarySyncOpen: false,
+    mediaMode: (() => {
+      try {
+        const saved = localStorage.getItem('phi_media_mode') || 'anime';
+        return ['anime', 'manga', 'manhwa', 'novels'].includes(saved) ? saved : 'anime';
+      } catch (_) {
+        return 'anime';
+      }
+    })(),
+    novelSource: 'anilist',
+    novelSort: 'TRENDING_DESC',
+    novelQuery: '',
+    novelDetail: null,
+    novelDownloads: [],
+    novelChapterLimit: 120,
+    novelReader: {
+      loadSeq: 0,
+      chapterId: '',
+      chapterIndex: 0,
+      title: '',
+      html: '',
+      plainText: '',
+      hudVisible: true,
+      settingsOpen: false,
+      ttsPlaying: false,
+      ttsRate: 1.0,
+      prefs: (() => {
+        try {
+          return {
+            fontSize: 18,
+            lineHeight: 1.75,
+            fontFamily: 'serif',
+            widthPx: 680,
+            theme: 'oled',
+            align: 'left',
+            ...JSON.parse(localStorage.getItem('phi_novel_prefs') || '{}'),
+          };
+        } catch (_) {
+          return { fontSize: 18, lineHeight: 1.75, fontFamily: 'serif', widthPx: 680, theme: 'oled', align: 'left' };
+        }
+      })(),
+    },
     schedule: {
       weekOffset: 0,
       selectedDayKey: '',
@@ -409,12 +450,12 @@
     shell?.classList.remove('is-pw-fullscreen');
     if (document.fullscreenElement || document.webkitFullscreenElement) {
       try {
-        if (document.exitFullscreen) document.exitFullscreen().catch?.(() => {});
+        if (document.exitFullscreen) document.exitFullscreen().catch?.(() => { });
         else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-      } catch (_) {}
+      } catch (_) { }
     }
-    try { window.PsiAndroid?.setFullscreenMode?.(false); } catch (_) {}
-    try { screen.orientation?.unlock?.(); } catch (_) {}
+    try { window.PsiAndroid?.setFullscreenMode?.(false); } catch (_) { }
+    try { screen.orientation?.unlock?.(); } catch (_) { }
     const fsBtn = document.getElementById('pwFsBtn');
     if (fsBtn) {
       fsBtn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4"/></svg>';
@@ -432,21 +473,21 @@
           tr.mode = 'disabled';
           if (tr.cues) {
             for (let c = tr.cues.length - 1; c >= 0; c--) {
-              try { tr.removeCue(tr.cues[c]); } catch (_) {}
+              try { tr.removeCue(tr.cues[c]); } catch (_) { }
             }
           }
         }
       }
       video.querySelectorAll('track').forEach((t) => {
-        try { if (t.track) t.track.mode = 'disabled'; } catch (_) {}
+        try { if (t.track) t.track.mode = 'disabled'; } catch (_) { }
         t.remove();
       });
-    } catch (_) {}
+    } catch (_) { }
   }
 
   function destroyPlayer(keepImmersive = false) {
     if (state.hls) {
-      try { state.hls.destroy(); } catch (_) {}
+      try { state.hls.destroy(); } catch (_) { }
       state.hls = null;
     }
     const video = document.getElementById('animeVideo');
@@ -468,7 +509,7 @@
         } else {
           video.pause();
         }
-      } catch (_) {}
+      } catch (_) { }
     }
     if (state.watch.hudTimer) {
       clearTimeout(state.watch.hudTimer);
@@ -489,19 +530,156 @@
     stopScheduleClock();
     stopSpotlightTimer();
     if (!keepImmersive) {
+      stopNovelTts();
       exitPwFullscreen();
       document.body.classList.remove('reader-immersive');
       document.body.classList.remove('watch-immersive');
+      document.body.classList.remove('novel-immersive');
     }
   }
 
+  const PHI_MEDIA_MODES = {
+    anime: { label: 'Anime', icon: '/icons/anime.svg', color: '#ffb53d' },
+    manga: { label: 'Manga', icon: '/icons/manga.svg', color: '#ff6b6b' },
+    manhwa: { label: 'Manhwa', icon: '/icons/manhwa.svg', color: '#38d5ee' },
+    novels: { label: 'Novel', icon: '/icons/lightnovel.svg', color: '#a594ff' },
+  };
+  const PHI_MODE_PLACEHOLDER = { label: 'Explore', icon: '/icons/phi-search.svg', animatedIcon: '/icons/phi-glass-animated.svg', color: '#d61f2c' };
+
+  function syncMediaModeIcon(isArcOpen = false) {
+    const btn = document.getElementById('mediaModeBtn');
+    const icon = document.getElementById('mediaModeBtnIcon');
+    const lbl = document.getElementById('mediaModeBtnLabel');
+    if (!icon || !btn) return;
+    if (isArcOpen) {
+      icon.src = PHI_MODE_PLACEHOLDER.animatedIcon;
+      if (lbl) lbl.textContent = PHI_MODE_PLACEHOLDER.label;
+      return;
+    }
+    const activeMode = btn.dataset.activeMode || '';
+    const cfg = (activeMode && PHI_MEDIA_MODES[activeMode]) ? PHI_MEDIA_MODES[activeMode] : PHI_MODE_PLACEHOLDER;
+    icon.src = cfg.icon;
+    if (lbl) lbl.textContent = cfg.label;
+  }
+
+  function syncMediaModeButton(modeKey, isActiveMode = false) {
+    const validKey = PHI_MEDIA_MODES[modeKey] ? modeKey : (state.mediaMode || '');
+    if (isActiveMode && validKey) state.mediaMode = validKey;
+    const cfg = (isActiveMode && validKey) ? PHI_MEDIA_MODES[validKey] : PHI_MODE_PLACEHOLDER;
+    const btn = document.getElementById('mediaModeBtn');
+    const icon = document.getElementById('mediaModeBtnIcon');
+    const lbl = document.getElementById('mediaModeBtnLabel');
+    const isArcOpen = !!(btn && btn.classList.contains('is-arc-open'));
+    if (btn) {
+      btn.dataset.activeMode = isActiveMode ? validKey : '';
+      btn.style.setProperty('--mode-accent', cfg.color);
+      btn.classList.toggle('is-placeholder', !isActiveMode);
+    }
+    if (icon) icon.src = isArcOpen ? PHI_MODE_PLACEHOLDER.animatedIcon : cfg.icon;
+    if (lbl) lbl.textContent = isArcOpen ? PHI_MODE_PLACEHOLDER.label : cfg.label;
+    document.querySelectorAll('[data-pick-mode]').forEach((el) => {
+      el.classList.toggle('is-selected', isActiveMode && el.getAttribute('data-pick-mode') === validKey);
+    });
+  }
+
+  function closeMediaModeArc() {
+    const arc = document.getElementById('mediaModeArc');
+    const backdrop = document.getElementById('mediaModeBackdrop');
+    const btn = document.getElementById('mediaModeBtn');
+    const nav = document.getElementById('mobileBottomNav');
+    if (arc) {
+      arc.classList.remove('is-open');
+      arc.hidden = true;
+    }
+    if (backdrop) backdrop.hidden = true;
+    if (nav) nav.classList.remove('is-explore-focus');
+    if (btn) {
+      btn.setAttribute('aria-expanded', 'false');
+      btn.classList.remove('is-arc-open');
+    }
+    syncMediaModeIcon(false);
+  }
+
+  function toggleMediaModeArc() {
+    const arc = document.getElementById('mediaModeArc');
+    const backdrop = document.getElementById('mediaModeBackdrop');
+    const btn = document.getElementById('mediaModeBtn');
+    const nav = document.getElementById('mobileBottomNav');
+    if (!arc || !backdrop) return;
+    const willOpen = arc.hidden;
+    closeCollectionMenu();
+    if (!willOpen) {
+      closeMediaModeArc();
+      return;
+    }
+    const isModeRoute = state.route === 'anime' || state.route === 'manga' || state.route === 'manhwa' || state.route === 'novels' || state.route === 'novel-detail' || state.route === 'novel-reader';
+    if (nav) nav.classList.add('is-explore-focus');
+    if (btn) {
+      btn.setAttribute('aria-expanded', 'true');
+      btn.classList.add('is-arc-open');
+    }
+    syncMediaModeButton(isModeRoute ? (state.route.startsWith('novel') ? 'novels' : state.route) : '', isModeRoute);
+    backdrop.hidden = false;
+    arc.hidden = false;
+    syncMediaModeIcon(true);
+    requestAnimationFrame(() => arc.classList.add('is-open'));
+  }
+
   function setNavActive(routeName) {
+    const isCollection = routeName === 'library' || routeName === 'downloaded';
+    const isNovels = routeName === 'novels' || routeName === 'novel-detail' || routeName === 'novel-reader';
+    const isModeRoute = routeName === 'anime' || routeName === 'manga' || routeName === 'manhwa' || isNovels;
+    if (isModeRoute) {
+      const nextMode = isNovels ? 'novels' : routeName;
+      try { localStorage.setItem('phi_media_mode', nextMode); } catch (_) { }
+      syncMediaModeButton(nextMode, true);
+    } else {
+      syncMediaModeButton('', false);
+    }
+    const isOfflineRoute = routeName === 'downloaded';
+    const collIconSvg = isOfflineRoute
+      ? '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>';
+    const collLabel = isOfflineRoute ? 'Offline' : 'Library';
     mainNav?.querySelectorAll('.nav-pill').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.route === routeName);
+      if (btn.dataset.collectionTrigger) {
+        btn.classList.toggle('active', isCollection);
+        const span = btn.querySelector('span');
+        if (span) span.textContent = collLabel;
+      } else if (btn.dataset.route === 'novels') btn.classList.toggle('active', isNovels);
+      else btn.classList.toggle('active', btn.dataset.route === routeName);
     });
     mobileNav?.querySelectorAll('.mb-nav-btn').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.route === routeName);
+      if (btn.dataset.collectionTrigger) {
+        btn.classList.toggle('active', isCollection);
+        btn.innerHTML = `${collIconSvg}<span>${collLabel}</span>`;
+        btn.setAttribute('aria-label', isOfflineRoute ? 'Offline (tap for Library)' : 'Library and Offline');
+      } else if (btn.dataset.modeTrigger) btn.classList.toggle('active', isModeRoute);
+      else btn.classList.toggle('active', btn.dataset.route === routeName);
     });
+  }
+
+  function closeCollectionMenu() {
+    const menu = document.getElementById('collectionMenu');
+    const backdrop = document.getElementById('collectionMenuBackdrop');
+    if (menu) menu.hidden = true;
+    if (backdrop) backdrop.hidden = true;
+    document.querySelectorAll('[data-collection-trigger]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+  }
+
+  function toggleCollectionMenu(triggerEl) {
+    const menu = document.getElementById('collectionMenu');
+    const backdrop = document.getElementById('collectionMenuBackdrop');
+    if (!menu || !backdrop) return;
+    const willOpen = menu.hidden;
+    closeMediaModeArc();
+    closeCollectionMenu();
+    if (!willOpen) return;
+    const isDesktop = triggerEl?.dataset?.collectionTrigger === 'desktop';
+    menu.classList.toggle('is-desktop', isDesktop);
+    menu.hidden = false;
+    backdrop.hidden = false;
+    triggerEl?.setAttribute('aria-expanded', 'true');
   }
 
   function updateEngineBadge() {
@@ -556,7 +734,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(entry),
       });
-    } catch (_) {}
+    } catch (_) { }
   }
 
   function formatClock(secs) {
@@ -593,8 +771,8 @@
       const t = forceZero
         ? 0
         : (pendingResume > 2
-            ? Math.max(Number(videoReady ? (video.currentTime || 0) : 0), pendingResume)
-            : (videoReady ? Number(video.currentTime || 0) : 0));
+          ? Math.max(Number(videoReady ? (video.currentTime || 0) : 0), pendingResume)
+          : (videoReady ? Number(video.currentTime || 0) : 0));
       const dur = Number(video?.duration || w.duration || 0);
       const cleanT = Math.max(0, Math.floor(Number.isFinite(t) ? t : 0));
       const cleanDur = Math.max(0, Math.floor(Number.isFinite(dur) ? dur : 0));
@@ -674,6 +852,36 @@
         progressLabel: `Ch.${chNum}${ch.group ? ` · ${ch.group}` : ''}${posBadge ? ` · ${posBadge}` : ''}`,
       };
     }
+
+    if (state.route === 'novel-reader' && state.novelDetail && state.novelReader.chapterId) {
+      const d = state.novelDetail;
+      const chapters = d.chapters || [];
+      const idx = Math.max(0, Number(state.novelReader.chapterIndex || 0));
+      const ch = chapters[idx];
+      if (!ch) return null;
+      const maxS = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const rawRatio = forceZero ? 0 : Math.min(1, Math.max(0, (window.scrollY || 0) / maxS));
+      const chNum = ch.chapter || String(idx + 1);
+      const pctBadge = rawRatio > 0.03 ? ` · ${Math.round(rawRatio * 100)}%` : '';
+      return {
+        key: `novel:${d.id}`,
+        mediaType: 'novel',
+        mangadexId: d.id,
+        anilistId: String(d.anilistId || ''),
+        source: d.source || '',
+        title: d.title,
+        coverUrl: d.coverUrl || '',
+        chapterCount: chapters.length,
+        lastChapter: String(chapters.length),
+        chapterId: ch.id,
+        chapter: String(chNum),
+        chapterTitle: state.novelReader.title || ch.title || `Chapter ${idx + 1}`,
+        scrollY: forceZero ? 0 : Math.max(0, Math.round(window.scrollY || 0)),
+        scrollRatio: Number(rawRatio.toFixed(4)),
+        progressValue: String(chNum),
+        progressLabel: `Ch.${chNum}${pctBadge}`,
+      };
+    }
     return null;
   }
 
@@ -697,14 +905,14 @@
         if (navigator.sendBeacon) {
           sent = navigator.sendBeacon('/api/library/progress', new Blob([json], { type: 'application/json' }));
         }
-      } catch (_) {}
+      } catch (_) { }
       if (!sent) {
         fetch('/api/library/progress', {
           method: 'POST',
           keepalive: true,
           headers: { 'Content-Type': 'application/json' },
           body: json,
-        }).catch(() => {});
+        }).catch(() => { });
       }
       return Promise.resolve();
     }
@@ -921,6 +1129,16 @@
         const meta = JSON.parse(decodeURIComponent(btn.dataset.openMedia));
         if (meta.kind === 'anime') {
           safeRun(() => openAnimeWatch({ ...meta, resume: Boolean(meta.isContinue) }));
+        } else if (meta.kind === 'novel') {
+          safeRun(() => openNovelDetail({
+            id: meta.mangadexId || meta.novelId || (meta.anilistId ? `al:${meta.anilistId}` : ''),
+            anilistId: meta.anilistId || 0,
+            source: meta.source || '',
+            title: meta.title || '',
+            coverUrl: meta.coverUrl || '',
+            resumeChapterId: meta.isContinue ? (meta.chapterId || '') : '',
+            resumeScrollRatio: meta.isContinue ? Number(meta.scrollRatio || 0) : 0,
+          }));
         } else if (meta.isContinue && (meta.chapterId || meta.chapter || meta.progressValue)) {
           safeRun(() => resumeMangaProgress(meta));
         } else {
@@ -1021,40 +1239,40 @@
       <div class="phi-spotlight-wrap" id="spotlightCarousel">
         <div class="phi-spotlight-track" id="spotlightTrack">
           ${spotlightSlides.map((s, idx) => {
-            const isAnimeSlide = s.__spotKind === 'anime';
-            const typeBadge = s.__spotKind.toUpperCase();
-            const metaParts = [typeBadge];
-            if (isAnimeSlide) {
-              if (s.format) metaParts.push(s.format);
-              if (s.seasonYear) metaParts.push(String(s.seasonYear));
-              if (s.episodeCount) metaParts.push(`${s.episodeCount} Episodes`);
-            } else {
-              if (s.seasonYear) metaParts.push(String(s.seasonYear));
-              const chCnt = s.chapterCount || (s.lastChapter && s.lastChapter !== '0' ? s.lastChapter : '');
-              if (chCnt) metaParts.push(`Ch. ${chCnt}`);
-            }
-            if (s.averageScore) metaParts.push(`★ ${(s.averageScore / 10).toFixed(1)}`);
-            const bgImg = s.bannerUrl || s.coverUrl || '';
-            const rawSpotTitle = String(s.title || '').trim();
-            const spotWords = rawSpotTitle.split(/\s+/);
-            const cleanJoin = (arr) => arr.join(' ').replace(/[\s~:\-,;(\[]+$/, '').trim();
-            const shortSpotTitle = rawSpotTitle.length > 34 && spotWords.length > 4
-              ? `${cleanJoin(spotWords.slice(0, 4))}...`
-              : (rawSpotTitle.length > 38 ? `${rawSpotTitle.slice(0, 35).replace(/[\s~:\-,;(\[]+$/, '').trim()}...` : rawSpotTitle);
-            const sNorm = normSpotTitle(rawSpotTitle);
-            const contMatch = continueItems.find((c) => {
-              if (isAnimeSlide && (c.mediaType || '').toLowerCase() === 'anime') {
-                return (s.anilistId && String(c.anilistId) === String(s.anilistId)) || (sNorm && normSpotTitle(c.title) === sNorm);
-              }
-              if (!isAnimeSlide && (c.mediaType || '').toLowerCase() !== 'anime') {
-                return (s.mangadexId && c.mangadexId === s.mangadexId) || (sNorm && normSpotTitle(c.title) === sNorm);
-              }
-              return false;
-            });
-            const primaryLabel = isAnimeSlide
-              ? (contMatch ? 'Continue Watching' : 'Watch Episode 1')
-              : (contMatch ? 'Continue Reading' : 'Read Chapter 1');
-            return `
+      const isAnimeSlide = s.__spotKind === 'anime';
+      const typeBadge = s.__spotKind.toUpperCase();
+      const metaParts = [typeBadge];
+      if (isAnimeSlide) {
+        if (s.format) metaParts.push(s.format);
+        if (s.seasonYear) metaParts.push(String(s.seasonYear));
+        if (s.episodeCount) metaParts.push(`${s.episodeCount} Episodes`);
+      } else {
+        if (s.seasonYear) metaParts.push(String(s.seasonYear));
+        const chCnt = s.chapterCount || (s.lastChapter && s.lastChapter !== '0' ? s.lastChapter : '');
+        if (chCnt) metaParts.push(`Ch. ${chCnt}`);
+      }
+      if (s.averageScore) metaParts.push(`★ ${(s.averageScore / 10).toFixed(1)}`);
+      const bgImg = s.bannerUrl || s.coverUrl || '';
+      const rawSpotTitle = String(s.title || '').trim();
+      const spotWords = rawSpotTitle.split(/\s+/);
+      const cleanJoin = (arr) => arr.join(' ').replace(/[\s~:\-,;(\[]+$/, '').trim();
+      const shortSpotTitle = rawSpotTitle.length > 34 && spotWords.length > 4
+        ? `${cleanJoin(spotWords.slice(0, 4))}...`
+        : (rawSpotTitle.length > 38 ? `${rawSpotTitle.slice(0, 35).replace(/[\s~:\-,;(\[]+$/, '').trim()}...` : rawSpotTitle);
+      const sNorm = normSpotTitle(rawSpotTitle);
+      const contMatch = continueItems.find((c) => {
+        if (isAnimeSlide && (c.mediaType || '').toLowerCase() === 'anime') {
+          return (s.anilistId && String(c.anilistId) === String(s.anilistId)) || (sNorm && normSpotTitle(c.title) === sNorm);
+        }
+        if (!isAnimeSlide && (c.mediaType || '').toLowerCase() !== 'anime') {
+          return (s.mangadexId && c.mangadexId === s.mangadexId) || (sNorm && normSpotTitle(c.title) === sNorm);
+        }
+        return false;
+      });
+      const primaryLabel = isAnimeSlide
+        ? (contMatch ? 'Continue Watching' : 'Watch Episode 1')
+        : (contMatch ? 'Continue Reading' : 'Read Chapter 1');
+      return `
               <section class="hero" data-spot-idx="${idx}">
                 <img class="hero-backdrop" src="${esc(bgImg || '/phi-card-placeholder.svg')}" alt="" ${idx > 0 ? 'loading="lazy" decoding="async"' : 'decoding="async"'} onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
                 <div class="hero-scrim"></div>
@@ -1069,7 +1287,7 @@
                 <div class="hero-poster"><img src="${esc(s.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(s.title)}" ${idx > 0 ? 'loading="lazy" decoding="async"' : 'decoding="async"'} onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'"></div>
               </section>
             `;
-          }).join('')}
+    }).join('')}
         </div>
         ${spotlightSlides.length > 1 ? `
           <button class="phi-spot-arrow prev" id="spotPrevBtn" type="button" aria-label="Previous spotlight">${PHI_CHEV_L_SVG}</button>
@@ -1282,7 +1500,7 @@
         if (state.schedule.weekCache.has(wKey)) return;
         api(`/api/schedule/week?start=${wStart}&end=${wEnd}`)
           .then((res) => { if (res?.items) state.schedule.weekCache.set(wKey, res.items); })
-          .catch(() => {});
+          .catch(() => { });
       }, 1500);
     }
 
@@ -1335,13 +1553,13 @@
     const body = groups.map((g) => `
       ${g.label ? `<div class="phi-ms-group-lbl">${esc(g.label)}</div>` : ''}
       ${(g.options || []).map((opt) => {
-        const val = typeof opt === 'string' ? opt : opt.value;
-        const txt = typeof opt === 'string' ? opt : opt.label;
-        return `<label class="phi-ms-opt" data-ms-text="${esc(String(txt).toLowerCase())}">
+      const val = typeof opt === 'string' ? opt : opt.value;
+      const txt = typeof opt === 'string' ? opt : opt.label;
+      return `<label class="phi-ms-opt" data-ms-text="${esc(String(txt).toLowerCase())}">
           <input type="checkbox" value="${esc(val)}" ${selSet.has(val) ? 'checked' : ''}>
           <span>${esc(txt)}</span>
         </label>`;
-      }).join('')}
+    }).join('')}
     `).join('');
     return `
       <div class="phi-ms" id="${esc(id)}">
@@ -1446,11 +1664,11 @@
           </div>
           <div class="phi-rec-rail">
             ${items.map((it, idx) => {
-              const scoreTxt = it.averageScore ? `★ ${(it.averageScore / 10).toFixed(1)}` : '';
-              const meta = isAnime
-                ? [it.episodeCount ? `Ep ${it.episodeCount}` : (it.format || 'TV'), scoreTxt].filter(Boolean).join(' · ')
-                : [it.chapterCount ? `Ch.${it.chapterCount}` : '', formatRecAgo(it.updatedAt)].filter(Boolean).join(' · ');
-              return `
+        const scoreTxt = it.averageScore ? `★ ${(it.averageScore / 10).toFixed(1)}` : '';
+        const meta = isAnime
+          ? [it.episodeCount ? `Ep ${it.episodeCount}` : (it.format || 'TV'), scoreTxt].filter(Boolean).join(' · ')
+          : [it.chapterCount ? `Ch.${it.chapterCount}` : '', formatRecAgo(it.updatedAt)].filter(Boolean).join(' · ');
+        return `
                 <article class="phi-rec-card" data-rec-open="${idx}">
                   <div class="phi-rec-poster">
                     <img src="${esc(it.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(it.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
@@ -1460,7 +1678,7 @@
                   <div class="phi-rec-card-title">${esc(it.title)}</div>
                 </article>
               `;
-            }).join('')}
+      }).join('')}
           </div>
         </section>
       `;
@@ -1499,7 +1717,7 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ kind, action: act }),
-          }).catch(() => {});
+          }).catch(() => { });
           invalidateRecs(kind);
           const fresh = await api(`/api/recommendations?kind=${kind}&limit=15&refresh=1`).catch(() => null);
           if (fresh) { state.recs[kind] = fresh; renderData(fresh); }
@@ -1521,7 +1739,7 @@
               title: it.title || '',
               anilistId: Number(it.anilistId || 0),
             }),
-          }).catch(() => {});
+          }).catch(() => { });
           invalidateRecs(kind);
         });
       });
@@ -1622,10 +1840,10 @@
         </div>
         <div class="chip-group">
           ${[
-            ['TRENDING_DESC', 'Trending'],
-            ['POPULARITY_DESC', 'Most Popular'],
-            ['SCORE_DESC', 'Top Rated'],
-          ].map(([k, lbl]) => `<button class="chip ${af.sort === k ? 'active' : ''}" data-sort="${k}" type="button">${lbl}</button>`).join('')}
+        ['TRENDING_DESC', 'Trending'],
+        ['POPULARITY_DESC', 'Most Popular'],
+        ['SCORE_DESC', 'Top Rated'],
+      ].map(([k, lbl]) => `<button class="chip ${af.sort === k ? 'active' : ''}" data-sort="${k}" type="button">${lbl}</button>`).join('')}
         </div>
       </div>
 
@@ -1642,9 +1860,9 @@
           <div class="phi-adv-field">
             <label>Genre / Theme</label>
             ${buildMultiSelectHtml('animeGenreMs', 'Any genre/theme', [
-              { label: 'Genres', options: meta.animeGenres || [] },
-              { label: 'Themes', options: [...(meta.animeThemes || []), 'Mixed Gender Harem'] },
-            ], af.genres)}
+        { label: 'Genres', options: meta.animeGenres || [] },
+        { label: 'Themes', options: [...(meta.animeThemes || []), 'Mixed Gender Harem'] },
+      ], af.genres)}
           </div>
           <div class="phi-adv-field">
             <label>Season</label>
@@ -1712,16 +1930,18 @@
           <div class="phi-adv-field">
             <label>Exclude</label>
             ${buildMultiSelectHtml('animeExcludeMs', 'Exclude...', [
-              { label: 'My Library Lists', options: [
-                { value: 'list:completed', label: 'Completed' },
-                { value: 'list:watching', label: 'Watching' },
-                { value: 'list:planning', label: 'Plan to Watch' },
-                { value: 'list:on_hold', label: 'On Hold' },
-                { value: 'list:dropped', label: 'Dropped' },
-                { value: 'list:bookmarked', label: 'Bookmarked' },
-              ]},
-              { label: 'Exclude Genres / Themes', options: [...(meta.animeGenres || []), ...(meta.animeThemes || [])].map((g) => ({ value: `genre:${g}`, label: g })) },
-            ], exclSelected)}
+        {
+          label: 'My Library Lists', options: [
+            { value: 'list:completed', label: 'Completed' },
+            { value: 'list:watching', label: 'Watching' },
+            { value: 'list:planning', label: 'Plan to Watch' },
+            { value: 'list:on_hold', label: 'On Hold' },
+            { value: 'list:dropped', label: 'Dropped' },
+            { value: 'list:bookmarked', label: 'Bookmarked' },
+          ]
+        },
+        { label: 'Exclude Genres / Themes', options: [...(meta.animeGenres || []), ...(meta.animeThemes || [])].map((g) => ({ value: `genre:${g}`, label: g })) },
+      ], exclSelected)}
           </div>
         </div>
         <div class="phi-adv-actions">
@@ -1842,12 +2062,12 @@
         </div>
         <div class="chip-group">
           ${[
-            ['atsu', 'Server 1 (Multi-Scan)'],
-            ['weebcentral', 'Server 2'],
-            ['mangapill', 'Server 3'],
-            ['mangadex', 'Server 4'],
-            ['mgeko', 'Server 5'],
-          ].map(([src, lbl]) => `<button class="chip ${state.mangaSource === src ? 'active' : ''}" data-msource="${src}" type="button">${lbl}</button>`).join('')}
+        ['atsu', 'Server 1 (Multi-Scan)'],
+        ['weebcentral', 'Server 2'],
+        ['mangapill', 'Server 3'],
+        ['mangadex', 'Server 4'],
+        ['mgeko', 'Server 5'],
+      ].map(([src, lbl]) => `<button class="chip ${state.mangaSource === src ? 'active' : ''}" data-msource="${src}" type="button">${lbl}</button>`).join('')}
         </div>
       </div>
 
@@ -1878,25 +2098,27 @@
           <div class="phi-adv-field">
             <label>Types</label>
             ${buildMultiSelectHtml('comicTypesMs', 'Default tab type', [
-              { label: 'Format', options: [
-                { value: 'manhwa', label: 'Manhwa (Korean)' },
-                { value: 'manga', label: 'Manga (Japanese)' },
-                { value: 'manhua', label: 'Manhua (Chinese)' },
-              ]},
-            ], cf.types)}
+        {
+          label: 'Format', options: [
+            { value: 'manhwa', label: 'Manhwa (Korean)' },
+            { value: 'manga', label: 'Manga (Japanese)' },
+            { value: 'manhua', label: 'Manhua (Chinese)' },
+          ]
+        },
+      ], cf.types)}
           </div>
           <div class="phi-adv-field">
             <label>Genres / Themes</label>
             ${buildMultiSelectHtml('comicGenreMs', 'Any genre/theme', [
-              { label: 'Genres', options: meta.comicGenres || [] },
-              { label: 'Themes', options: meta.comicThemes || [] },
-            ], cf.genres)}
+        { label: 'Genres', options: meta.comicGenres || [] },
+        { label: 'Themes', options: meta.comicThemes || [] },
+      ], cf.genres)}
           </div>
           <div class="phi-adv-field">
             <label>Exclude Genres</label>
             ${buildMultiSelectHtml('comicExclMs', 'Exclude...', [
-              { label: 'Genres & Themes', options: [...(meta.comicGenres || []), ...(meta.comicThemes || [])] },
-            ], cf.excludeGenres)}
+        { label: 'Genres & Themes', options: [...(meta.comicGenres || []), ...(meta.comicThemes || [])] },
+      ], cf.excludeGenres)}
           </div>
           <div class="phi-adv-field">
             <label>Demographic</label>
@@ -2005,6 +2227,12 @@
   // ---------- Unified Search ----------
   async function runOmniSearch(query, scope = 'all', sourceOverride = state.mangaSource) {
     const q = (query || '').trim();
+    if (scope === 'novel') {
+      state.novelQuery = q;
+      if (state.novelSource === 'local') state.novelSource = 'anilist';
+      navigate('novels');
+      return;
+    }
     if (!q) {
       toast('Enter a title to search');
       omniInput.focus();
@@ -2047,12 +2275,12 @@
         ${wantComics ? `
         <div class="chip-group">
           ${[
-            ['atsu', 'Server 1 (Multi-Scan)'],
-            ['weebcentral', 'Server 2'],
-            ['mangapill', 'Server 3'],
-            ['mangadex', 'Server 4'],
-            ['mgeko', 'Server 5'],
-          ].map(([src, lbl]) => `<button class="chip ${state.mangaSource === src ? 'active' : ''}" data-search-src="${src}" type="button">${lbl}</button>`).join('')}
+          ['atsu', 'Server 1 (Multi-Scan)'],
+          ['weebcentral', 'Server 2'],
+          ['mangapill', 'Server 3'],
+          ['mangadex', 'Server 4'],
+          ['mgeko', 'Server 5'],
+        ].map(([src, lbl]) => `<button class="chip ${state.mangaSource === src ? 'active' : ''}" data-search-src="${src}" type="button">${lbl}</button>`).join('')}
         </div>` : ''}
       </div>
 
@@ -2071,14 +2299,14 @@
           <section class="section-block">
             <div class="section-header"><h2>Manhwa (${manhwaItems.length})</h2></div>
             ${manhwaItems.length
-              ? `<div class="grid-catalog">${manhwaItems.map((m) => renderMediaCard(m, 'manhwa')).join('')}</div>`
-              : `<div class="empty-state">No manhwa results on ${esc(state.mangaSource)}.</div>`}
+            ? `<div class="grid-catalog">${manhwaItems.map((m) => renderMediaCard(m, 'manhwa')).join('')}</div>`
+            : `<div class="empty-state">No manhwa results on ${esc(state.mangaSource)}.</div>`}
           </section>
           <section class="section-block">
             <div class="section-header"><h2>Manga (${mangaItems.length})</h2></div>
             ${mangaItems.length
-              ? `<div class="grid-catalog">${mangaItems.map((m) => renderMediaCard(m, 'manga')).join('')}</div>`
-              : `<div class="empty-state">No manga results on ${esc(state.mangaSource)}.</div>`}
+            ? `<div class="grid-catalog">${mangaItems.map((m) => renderMediaCard(m, 'manga')).join('')}</div>`
+            : `<div class="empty-state">No manga results on ${esc(state.mangaSource)}.</div>`}
           </section>
           ${manhuaItems.length ? `
           <section class="section-block">
@@ -2089,8 +2317,8 @@
           <section class="section-block">
             <div class="section-header"><h2>${esc(comicType.toUpperCase())} (${comicItems.length})</h2></div>
             ${comicItems.length
-              ? `<div class="grid-catalog">${comicItems.map((m) => renderMediaCard(m, m.mediaType || comicType)).join('')}</div>`
-              : `<div class="empty-state">No ${esc(comicType)} results on ${esc(state.mangaSource)}. Try switching source above.</div>`}
+          ? `<div class="grid-catalog">${comicItems.map((m) => renderMediaCard(m, m.mediaType || comicType)).join('')}</div>`
+          : `<div class="empty-state">No ${esc(comicType)} results on ${esc(state.mangaSource)}. Try switching source above.</div>`}
           </section>
         `
       ) : ''}
@@ -2249,6 +2477,34 @@
     return `Episode ${w.currentEp}, ${modeLabel}, ${qLabel}`;
   }
 
+  function isAutoStreamQuality(q, s = null) {
+    if (s && typeof s.isAuto === 'boolean') return s.isAuto;
+    return /^auto\b|^best$/i.test(String(q || '').trim());
+  }
+
+  function qualityNumericValue(q) {
+    const m = String(q || '').match(/(\d{3,4})\s*p?/i);
+    return m ? Number(m[1]) : 0;
+  }
+
+  function pickPreferredFixedEntry(entries) {
+    if (!entries || !entries.length) return null;
+    const fixed = entries.filter((x) => !isAutoStreamQuality(x.s?.quality, x.s));
+    const pool = fixed.length ? fixed : entries;
+    for (const target of [720, 480, 1080, 360]) {
+      const hit = pool.find((x) => qualityNumericValue(x.s?.quality) === target);
+      if (hit) return hit;
+    }
+    return pool[0];
+  }
+
+  function getStreamServerKey(s) {
+    const prov = String(s?.provider || '').trim().toLowerCase();
+    const srv = shortServerName(s?.server || '').trim().toLowerCase();
+    const ver = state.watch.mode === 'dub' ? 'dub' : (s?.isSoftSub ? 'soft' : 'hard');
+    return `${prov}|${srv}|${ver}`;
+  }
+
   function pickStreamIdxForSubType(streams, subType, preferredServer = '', fallbackUrl = '') {
     if (!streams || !streams.length) return 0;
     const isSubMode = state.watch.mode !== 'dub';
@@ -2260,19 +2516,24 @@
       const hardOnly = pool.filter((x) => !x.s.isSoftSub);
       if (hardOnly.length) pool = hardOnly;
     }
+    // Always avoid auto adaptive streams by default so subtitles and fixed quality load cleanly
+    const fixedPool = pool.filter((x) => !isAutoStreamQuality(x.s.quality, x.s));
+    const pickPool = fixedPool.length ? fixedPool : pool;
     if (preferredServer) {
-      const onSrv = pool.filter((x) => shortServerName(x.s.server) === preferredServer);
+      const prefLower = String(preferredServer || '').trim().toLowerCase();
+      const onSrv = pickPool.filter((x) => {
+        const fullKey = getStreamServerKey(x.s);
+        return fullKey === prefLower || shortServerName(x.s.server).toLowerCase() === prefLower;
+      });
       if (onSrv.length) {
-        const hit720 = onSrv.find((x) => /^auto\b/i.test(String(x.s.quality || '').trim()) || /720/i.test(String(x.s.quality || '')));
-        return (hit720 || onSrv[0]).idx;
+        return pickPreferredFixedEntry(onSrv).idx;
       }
     }
     if (fallbackUrl) {
-      const hit = pool.find((x) => x.s.proxyUrl === fallbackUrl);
+      const hit = pickPool.find((x) => x.s.proxyUrl === fallbackUrl);
       if (hit) return hit.idx;
     }
-    const prefAutoOr720 = pool.find((x) => /^auto\b/i.test(String(x.s.quality || '').trim()) || /720/i.test(String(x.s.quality || '')));
-    return (prefAutoOr720 || pool[0]).idx;
+    return pickPreferredFixedEntry(pickPool).idx;
   }
 
   const GREEK_SERVERS = ['α', 'β', 'γ', 'δ', 'ε', 'ζ', 'η', 'θ', 'ι', 'κ', 'λ', 'μ', 'ν', 'ξ', 'ο', 'π'];
@@ -2280,56 +2541,201 @@
   function getServerSymbolMap(streams) {
     const map = new Map();
     const list = [];
-    (streams || []).forEach((s) => {
-      const key = shortServerName(s?.server || '');
-      if (key && !map.has(key)) {
-        const idx = list.length;
-        const sym = GREEK_SERVERS[idx] || `${GREEK_SERVERS[idx % GREEK_SERVERS.length]}${Math.floor(idx / GREEK_SERVERS.length) + 1}`;
+    const byKey = new Map();
+    (streams || []).forEach((s, idx) => {
+      const key = getStreamServerKey(s);
+      if (!key) return;
+      if (!byKey.has(key)) {
+        const symIdx = list.length;
+        const sym = GREEK_SERVERS[symIdx] || `${GREEK_SERVERS[symIdx % GREEK_SERVERS.length]}${Math.floor(symIdx / GREEK_SERVERS.length) + 1}`;
+        const info = { key, symbol: sym, hasSoft: false, hasHard: false, fixedQuals: [], autoItems: [], entries: [] };
         map.set(key, sym);
-        list.push({ key, symbol: sym });
+        // Also allow fallback lookup by bare server name when unique
+        const bare = shortServerName(s?.server || '');
+        if (bare && !map.has(bare)) map.set(bare, sym);
+        byKey.set(key, info);
+        list.push(info);
       }
+      const info = byKey.get(key);
+      info.entries.push({ s, idx });
+      if (s?.isSoftSub) info.hasSoft = true;
+      else info.hasHard = true;
+      if (isAutoStreamQuality(s?.quality, s)) {
+        info.autoItems.push({ s, idx });
+      } else {
+        const ql = formatQualityOnly(s?.quality);
+        if (ql && !info.fixedQuals.includes(ql)) info.fixedQuals.push(ql);
+      }
+    });
+    list.forEach((info) => {
+      info.fixedQuals.sort((a, b) => qualityNumericValue(b) - qualityNumericValue(a));
     });
     return { map, list };
   }
 
+  function serverSubBadgeText(sv) {
+    if (state.watch.mode === 'dub') return 'Dub';
+    if (sv.hasSoft && sv.hasHard) return 'Soft & Hard Sub';
+    if (sv.hasSoft) return 'Soft Sub';
+    return 'Hard Sub';
+  }
+
   function formatQualityOnly(q) {
-    const raw = String(q || 'Auto').trim();
-    if (!raw || /^best$/i.test(raw)) return 'Auto';
+    const raw = String(q || '').trim();
+    if (!raw || /^default$/i.test(raw)) return 'Standard';
+    if (/^best$/i.test(raw)) return 'Auto';
     return raw.replace(/\s*\(([^)]+)\)\s*/g, ' $1').trim();
   }
 
   function populateServerAndQualitySelects(streams, selectedIdx) {
     const srvSel = document.getElementById('streamServerSelect');
     const qSel = document.getElementById('streamQualitySelect');
+    const autoRow = document.getElementById('pwAutoRow');
+    const autoSel = document.getElementById('autoQualitySelect');
+    const autoVal = document.getElementById('pwAutoVal');
+    const srvCards = document.getElementById('pwServerListWrap');
     const list = streams || [];
     if (!list.length) return;
     const active = list[selectedIdx] || list[0];
-    const activeKey = shortServerName(active?.server || '');
+    const activeKey = getStreamServerKey(active);
+    const activeIsAuto = isAutoStreamQuality(active?.quality, active);
     const { map, list: serverList } = getServerSymbolMap(list);
+    const activeInfo = serverList.find((sv) => sv.key === activeKey) || serverList[0];
 
     if (srvSel) {
       srvSel.disabled = false;
-      srvSel.innerHTML = serverList.map((sv) =>
-        `<option value="${esc(sv.key)}" ${sv.key === activeKey ? 'selected' : ''}>${esc(sv.symbol)}</option>`
-      ).join('');
+      srvSel.innerHTML = serverList.map((sv) => {
+        const qText = sv.fixedQuals.length ? sv.fixedQuals.join(', ') : (sv.autoItems.length ? 'Auto' : '—');
+        return `<option value="${esc(sv.key)}" ${sv.key === activeKey ? 'selected' : ''}>${esc(sv.symbol)} · ${esc(serverSubBadgeText(sv))} · ${esc(qText)}</option>`;
+      }).join('');
       srvSel.value = activeKey;
     }
 
+    if (srvCards) {
+      srvCards.innerHTML = serverList.map((sv) => {
+        const isActSrv = sv.key === activeKey;
+        const subCls = state.watch.mode === 'dub'
+          ? 'is-dub'
+          : (sv.hasSoft && sv.hasHard ? 'is-both' : (sv.hasSoft ? 'is-soft' : 'is-hard'));
+        const fixedSorted = sv.entries
+          .filter((x) => !isAutoStreamQuality(x.s?.quality, x.s))
+          .sort((a, b) => qualityNumericValue(b.s?.quality) - qualityNumericValue(a.s?.quality));
+        const pillsHtml = fixedSorted.map((x) => {
+          const ql = formatQualityOnly(x.s?.quality);
+          const tag = (sv.hasSoft && sv.hasHard && state.watch.mode !== 'dub')
+            ? ` ${x.s?.isSoftSub ? 'Soft' : 'Hard'}`
+            : '';
+          return `<button type="button" class="pw-srv-qchip ${x.idx === selectedIdx ? 'active' : ''}" data-pick-stream-idx="${x.idx}">${esc(ql + tag)}</button>`;
+        }).join('') || (sv.autoItems.length
+          ? `<button type="button" class="pw-srv-qchip ${sv.autoItems[0].idx === selectedIdx ? 'active' : ''}" data-pick-stream-idx="${sv.autoItems[0].idx}">Auto</button>`
+          : '');
+        return `
+          <div class="pw-srv-card ${isActSrv ? 'active' : ''}" data-pick-server="${esc(sv.key)}">
+            <div class="pw-srv-head">
+              <span class="pw-srv-sym">${esc(sv.symbol)}</span>
+              <span class="pw-srv-sub ${subCls}">${esc(serverSubBadgeText(sv))}</span>
+            </div>
+            <div class="pw-srv-qlist">${pillsHtml}</div>
+          </div>`;
+      }).join('');
+      srvCards.querySelectorAll('[data-pick-server]').forEach((card) => {
+        card.addEventListener('click', () => {
+          const srvKey = card.getAttribute('data-pick-server');
+          const info = serverList.find((sv) => sv.key === srvKey);
+          if (!info || !info.entries.length || srvKey === activeKey) return;
+          const pick = pickPreferredFixedEntry(info.entries);
+          if (!pick) return;
+          const chosen = list[pick.idx];
+          const subSel = document.getElementById('subtitleSelect');
+          if (subSel && state.watch.mode !== 'dub') {
+            if (!chosen.isSoftSub) subSel.value = '-1';
+            else if (subSel.value === '-1') {
+              const prefIdx = pickPreferredSubtitleIndex(state.watch.streamData?.subtitles || []);
+              if (prefIdx >= 0) subSel.value = String(prefIdx);
+            }
+          }
+          state.watch.selectedStreamIdx = pick.idx;
+          state.watch.preferredServer = srvKey;
+          if (state.watch.mode !== 'dub') {
+            state.watch.subType = chosen.isSoftSub ? 'soft' : 'hard';
+          }
+          populateServerAndQualitySelects(list, pick.idx);
+          playSelectedStreamIndex(pick.idx);
+          syncPwSelectorLabels();
+        });
+      });
+      srvCards.querySelectorAll('[data-pick-stream-idx]').forEach((btn) => {
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const idx = Number(btn.getAttribute('data-pick-stream-idx'));
+          if (Number.isNaN(idx) || !list[idx]) return;
+          const chosen = list[idx];
+          const subSel = document.getElementById('subtitleSelect');
+          if (subSel && state.watch.mode !== 'dub') {
+            if (!chosen.isSoftSub) {
+              subSel.value = '-1';
+            } else if (subSel.value === '-1') {
+              const prefIdx = pickPreferredSubtitleIndex(state.watch.streamData?.subtitles || []);
+              if (prefIdx >= 0) subSel.value = String(prefIdx);
+            }
+          }
+          state.watch.selectedStreamIdx = idx;
+          state.watch.preferredServer = getStreamServerKey(chosen);
+          if (state.watch.mode !== 'dub') {
+            state.watch.subType = chosen.isSoftSub ? 'soft' : 'hard';
+          }
+          populateServerAndQualitySelects(list, idx);
+          playSelectedStreamIndex(idx);
+          syncPwSelectorLabels();
+        });
+      });
+    }
+
+    const onServerFixed = activeInfo.entries
+      .filter((x) => !isAutoStreamQuality(x.s?.quality, x.s))
+      .sort((a, b) => qualityNumericValue(b.s?.quality) - qualityNumericValue(a.s?.quality));
+    const onServerAuto = activeInfo.autoItems;
+    const qRow = document.getElementById('pwQualityRow');
+
     if (qSel) {
-      qSel.disabled = false;
-      const onServer = list
-        .map((s, idx) => ({ s, idx }))
-        .filter((x) => shortServerName(x.s?.server || '') === activeKey);
-      qSel.innerHTML = onServer.map((x) =>
-        `<option value="${x.idx}" ${x.idx === selectedIdx ? 'selected' : ''}>${esc(formatQualityOnly(x.s?.quality))}</option>`
-      ).join('');
-      qSel.value = String(selectedIdx);
+      if (onServerFixed.length > 1) {
+        qSel.disabled = false;
+        if (qRow) qRow.classList.remove('is-disabled');
+      } else {
+        qSel.disabled = true;
+        if (qRow) qRow.classList.add('is-disabled');
+      }
+      if (onServerFixed.length) {
+        qSel.innerHTML = onServerFixed.map((x) => {
+          const subTag = (activeInfo.hasSoft && activeInfo.hasHard && state.watch.mode !== 'dub')
+            ? ` · ${x.s?.isSoftSub ? 'Soft' : 'Hard'}`
+            : '';
+          return `<option value="${x.idx}" ${x.idx === selectedIdx ? 'selected' : ''}>${esc(formatQualityOnly(x.s?.quality) + subTag)}</option>`;
+        }).join('');
+        if (!activeIsAuto) qSel.value = String(selectedIdx);
+      } else {
+        qSel.innerHTML = '<option value="-1">No fixed qualities</option>';
+      }
+    }
+
+    if (autoRow && autoSel) {
+      if (onServerAuto.length) {
+        autoRow.style.display = '';
+        autoSel.disabled = false;
+        autoSel.innerHTML = `<option value="off" ${!activeIsAuto ? 'selected' : ''}>Off (use selected quality)</option>` +
+          onServerAuto.map((x) => `<option value="${x.idx}" ${x.idx === selectedIdx ? 'selected' : ''}>${esc(formatQualityOnly(x.s?.quality))}</option>`).join('');
+        autoSel.value = activeIsAuto ? String(selectedIdx) : 'off';
+        if (autoVal) autoVal.textContent = activeIsAuto ? formatQualityOnly(active?.quality) : 'Off';
+      } else {
+        autoRow.style.display = 'none';
+        autoSel.disabled = true;
+      }
     }
 
     const serverVal = document.getElementById('pwServerVal');
     const qualVal = document.getElementById('pwQualityVal');
-    if (serverVal) serverVal.textContent = map.get(activeKey) || 'α';
-    if (qualVal) qualVal.textContent = formatQualityOnly(active?.quality);
+    if (serverVal) serverVal.textContent = `${map.get(activeKey) || 'α'} · ${serverSubBadgeText(activeInfo)}`;
+    if (qualVal) qualVal.textContent = activeIsAuto ? 'Adaptive' : formatQualityOnly(active?.quality);
   }
 
   function syncPwSelectorLabels() {
@@ -2347,7 +2753,13 @@
     const streams = state.watch.streamData?.streams || [];
     const selStream = streams[Number(state.watch.selectedStreamIdx || 0)];
     const isHardSubActive = state.watch.mode !== 'dub' && Boolean(
-      state.watch.subType === 'hard' || (selStream && !selStream.isSoftSub)
+      selStream ? !selStream.isSoftSub : state.watch.subType === 'hard'
+    );
+    const { map: srvSymMap, list: srvInfoList } = getServerSymbolMap(streams);
+    const activeSrvKey = selStream ? getStreamServerKey(selStream) : '';
+    const activeSrvInfo = activeSrvKey ? srvInfoList.find((sv) => sv.key === activeSrvKey) : null;
+    const isSingleSubTypeServer = Boolean(
+      state.watch.mode !== 'dub' && activeSrvInfo && (activeSrvInfo.hasSoft !== activeSrvInfo.hasHard)
     );
 
     if (audioVal && audioSel) {
@@ -2356,21 +2768,42 @@
     }
     if (subTypeRow) {
       subTypeRow.style.display = state.watch.mode === 'dub' ? 'none' : '';
+      subTypeRow.classList.toggle('is-disabled', isSingleSubTypeServer);
     }
     if (subTypeSel) {
-      subTypeSel.value = state.watch.subType || 'auto';
+      if (isSingleSubTypeServer) {
+        const lockedVal = activeSrvInfo.hasSoft ? 'soft' : 'hard';
+        state.watch.subType = lockedVal;
+        subTypeSel.value = lockedVal;
+        subTypeSel.disabled = true;
+      } else {
+        subTypeSel.disabled = false;
+        subTypeSel.value = state.watch.subType || 'auto';
+      }
     }
     if (subTypeVal) {
-      const pref = state.watch.subType || 'auto';
-      if (pref === 'soft') subTypeVal.textContent = 'Soft Sub';
-      else if (pref === 'hard') subTypeVal.textContent = 'Hard Sub';
-      else if (selStream) subTypeVal.textContent = `Auto (${selStream.isSoftSub ? 'Soft' : 'Hard'})`;
-      else subTypeVal.textContent = 'Auto';
+      if (isSingleSubTypeServer) {
+        subTypeVal.textContent = activeSrvInfo.hasSoft ? 'Soft Sub' : 'Hard Sub';
+      } else {
+        const pref = state.watch.subType || 'auto';
+        if (pref === 'soft') subTypeVal.textContent = 'Soft Sub';
+        else if (pref === 'hard') subTypeVal.textContent = 'Hard Sub';
+        else if (selStream) subTypeVal.textContent = `Auto (${selStream.isSoftSub ? 'Soft' : 'Hard'})`;
+        else subTypeVal.textContent = 'Auto';
+      }
     }
     if (selStream && streams.length) {
-      const { map } = getServerSymbolMap(streams);
-      if (serverVal) serverVal.textContent = map.get(shortServerName(selStream.server)) || 'α';
-      if (qualVal) qualVal.textContent = formatQualityOnly(selStream.quality);
+      if (serverVal) serverVal.textContent = `${srvSymMap.get(activeSrvKey) || 'α'}${activeSrvInfo ? ` · ${serverSubBadgeText(activeSrvInfo)}` : ''}`;
+      if (qualVal) qualVal.textContent = isAutoStreamQuality(selStream.quality, selStream) ? 'Adaptive' : formatQualityOnly(selStream.quality);
+      const qRow = document.getElementById('pwQualityRow');
+      const qSel = document.getElementById('streamQualitySelect');
+      if (activeSrvInfo) {
+        const fixedCnt = activeSrvInfo.entries.filter((x) => !isAutoStreamQuality(x.s?.quality, x.s)).length;
+        if (qRow) qRow.classList.toggle('is-disabled', fixedCnt <= 1);
+        if (qSel) qSel.disabled = fixedCnt <= 1;
+      }
+      const autoVal = document.getElementById('pwAutoVal');
+      if (autoVal) autoVal.textContent = isAutoStreamQuality(selStream.quality, selStream) ? formatQualityOnly(selStream.quality) : 'Off';
     } else {
       if (serverVal) serverVal.textContent = '—';
       if (qualVal) qualVal.textContent = 'Loading...';
@@ -2461,7 +2894,7 @@
         try {
           tr.cues[c].snapToLines = true;
           tr.cues[c].line = targetLine;
-        } catch (_) {}
+        } catch (_) { }
       }
     }
   }
@@ -2648,7 +3081,7 @@
 
     playBtn?.addEventListener('click', () => {
       if (video.paused || video.ended) {
-        video.play().catch(() => {});
+        video.play().catch(() => { });
         showHud();
       } else {
         video.pause();
@@ -2725,13 +3158,13 @@
       syncFsIcon();
       setTimeout(syncProgress, 180);
       if (window.PsiAndroid && typeof window.PsiAndroid.setFullscreenMode === 'function') {
-        try { window.PsiAndroid.setFullscreenMode(true); } catch (_) {}
+        try { window.PsiAndroid.setFullscreenMode(true); } catch (_) { }
       } else {
         try {
           if (shell.requestFullscreen) await shell.requestFullscreen();
           else if (shell.webkitRequestFullscreen) shell.webkitRequestFullscreen();
-          try { await screen.orientation?.lock?.('landscape'); } catch (_) {}
-        } catch (_) {}
+          try { await screen.orientation?.lock?.('landscape'); } catch (_) { }
+        } catch (_) { }
       }
       setTimeout(syncProgress, 400);
     });
@@ -2833,6 +3266,18 @@
               </button>
             </div>
 
+            <div class="pw-ext-bar" id="pwExtBar">
+              ${(window.PsiAndroid && typeof window.PsiAndroid.openNativePlayer === 'function') ? `
+              <button class="pw-ext-pill pw-ext-native" id="openNativePlayerBtn" type="button" title="Play in Native Media3 ExoPlayer">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                <span>Native Player</span>
+              </button>` : ''}
+              <button class="pw-ext-pill" id="openExternalPlayerBtn" type="button" title="Open in VLC, mpv, MX Player, or another app">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                <span>External Player</span>
+              </button>
+            </div>
+
             <div class="pw-settings-card" id="pwSettingsCard">
               <div class="pw-setting-row">
                 <span class="pw-setting-key">Audio</span>
@@ -2842,6 +3287,14 @@
                   ${d.hasDub ? `<option value="dub" ${w.mode === 'dub' ? 'selected' : ''}>Dubbed</option>` : ''}
                 </select>
               </div>
+              <div class="pw-setting-row">
+                <span class="pw-setting-key">Server</span>
+                <span class="pw-setting-val"><span id="pwServerVal" class="pw-greek-sym">—</span>${PW_CHEV_R_SVG}</span>
+                <select class="pw-setting-select" id="streamServerSelect" aria-label="Server">
+                  <option>α</option>
+                </select>
+              </div>
+              <div class="pw-srv-list-wrap" id="pwServerListWrap" aria-label="Available servers and qualities"></div>
               <div class="pw-setting-row" id="pwSubTypeRow" ${w.mode === 'dub' ? 'style="display:none"' : ''}>
                 <span class="pw-setting-key">Sub type</span>
                 <span class="pw-setting-val"><span id="pwSubTypeVal">${w.subType === 'soft' ? 'Soft Sub' : (w.subType === 'hard' ? 'Hard Sub' : 'Auto')}</span>${PW_CHEV_R_SVG}</span>
@@ -2851,18 +3304,18 @@
                   <option value="hard" ${w.subType === 'hard' ? 'selected' : ''}>Hard Sub (burned-in)</option>
                 </select>
               </div>
-              <div class="pw-setting-row">
-                <span class="pw-setting-key">Server</span>
-                <span class="pw-setting-val"><span id="pwServerVal" class="pw-greek-sym">—</span>${PW_CHEV_R_SVG}</span>
-                <select class="pw-setting-select" id="streamServerSelect" aria-label="Server">
-                  <option>α</option>
-                </select>
-              </div>
-              <div class="pw-setting-row">
+              <div class="pw-setting-row" id="pwQualityRow">
                 <span class="pw-setting-key">Quality</span>
                 <span class="pw-setting-val"><span id="pwQualityVal">Loading...</span>${PW_CHEV_R_SVG}</span>
                 <select class="pw-setting-select" id="streamQualitySelect" aria-label="Quality">
                   <option>Loading...</option>
+                </select>
+              </div>
+              <div class="pw-setting-row" id="pwAutoRow" style="display:none">
+                <span class="pw-setting-key">Auto <small class="pw-auto-tag">Adaptive</small></span>
+                <span class="pw-setting-val"><span id="pwAutoVal">Off</span>${PW_CHEV_R_SVG}</span>
+                <select class="pw-setting-select" id="autoQualitySelect" aria-label="Auto adaptive quality">
+                  <option value="off" selected>Off (use selected quality)</option>
                 </select>
               </div>
               <div class="pw-setting-row" id="pwSubtitlesRow">
@@ -2882,10 +3335,10 @@
               ${totalRanges > 1 ? `
               <div class="pw-ep-ranges">
                 ${Array.from({ length: totalRanges }, (_, idx) => {
-                  const first = w.episodes[idx * 50];
-                  const last = w.episodes[Math.min(w.episodes.length - 1, (idx + 1) * 50 - 1)];
-                  return `<button class="chip ${idx === w.epRangeIdx ? 'active' : ''}" data-range="${idx}" type="button">${esc(first)}–${esc(last)}</button>`;
-                }).join('')}
+      const first = w.episodes[idx * 50];
+      const last = w.episodes[Math.min(w.episodes.length - 1, (idx + 1) * 50 - 1)];
+      return `<button class="chip ${idx === w.epRangeIdx ? 'active' : ''}" data-range="${idx}" type="button">${esc(first)}–${esc(last)}</button>`;
+    }).join('')}
               </div>` : ''}
               <div class="pw-ep-strip" id="pwEpStrip">
                 ${sliceEps.map((ep) => `<button class="pw-ep-pill ${ep === w.currentEp ? 'active' : ''}" data-ep="${esc(ep)}" type="button"><span class="pw-ep-pill-num">Episode ${esc(ep)}</span><span class="pw-ep-pill-state">${ep === w.currentEp ? 'Playing' : 'Watch'}</span></button>`).join('')}
@@ -2895,8 +3348,8 @@
             <div id="watchSourceDiag"></div>
 
             ${w.episodes.length > 1 && w.currentEp !== w.episodes[0]
-              ? `<div class="pw-extra-row"><button class="btn btn-sm" id="restartSeriesBtn" type="button" title="Start from Episode ${esc(w.episodes[0])}">${PHI_RESET_SVG}<span>Start from Ep ${esc(w.episodes[0])}</span></button></div>`
-              : ''}
+        ? `<div class="pw-extra-row"><button class="btn btn-sm" id="restartSeriesBtn" type="button" title="Start from Episode ${esc(w.episodes[0])}">${PHI_RESET_SVG}<span>Start from Ep ${esc(w.episodes[0])}</span></button></div>`
+        : ''}
 
             <div style="display:none" aria-hidden="true">
               <code id="cliCmdText">${esc(buildPreviewCmd())}</code>
@@ -2937,10 +3390,10 @@
           ${totalRanges > 1 ? `
           <div class="chip-group">
             ${Array.from({ length: totalRanges }, (_, idx) => {
-              const first = w.episodes[idx * 50];
-              const last = w.episodes[Math.min(w.episodes.length - 1, (idx + 1) * 50 - 1)];
-              return `<button class="chip ${idx === w.epRangeIdx ? 'active' : ''}" data-range="${idx}" type="button">${esc(first)}–${esc(last)}</button>`;
-            }).join('')}
+          const first = w.episodes[idx * 50];
+          const last = w.episodes[Math.min(w.episodes.length - 1, (idx + 1) * 50 - 1)];
+          return `<button class="chip ${idx === w.epRangeIdx ? 'active' : ''}" data-range="${idx}" type="button">${esc(first)}–${esc(last)}</button>`;
+        }).join('')}
           </div>` : ''}
           <div class="episode-grid" id="epGrid">
             ${sliceEps.map((ep) => `<button class="ep-btn ${ep === w.currentEp ? 'active' : ''}" data-ep="${esc(ep)}" type="button">${esc(ep)}</button>`).join('')}
@@ -2960,7 +3413,7 @@
       state.watch.resumeTime = 0;
       if (v) {
         v.currentTime = 0;
-        v.play().catch(() => {});
+        v.play().catch(() => { });
       }
       flushActiveProgress(false, true);
       toast('Restarted episode from 0:00');
@@ -2980,7 +3433,7 @@
     document.getElementById('subTypeSelect')?.addEventListener('change', (e) => {
       const nextType = e.target.value || 'auto';
       state.watch.subType = nextType;
-      try { localStorage.setItem('phi_sub_type', nextType); } catch (_) {}
+      try { localStorage.setItem('phi_sub_type', nextType); } catch (_) { }
       const data = state.watch.streamData;
       const streams = data?.streams || [];
       if (!streams.length) {
@@ -3018,13 +3471,14 @@
       const curQ = formatQualityOnly(curStream?.quality || '');
       const onTarget = streams
         .map((s, idx) => ({ s, idx }))
-        .filter((x) => shortServerName(x.s?.server || '') === serverKey);
+        .filter((x) => getStreamServerKey(x.s) === serverKey);
       if (!onTarget.length) return;
-      const exactQ = onTarget.find((x) => formatQualityOnly(x.s?.quality || '') === curQ);
-      const nextIdx = exactQ ? exactQ.idx : onTarget[0].idx;
+      const exactQ = onTarget.find((x) => !isAutoStreamQuality(x.s?.quality, x.s) && formatQualityOnly(x.s?.quality || '') === curQ);
+      const nextIdx = exactQ ? exactQ.idx : pickPreferredFixedEntry(onTarget).idx;
       const chosen = streams[nextIdx];
       const subSel = document.getElementById('subtitleSelect');
       if (subSel && chosen && state.watch.mode !== 'dub') {
+        state.watch.subType = chosen.isSoftSub ? 'soft' : 'hard';
         if (!chosen.isSoftSub) {
           subSel.value = '-1';
         } else if (subSel.value === '-1') {
@@ -3041,10 +3495,41 @@
     document.getElementById('streamQualitySelect')?.addEventListener('change', (e) => {
       const idx = Number(e.target.value);
       const streams = state.watch.streamData?.streams || [];
-      if (!Number.isNaN(idx) && streams[idx]) {
+      if (!Number.isNaN(idx) && idx >= 0 && streams[idx]) {
+        const chosen = streams[idx];
+        const subSel = document.getElementById('subtitleSelect');
+        if (subSel && state.watch.mode !== 'dub') {
+          if (!chosen.isSoftSub) subSel.value = '-1';
+          else if (subSel.value === '-1') {
+            const prefIdx = pickPreferredSubtitleIndex(state.watch.streamData?.subtitles || []);
+            if (prefIdx >= 0) subSel.value = String(prefIdx);
+          }
+        }
         state.watch.selectedStreamIdx = idx;
         populateServerAndQualitySelects(streams, idx);
         playSelectedStreamIndex(idx);
+        syncPwSelectorLabels();
+      }
+    });
+    document.getElementById('autoQualitySelect')?.addEventListener('change', (e) => {
+      const val = String(e.target.value || 'off');
+      const streams = state.watch.streamData?.streams || [];
+      if (!streams.length) return;
+      let nextIdx = -1;
+      if (val === 'off') {
+        const curSrv = getStreamServerKey(streams[state.watch.selectedStreamIdx]);
+        const onSrv = streams
+          .map((s, idx) => ({ s, idx }))
+          .filter((x) => getStreamServerKey(x.s) === curSrv);
+        nextIdx = onSrv.length ? pickPreferredFixedEntry(onSrv).idx : 0;
+      } else {
+        const parsed = Number(val);
+        if (!Number.isNaN(parsed) && streams[parsed]) nextIdx = parsed;
+      }
+      if (nextIdx >= 0 && streams[nextIdx] && nextIdx !== state.watch.selectedStreamIdx) {
+        state.watch.selectedStreamIdx = nextIdx;
+        populateServerAndQualitySelects(streams, nextIdx);
+        playSelectedStreamIndex(nextIdx);
         syncPwSelectorLabels();
       }
     });
@@ -3056,7 +3541,7 @@
         const softIdx = streams.findIndex((s) => Boolean(s.isSoftSub));
         if (softIdx >= 0) {
           state.watch.subType = 'soft';
-          try { localStorage.setItem('phi_sub_type', 'soft'); } catch (_) {}
+          try { localStorage.setItem('phi_sub_type', 'soft'); } catch (_) { }
           state.watch.selectedStreamIdx = softIdx;
           populateServerAndQualitySelects(streams, softIdx);
           playSelectedStreamIndex(softIdx);
@@ -3077,10 +3562,12 @@
     });
     document.getElementById('copyCliBtn')?.addEventListener('click', async () => {
       const cmd = document.getElementById('cliCmdText').textContent;
-      await navigator.clipboard?.writeText(cmd).catch(() => {});
+      await navigator.clipboard?.writeText(cmd).catch(() => { });
       toast('Copied stream details');
     });
     document.getElementById('launchMpvBtn')?.addEventListener('click', launchExternalMpv);
+    document.getElementById('openNativePlayerBtn')?.addEventListener('click', () => launchNativePlayer(false));
+    document.getElementById('openExternalPlayerBtn')?.addEventListener('click', openExternalPlayerPicker);
     document.getElementById('downloadEpBtn').addEventListener('click', downloadCurrentEpisode);
     refreshDownloadButtonState();
     document.getElementById('watchSummaryToggle')?.addEventListener('click', (e) => {
@@ -3137,8 +3624,11 @@
         if (btn.classList.contains('is-current')) return;
         const relTitle = btn.dataset.relTitle;
         const relType = btn.dataset.relType;
+        const relFormat = String(btn.dataset.relFormat || '').toUpperCase();
         if (relType === 'ANIME') {
           openAnimeWatch({ kind: 'anime', anilistId: Number(btn.dataset.relId), title: relTitle });
+        } else if (relFormat === 'NOVEL') {
+          openNovelDetail({ id: `al:${btn.dataset.relId}`, anilistId: Number(btn.dataset.relId), source: 'anilist', title: relTitle });
         } else {
           runOmniSearch(relTitle, btn.dataset.relCountry === 'KR' ? 'manhwa' : 'manga');
         }
@@ -3223,6 +3713,7 @@
       <button class="phi-season-card ${isCurrent ? 'is-current' : ''}" type="button"
         data-rel-id="${r.id}"
         data-rel-type="${esc(r.type || 'ANIME')}"
+        data-rel-format="${esc(r.format || '')}"
         data-rel-country="${esc(r.countryOfOrigin || '')}"
         data-rel-title="${esc(r.title)}">
         <img class="phi-season-bg" src="${esc(bg)}" alt="${esc(r.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
@@ -3299,8 +3790,8 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload || {}),
-      }).catch(() => {});
-    } catch (_) {}
+      }).catch(() => { });
+    } catch (_) { }
   }
 
   function renderNoPlayableSourcesHtml(data, retryBtnId = 'retrySourcesBtn', offlineBtnId = 'emptyOfflineBtn', fgBtnId = 'emptyFgBtn') {
@@ -3534,7 +4025,7 @@
       data.selected?.proxyUrl
     );
     state.watch.selectedStreamIdx = selIdx;
-    state.watch.preferredServer = shortServerName(verifiedStreams[selIdx]?.server || '');
+    state.watch.preferredServer = getStreamServerKey(verifiedStreams[selIdx]);
     populateServerAndQualitySelects(verifiedStreams, selIdx);
     renderWatchSourceDiag(data.unavailableSources || []);
 
@@ -3610,7 +4101,7 @@
       });
       return;
     }
-    state.watch.preferredServer = shortServerName(stream.server);
+    state.watch.preferredServer = getStreamServerKey(stream);
     const video = document.getElementById('animeVideo');
     if (!video) return;
 
@@ -3643,7 +4134,7 @@
       if (target > 2 && (!dur || target < dur - 5)) {
         if (Math.abs((video.currentTime || 0) - target) > 4) {
           if (!hlsHandlesStartPos || video.readyState >= 1) {
-            try { video.currentTime = target; } catch (_) {}
+            try { video.currentTime = target; } catch (_) { }
           }
         } else {
           seekSettled = true;
@@ -3684,7 +4175,7 @@
     video.onplaying = () => {
       const target = Number(state.watch.resumeTime || 0);
       if (!seekSettled && target > 2 && Math.abs((video.currentTime || 0) - target) > 6) {
-        try { video.currentTime = target; } catch (_) {}
+        try { video.currentTime = target; } catch (_) { }
         return;
       }
       seekSettled = true;
@@ -3748,9 +4239,12 @@
       }
     };
 
-    // Clear old <track> nodes and attach current subtitles (wide horizontal lines, clear bottom margin)
+    // Clear old <track> nodes, deduplicate overlapping identical cues, and normalize bottom margin
+    const normalizeCueTextKey = (txt) => String(txt || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
     const normalizeTrackCues = (trackObj) => {
-      if (!trackObj || !trackObj.cues) return;
+      if (!trackObj || !trackObj.cues || !trackObj.cues.length) return;
+      const seen = [];
+      const toRemove = [];
       for (let c = 0; c < trackObj.cues.length; c++) {
         const cue = trackObj.cues[c];
         try {
@@ -3761,6 +4255,19 @@
               cue.text = lines.join(' ');
             }
           }
+          const key = normalizeCueTextKey(cue.text);
+          const sTime = Number(cue.startTime || 0);
+          const eTime = Number(cue.endTime || 0);
+          if (key) {
+            const isDup = seen.some((prev) =>
+              prev.key === key && sTime <= prev.e + 0.15 && eTime >= prev.s - 0.15
+            );
+            if (isDup) {
+              toRemove.push(cue);
+              continue;
+            }
+            seen.push({ key, s: sTime, e: eTime });
+          }
           cue.snapToLines = true;
           const shellEl = document.getElementById('playerShell');
           const hudOpen = shellEl?.classList.contains('has-hud-open') && !shellEl?.classList.contains('hud-hidden');
@@ -3769,7 +4276,10 @@
           cue.position = 50;
           cue.size = 100;
           cue.align = 'center';
-        } catch (_) {}
+        } catch (_) { }
+      }
+      for (let i = toRemove.length - 1; i >= 0; i--) {
+        try { trackObj.removeCue(toRemove[i]); } catch (_) { }
       }
     };
 
@@ -3791,7 +4301,7 @@
         tr.addEventListener('load', () => {
           normalizeTrackCues(tr.track);
           if (subSel && Number(subSel.value) === i && tr.track) {
-            tr.track.mode = 'showing';
+            applySubtitleSelection(subSel.value);
           }
         });
         if (tr.track) {
@@ -3806,19 +4316,33 @@
       applySubtitleSelection('-1');
     }
 
+    // Ensure video element is never stuck muted or at zero volume across source switches / downloads
+    try {
+      video.muted = false;
+      if (!Number.isFinite(video.volume) || video.volume <= 0) video.volume = 1;
+    } catch (_) { }
+
     const selectPreferredHlsAudio = (hls) => {
-      if (!hls || !hls.audioTracks || hls.audioTracks.length < 2) return;
+      if (!hls || !hls.audioTracks || !hls.audioTracks.length) return;
+      if (hls.audioTracks.length === 1) {
+        if (hls.audioTrack !== 0) {
+          try { hls.audioTrack = 0; } catch (_) { }
+        }
+        return;
+      }
       const wantDub = state.watch.mode === 'dub';
-      const idxFound = hls.audioTracks.findIndex((t) => {
+      let idxFound = hls.audioTracks.findIndex((t) => {
         const meta = `${t.lang || ''} ${t.name || ''}`;
         return wantDub ? /\b(eng|en|english)\b/i.test(meta) : /\b(jpn|ja|japanese)\b/i.test(meta);
       });
-      if (idxFound >= 0 && hls.audioTrack !== idxFound) {
-        hls.audioTrack = idxFound;
+      if (idxFound < 0) idxFound = hls.audioTracks.findIndex((t) => Boolean(t.default));
+      if (idxFound < 0) idxFound = 0;
+      if (hls.audioTrack !== idxFound) {
+        try { hls.audioTrack = idxFound; } catch (_) { }
       }
     };
 
-    const serverFailKey = (s) => `${s?.provider || ''}|${shortServerName(s?.server)}`;
+    const serverFailKey = (s) => getStreamServerKey(s);
     const triggerRuntimeAnimeFallback = (reasonText, category = 'API_FAILURE', label = 'Playback failed') => {
       if (isStalePlayer() || fallbackTriggeredForGen || state.watch.fallbackLocked) return;
       fallbackTriggeredForGen = true;
@@ -3827,14 +4351,14 @@
       const savedPos = Math.max(Number(video.currentTime || 0), Number(state.watch.resumeTime || 0));
       if (savedPos > 1) {
         state.watch.resumeTime = savedPos;
-        try { flushActiveProgress(false); } catch (_) {}
+        try { flushActiveProgress(false); } catch (_) { }
       }
 
       state.watch.triedServers = state.watch.triedServers || new Set();
       state.watch.triedServers.add(serverFailKey(stream));
 
       let safeHost = '';
-      try { safeHost = stream.directUrl ? new URL(stream.directUrl).host : ''; } catch (_) {}
+      try { safeHost = stream.directUrl ? new URL(stream.directUrl).host : ''; } catch (_) { }
       const cleanReason = sanitizeClientDiagText(reasonText || 'Stream failed during playback.');
 
       // Report actual playback failure using host only (never raw signed URL/tokens)
@@ -3865,7 +4389,7 @@
       const sel = document.getElementById('streamServerSelect');
       if (remaining.length > 0) {
         const { map: fbMap } = getServerSymbolMap(remaining);
-        const fbSym = fbMap.get(shortServerName(remaining[0].server)) || 'α';
+        const fbSym = fbMap.get(getStreamServerKey(remaining[0])) || 'α';
         populateServerAndQualitySelects(remaining, 0);
         toast(`Mirror unavailable — switching to ${fbSym}${savedPos > 2 ? ` at ${formatClock(savedPos)}` : ''}`);
         state.watch.fallbackLocked = false;
@@ -3919,10 +4443,10 @@
           maxBufferLength: 24,
           maxMaxBufferLength: 45,
           maxBufferSize: 45 * 1000 * 1000,
-          maxBufferHole: 0.5,
-          highBufferWatchdogPeriod: 3,
-          nudgeOffset: 0.1,
-          nudgeMaxRetry: 5,
+          maxBufferHole: 0.15,
+          highBufferWatchdogPeriod: 2,
+          nudgeOffset: 0.08,
+          nudgeMaxRetry: 8,
           backBufferLength: 15,
           progressive: false,
           enableSoftwareAES: true,
@@ -3980,8 +4504,16 @@
             }
           }
           hls.startLoad(initialResumeTarget > 2 ? initialResumeTarget : -1);
+          // Prevent hls.js embedded subtitle tracks from stacking duplicate dialogue over our <track> elements
+          try { hls.subtitleDisplay = false; hls.subtitleTrack = -1; } catch (_) { }
           updateLoadingCounter(72, 'Manifest ready...');
           selectPreferredHlsAudio(hls);
+        });
+        hls.on(window.Hls.Events.SUBTITLE_TRACKS_UPDATED, () => {
+          if (isStalePlayer() || state.hls !== activeHls) return;
+          try { hls.subtitleDisplay = false; hls.subtitleTrack = -1; } catch (_) { }
+          const subSelEl = document.getElementById('subtitleSelect');
+          if (subSelEl) applySubtitleSelection(subSelEl.value);
         });
         hls.on(window.Hls.Events.FRAG_LOAD_PROGRESS, (_, progData) => {
           if (isStalePlayer() || state.hls !== activeHls) return;
@@ -4005,14 +4537,14 @@
                 break;
               }
             }
-          } catch (_) {}
+          } catch (_) { }
           if (!firstSegReady && (fragCountLoaded >= 2 || bufferedAhead >= 2.5)) {
             firstSegReady = true;
             updateLoadingCounter(100, '');
             clearWaitingState();
             if (!startedPlaybackAfterBuffer) {
               startedPlaybackAfterBuffer = true;
-              video.play().catch(() => {});
+              video.play().catch(() => { });
             }
           }
         });
@@ -4025,10 +4557,23 @@
           const details = String(errData?.details || '');
           const httpCode = Number(errData?.response?.code || 0);
 
-          // Non-fatal stalls/interruptions: let hls.js exponential backoff handle them without abandoning a working source
+          // Non-fatal stalls/interruptions: nudge past tiny decoder gaps instead of freezing on a frame
           if (!errData.fatal) {
             if (/bufferStalled|bufferNudge/i.test(details)) {
               state.watch.bufferStallCount = (state.watch.bufferStallCount || 0) + 1;
+              try {
+                if (!video.paused && !video.ended && video.buffered && video.buffered.length > 0) {
+                  const ct = Number(video.currentTime || 0);
+                  for (let bi = 0; bi < video.buffered.length; bi++) {
+                    const bs = video.buffered.start(bi);
+                    const be = video.buffered.end(bi);
+                    if (be > ct + 0.6 && bs > ct - 0.5 && bs <= ct + 0.6) {
+                      video.currentTime = Math.max(ct + 0.08, bs + 0.05);
+                      break;
+                    }
+                  }
+                }
+              } catch (_) { }
             }
             return;
           }
@@ -4046,12 +4591,13 @@
               mediaRecoveryAttempts++;
               lastMediaRecoveryAt = now;
               try {
-                if (mediaRecoveryAttempts === 2 && typeof hls.swapAudioCodec === 'function') {
+                // Only swap audio codec when error explicitly points to audio codec mismatch (prevents muting AAC audio)
+                if (mediaRecoveryAttempts === 2 && /audio/i.test(details) && typeof hls.swapAudioCodec === 'function') {
                   hls.swapAudioCodec();
                 }
                 hls.recoverMediaError();
                 return;
-              } catch (_) {}
+              } catch (_) { }
             }
             triggerRuntimeAnimeFallback(`Media decoding error (${details || 'decode'})`, 'UNSUPPORTED_FORMAT', 'Decoding error');
             return;
@@ -4088,7 +4634,7 @@
         video.onerror = () => {
           if (!isStalePlayer()) triggerRuntimeAnimeFallback('Native HLS playback failed.', 'API_FAILURE', 'Playback failed');
         };
-        video.play().catch(() => {});
+        video.play().catch(() => { });
       } else {
         setPlayerOverlay('HLS playback is unsupported in this browser.');
       }
@@ -4096,7 +4642,7 @@
       startLoadingCounter('Loading video file...');
       updateLoadingCounter(60, 'Buffering video...');
       video.src = stream.proxyUrl;
-      video.play().catch(() => {});
+      video.play().catch(() => { });
     }
 
     video.onended = () => {
@@ -4110,8 +4656,12 @@
     const video = document.getElementById('animeVideo');
     if (!video || !video.textTracks) return;
     const chosen = Number(val);
+    const trackEls = Array.from(video.querySelectorAll('track'));
+    const chosenTrackObj = (chosen >= 0 && trackEls[chosen]) ? trackEls[chosen].track : null;
     for (let i = 0; i < video.textTracks.length; i++) {
-      video.textTracks[i].mode = i === chosen ? 'showing' : 'disabled';
+      const tt = video.textTracks[i];
+      if (!tt) continue;
+      tt.mode = (chosenTrackObj && tt === chosenTrackObj) ? 'showing' : 'disabled';
     }
   }
 
@@ -4124,7 +4674,204 @@
     else toast(delta > 0 ? 'Reached final available episode' : 'Already at first episode');
   }
 
+  function getNativePlayerEnginePref() {
+    try { return localStorage.getItem('phi_player_engine') || 'native_1080p'; } catch (_) { return 'native_1080p'; }
+  }
+
+  function getNativeDecoderPref() {
+    try { return localStorage.getItem('phi_native_decoder') || 'auto'; } catch (_) { return 'auto'; }
+  }
+
+  function launchNativePlayer(isAuto = false) {
+    if (!(window.PsiAndroid && typeof window.PsiAndroid.openNativePlayer === 'function')) {
+      toast('Native player is only available on Android');
+      return false;
+    }
+    const data = state.watch.streamData;
+    const stream = data?.streams?.[state.watch.selectedStreamIdx];
+    if (!stream) {
+      if (!isAuto) toast('Load an episode stream first');
+      return false;
+    }
+    const url = stream.proxyUrl || stream.directUrl || '';
+    if (!url) {
+      if (!isAuto) toast('Stream URL not available yet');
+      return false;
+    }
+    const video = document.getElementById('animeVideo');
+    const curSec = video && Number.isFinite(video.currentTime) && video.currentTime > 1
+      ? video.currentTime
+      : Number(state.watch.resumeTime || 0);
+    if (video) {
+      try { video.pause(); } catch (_) { }
+    }
+    const subs = (data.subtitles || []).map((s) => ({
+      url: s.proxyUrl || s.directUrl || '',
+      label: s.label || s.language || 'Subtitle',
+      language: s.language || 'en',
+      isDefault: Boolean(s.isDefault),
+    })).filter((s) => Boolean(s.url));
+    const idx = state.watch.episodes.indexOf(state.watch.currentEp);
+    const args = {
+      url,
+      title: state.watch.title || 'Phi Player',
+      episode: String(state.watch.currentEp || ''),
+      quality: String(stream.quality || ''),
+      format: String(stream.format || ''),
+      referer: stream.referer || '',
+      origin: stream.origin || '',
+      decoderMode: getNativeDecoderPref(),
+      resumeMs: Math.max(0, Math.round(curSec * 1000)),
+      hasPrev: idx > 0,
+      hasNext: idx >= 0 && idx < state.watch.episodes.length - 1,
+      subtitles: subs,
+    };
+    try {
+      const res = JSON.parse(window.PsiAndroid.openNativePlayer(JSON.stringify(args)) || '{}');
+      if (res && res.ok === false) {
+        if (!isAuto) toast(res.error || 'Could not start native player');
+        return false;
+      }
+      return true;
+    } catch (e) {
+      if (!isAuto) toast('Could not launch native player');
+      return false;
+    }
+  }
+
+  window.__psiOnNativePlayerResult = (res) => {
+    if (!res || typeof res !== 'object') return;
+    if (res.decoderMode) {
+      try { localStorage.setItem('phi_native_decoder', String(res.decoderMode)); } catch (_) { }
+    }
+    const posSec = Math.max(0, Number(res.positionMs || 0) / 1000);
+    const durSec = Math.max(0, Number(res.durationMs || 0) / 1000);
+    const video = document.getElementById('animeVideo');
+    if (state.route === 'watch') {
+      state.watch.resumeTime = posSec;
+      if (durSec > 0) state.watch.duration = durSec;
+      if (video && posSec > 0 && Number.isFinite(posSec)) {
+        try { video.currentTime = posSec; } catch (_) { }
+      }
+      const key = makeMediaKey('anime', { miruroId: state.watch.miruroId, anilistId: state.watch.anilistId, title: state.watch.title });
+      const payload = {
+        key,
+        mediaType: 'anime',
+        miruroId: state.watch.miruroId || '',
+        anilistId: Number(state.watch.anilistId || 0),
+        title: state.watch.title || '',
+        coverUrl: state.watch.detail?.coverUrl || '',
+        episode: String(res.episode || state.watch.currentEp || ''),
+        episodeCount: (state.watch.episodes || []).length,
+        playbackTime: Math.round(posSec),
+        duration: Math.round(durSec),
+        progressLabel: `EP ${res.episode || state.watch.currentEp || ''}`,
+        updatedAt: Date.now(),
+      };
+      if (payload.title && payload.playbackTime > 1) {
+        recordProgress(payload).catch(() => { });
+        const cur = state.library.continueItems || [];
+        state.library = {
+          ...state.library,
+          continueItems: [payload, ...cur.filter((x) => x.key !== payload.key)].slice(0, 60),
+        };
+      }
+      if (res.action === 'next') {
+        stepEpisode(1);
+      } else if (res.action === 'prev') {
+        stepEpisode(-1);
+      }
+    }
+  };
+
+  function launchAndroidExternal(preferredPkg = '') {
+    const data = state.watch.streamData;
+    const stream = data?.streams?.[state.watch.selectedStreamIdx];
+    if (!stream) {
+      toast('Load an episode stream first');
+      return;
+    }
+    const video = document.getElementById('animeVideo');
+    if (video) { try { video.pause(); } catch (_) { } }
+    const sub = (data.subtitles || []).find((s) => s.isDefault) || (data.subtitles || [])[0];
+    // Prefer proxyUrl for VLC/generic chooser (works offline & avoids missing Referer header issues).
+    const useDirect = (preferredPkg === 'is.xyz.mpv' || preferredPkg.startsWith('com.mxtech.videoplayer.'))
+      && stream.directUrl && !String(stream.directUrl).startsWith('/api/downloads/');
+    const url = useDirect ? stream.directUrl : (stream.proxyUrl || stream.directUrl || '');
+    const subUrl = useDirect ? (sub?.directUrl || sub?.proxyUrl || '') : (sub?.proxyUrl || sub?.directUrl || '');
+    const title = `${state.watch.title} Episode ${state.watch.currentEp}`;
+    try {
+      const res = JSON.parse(window.PsiAndroid.openExternalPlayer(
+        url, title, stream.referer || '', stream.origin || '', subUrl, preferredPkg || ''
+      ) || '{}');
+      if (res && res.ok === false) toast(res.error || 'Could not open external player');
+    } catch (e) {
+      toast('Could not open external player');
+    }
+  }
+
+  function openExternalPlayerPicker() {
+    const data = state.watch.streamData;
+    const stream = data?.streams?.[state.watch.selectedStreamIdx];
+    if (!stream) {
+      toast('Load an episode stream first');
+      return;
+    }
+    if (!(window.PsiAndroid && typeof window.PsiAndroid.openExternalPlayer === 'function')) {
+      launchExternalMpv();
+      return;
+    }
+    let installed = [];
+    try {
+      installed = JSON.parse(window.PsiAndroid.getInstalledExternalPlayers?.() || '[]') || [];
+    } catch (_) {
+      installed = [];
+    }
+    document.getElementById('phiExtPlayerDialog')?.remove();
+    const dlg = document.createElement('dialog');
+    dlg.id = 'phiExtPlayerDialog';
+    dlg.className = 'phi-ext-dialog';
+    dlg.innerHTML = `
+      <div class="phi-ext-sheet">
+        <div class="phi-ext-head">
+          <strong>Open in External Player</strong>
+          <button type="button" class="icon-btn" id="phiExtCloseBtn" aria-label="Close">×</button>
+        </div>
+        <div class="phi-ext-list">
+          ${installed.map((p) => `
+            <button type="button" class="phi-ext-opt" data-pkg="${esc(p.pkg)}">
+              <span>${esc(p.label)}</span>
+              <small>${esc(p.pkg)}</small>
+            </button>
+          `).join('')}
+          <button type="button" class="phi-ext-opt" data-pkg="">
+            <span>Other video player…</span>
+            <small>Open Android app chooser</small>
+          </button>
+        </div>
+        ${installed.length === 0 ? `<p class="phi-ext-hint">Tip: Install VLC, mpv, or MX Player for best subtitle &amp; header support.</p>` : ''}
+      </div>
+    `;
+    document.body.appendChild(dlg);
+    dlg.querySelector('#phiExtCloseBtn')?.addEventListener('click', () => { dlg.close(); dlg.remove(); });
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) { dlg.close(); dlg.remove(); } });
+    dlg.querySelectorAll('[data-pkg]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pkg = btn.getAttribute('data-pkg') || '';
+        dlg.close();
+        dlg.remove();
+        launchAndroidExternal(pkg);
+      });
+    });
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+    else dlg.setAttribute('open', '');
+  }
+
   async function launchExternalMpv() {
+    if (window.PsiAndroid && typeof window.PsiAndroid.openExternalPlayer === 'function') {
+      launchAndroidExternal('is.xyz.mpv');
+      return;
+    }
     const data = state.watch.streamData;
     const stream = data?.streams?.[state.watch.selectedStreamIdx];
     if (!stream) {
@@ -4474,12 +5221,12 @@
     }
     try {
       window.PsiAndroid?.setZoomEnabled?.(isReader);
-    } catch (_) {}
+    } catch (_) { }
   }
   syncViewportZoom();
   try {
     new MutationObserver(syncViewportZoom).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  } catch (_) {}
+  } catch (_) { }
 
   async function openMangaDownloadModal(detail, initialChapters = []) {
     if (!mangaDownloadDialog || !mangaDownloadBody || !detail) return;
@@ -4863,18 +5610,33 @@
     state.reader.lockedGroupName = '';
 
     let targetIdx = 0;
+    let resumePosition = null;
+    const cont = (state.library.continueItems || []).find((c) => c.key === series.seriesKey || (series.mangadexId && c.mangadexId === series.mangadexId));
     if (specificChapterId) {
       const f = chList.findIndex((c) => c.id === specificChapterId);
       if (f >= 0) targetIdx = f;
-    } else {
-      const cont = (state.library.continueItems || []).find((c) => c.key === series.seriesKey);
-      if (cont) {
-        const f = findSavedChapterIndex(cont, chList);
-        if (f >= 0) targetIdx = f;
+      if (cont && chList[targetIdx] && (cont.chapterId === chList[targetIdx].id || String(cont.chapter) === String(chList[targetIdx].chapter))) {
+        resumePosition = {
+          readerMode: cont.readerMode || '',
+          pageIndex: Number(cont.pageIndex || 0),
+          scrollY: Number(cont.scrollY || 0),
+          scrollRatio: Number(cont.scrollRatio || 0),
+        };
+      }
+    } else if (cont) {
+      const f = findSavedChapterIndex(cont, chList);
+      if (f >= 0) {
+        targetIdx = f;
+        resumePosition = {
+          readerMode: cont.readerMode || '',
+          pageIndex: Number(cont.pageIndex || 0),
+          scrollY: Number(cont.scrollY || 0),
+          scrollRatio: Number(cont.scrollRatio || 0),
+        };
       }
     }
     const mode = state.mangaDetail.mediaType === 'manga' ? 'single' : 'strip';
-    await openChapterReader(targetIdx, mode, false);
+    await openChapterReader(targetIdx, mode, false, { preferOffline: true, resumePosition });
   }
 
   async function renderMangaDetailView(chRes) {
@@ -4903,8 +5665,8 @@
     const adapt = d.animeAdaptation;
     const adaptBtnHtml = adapt
       ? (adapt.status === 'NOT_YET_RELEASED'
-          ? `<span class="tag" style="padding:9px 14px;border-color:rgba(251,191,36,0.35);color:var(--amber)">Anime Announced (${esc(adapt.format || 'TV')} · Not Yet Released)</span>`
-          : `<button class="btn btn-cyan" id="checkAnimeAdaptBtn" type="button">▶ Watch Anime (${esc(adapt.format || 'TV')})</button>`)
+        ? `<span class="tag" style="padding:9px 14px;border-color:rgba(251,191,36,0.35);color:var(--amber)">Anime Announced (${esc(adapt.format || 'TV')} · Not Yet Released)</span>`
+        : `<button class="btn btn-cyan" id="checkAnimeAdaptBtn" type="button">▶ Watch Anime (${esc(adapt.format || 'TV')})</button>`)
       : `<span class="tag" style="padding:9px 14px">No Anime Adaptation</span>`;
 
     const sourceLabel = ({ atsu: 'Server 1 (Atsu)', weebcentral: 'Server 2 (WeebCentral)', mangapill: 'Server 3 (MangaPill)', mangadex: 'Server 4 (MangaDex)' })[d.source] || 'Server 1';
@@ -4917,8 +5679,8 @@
     const primaryReadBtn = resumeCh
       ? `<button class="btn btn-primary sheet-read-cta" id="resumeDetailBtn" type="button">${PHI_PLAY_SVG}<span>Resume Ch.${esc(resumeCh.chapter || contEntry.chapter || '?')}</span></button>`
       : (hosted.length
-          ? `<button class="btn btn-primary sheet-read-cta" id="startReadingBtn" type="button">${PHI_PLAY_SVG}<span>Read ${hosted[0].chapter ? `Ch.${esc(hosted[0].chapter)}` : 'First'}</span></button>`
-          : '');
+        ? `<button class="btn btn-primary sheet-read-cta" id="startReadingBtn" type="button">${PHI_PLAY_SVG}<span>Read ${hosted[0].chapter ? `Ch.${esc(hosted[0].chapter)}` : 'First'}</span></button>`
+        : '');
     const secondaryStartBtn = (resumeCh && hosted.length)
       ? `<button class="btn btn-sm sheet-icon-btn" id="startReadingBtn" type="button" title="Start from Ch.${esc(hosted[0].chapter || '1')}" aria-label="Start from first chapter">${PHI_RESET_SVG}</button>`
       : '';
@@ -5001,9 +5763,9 @@
           ${chapters.length === 0 ? `<div class="empty-state">No chapters found for this title on ${esc(d.source || 'this source')}.</div>` : `
           <div class="chapter-list">
             ${visibleChapters.map((ch) => {
-              const origIdx = chIndexMap.get(ch) ?? -1;
-              const relTime = formatRelativeTime(ch.createdAt);
-              return `
+      const origIdx = chIndexMap.get(ch) ?? -1;
+      const relTime = formatRelativeTime(ch.createdAt);
+      return `
               <div class="chapter-row" data-ch-idx="${origIdx}">
                 <div>
                   <strong>${ch.chapter ? `Chapter ${esc(ch.chapter)}` : 'Oneshot'}${ch.title ? ` — ${esc(ch.title)}` : ''}</strong>
@@ -5012,17 +5774,17 @@
                   </div>
                 </div>
                 ${ch.readable
-                  ? (() => {
-                      const dlSt = offlineMap.get(ch.id)?.status || '';
-                      const dlIcon = dlSt === 'completed' ? PHI_CHK_SVG : (dlSt === 'downloading' || dlSt === 'queued' ? '…' : PHI_DL_SVG);
-                      const dlCls = dlSt === 'completed' ? 'is-done' : '';
-                      return `<div class="ch-row-actions">
+          ? (() => {
+            const dlSt = offlineMap.get(ch.id)?.status || '';
+            const dlIcon = dlSt === 'completed' ? PHI_CHK_SVG : (dlSt === 'downloading' || dlSt === 'queued' ? '…' : PHI_DL_SVG);
+            const dlCls = dlSt === 'completed' ? 'is-done' : '';
+            return `<div class="ch-row-actions">
                         <button class="ch-dl-btn ${dlCls}" type="button" data-dl-ch-idx="${origIdx}" title="${dlSt === 'completed' ? 'Saved offline' : 'Download this chapter'}">${dlIcon}</button>
                       </div>`;
-                    })()
-                  : `<a class="btn btn-sm btn-cyan" href="${esc(ch.externalUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Official ↗</a>`}
+          })()
+          : `<a class="btn btn-sm btn-cyan" href="${esc(ch.externalUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Official ↗</a>`}
               </div>`;
-            }).join('')}
+    }).join('')}
           </div>
           ${remainingChapters > 0 ? `
           <div class="btn-row" style="justify-content:center;margin-top:14px">
@@ -5154,7 +5916,7 @@
   }
 
   function saveReaderPrefs() {
-    try { localStorage.setItem('psi_reader_prefs', JSON.stringify(state.reader.prefs)); } catch (_) {}
+    try { localStorage.setItem('psi_reader_prefs', JSON.stringify(state.reader.prefs)); } catch (_) { }
   }
 
   function resolveReaderMode(preferredMode) {
@@ -5348,8 +6110,8 @@
         try {
           const pref = await fetchVerifiedComicPages(d, nextCh, { forceRetry: false, excludeSources: [] });
           if (state.route === 'reader' && state.reader.chapterId === ch.id
-              && pref.verified === true && !pref.noPlayableSources
-              && Array.isArray(pref.pages) && pref.pages.length > 0) {
+            && pref.verified === true && !pref.noPlayableSources
+            && Array.isArray(pref.pages) && pref.pages.length > 0) {
             state.netCompatCacheGen = Number(pref.cacheGen || state.netCompatCacheGen || 0);
             state.reader.prefetchedEntry = {
               chapterId: nextCh.id,
@@ -5520,15 +6282,15 @@
           <label class="reader-provider-wrap" title="Switch provider">
             <select class="reader-provider-select" id="hudProviderSelect" aria-label="Comic provider">
               ${[
-                ['atsu', 'Atsu'],
-                ['weebcentral', 'WeebCentral'],
-                ['mangapill', 'MangaPill'],
-                ['mangadex', 'MangaDex'],
-                ['mgeko', 'Mgeko'],
-              ].map(([id, lbl]) => {
-                const cur = String(r.activeSource || d.source || inferComicSource(d.mangadexId, ch?.id) || 'atsu').toLowerCase();
-                return `<option value="${id}" ${cur === id ? 'selected' : ''}>${lbl}</option>`;
-              }).join('')}
+          ['atsu', 'Atsu'],
+          ['weebcentral', 'WeebCentral'],
+          ['mangapill', 'MangaPill'],
+          ['mangadex', 'MangaDex'],
+          ['mgeko', 'Mgeko'],
+        ].map(([id, lbl]) => {
+          const cur = String(r.activeSource || d.source || inferComicSource(d.mangadexId, ch?.id) || 'atsu').toLowerCase();
+          return `<option value="${id}" ${cur === id ? 'selected' : ''}>${lbl}</option>`;
+        }).join('')}
             </select>
           </label>` : ''}
         </div>
@@ -5551,8 +6313,8 @@
           </button>
           <button class="dock-btn ${r.autoPlaying ? 'active' : ''}" id="dockAutoplayBtn" type="button" title="Autoplay / Auto-Scroll">
             ${r.autoPlaying
-              ? `<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>`
-              : `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>`}
+        ? `<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>`
+        : `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>`}
           </button>
           <button class="dock-btn" id="dockSettingsBtn" type="button" title="Reader Settings">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z"/></svg>
@@ -5732,8 +6494,8 @@
       toast(`Reading mode: ${next}`);
     });
     document.getElementById('dockFullscreenBtn').addEventListener('click', () => {
-      if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-      else document.documentElement.requestFullscreen?.().catch(() => {});
+      if (document.fullscreenElement) document.exitFullscreen?.().catch(() => { });
+      else document.documentElement.requestFullscreen?.().catch(() => { });
     });
     document.getElementById('dockAutoplayBtn').addEventListener('click', toggleAutoScroll);
     document.getElementById('dockSettingsBtn').addEventListener('click', openReaderSettingsModal);
@@ -5920,7 +6682,7 @@
       const activeItem = readerChaptersBody.querySelector('.ch-modal-item.active');
       if (activeItem && typeof activeItem.scrollIntoView === 'function') {
         try { activeItem.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (_) {
-          try { activeItem.scrollIntoView({ block: 'center' }); } catch (__) {}
+          try { activeItem.scrollIntoView({ block: 'center' }); } catch (__) { }
         }
       }
     });
@@ -5989,10 +6751,10 @@
 
       <div class="seg-tabs">
         ${[
-          ['chapter', 'Chapter'],
-          ['date', 'Date'],
-          ['group', 'Group'],
-        ].map(([k, lbl]) => `
+        ['chapter', 'Chapter'],
+        ['date', 'Date'],
+        ['group', 'Group'],
+      ].map(([k, lbl]) => `
           <button class="seg-tab ${r.modalSort === k ? 'active' : ''}" data-ch-sort="${k}" type="button">
             ${r.modalSort === k ? (r.modalAsc ? '↑ ' : '↓ ') : ''}${lbl}
           </button>`).join('')}
@@ -6011,15 +6773,15 @@
 
       <div class="chapters-modal-list">
         ${slice.map(({ c, origIdx }) => {
-          const isCur = activeCh && c.id === activeCh.id;
-          const rel = formatRelativeTime(c.createdAt);
-          return `
+        const isCur = activeCh && c.id === activeCh.id;
+        const rel = formatRelativeTime(c.createdAt);
+        return `
             <button class="ch-modal-item ${isCur ? 'active' : ''}" data-pick-ch="${origIdx}" type="button">
               <strong>Ch.${esc(c.chapter || '?')}${c.title ? ` — ${esc(c.title)}` : ''}</strong>
               <span class="ch-modal-meta">${esc(c.group)}${rel ? ` · ${esc(rel)}` : ''} · ${c.pages}p</span>
             </button>
           `;
-        }).join('') || `<div class="empty-state">No chapters match filter.</div>`}
+      }).join('') || `<div class="empty-state">No chapters match filter.</div>`}
       </div>
 
       ${totalPages > 1 ? `
@@ -6042,7 +6804,7 @@
         nextInp.focus();
         try {
           nextInp.setSelectionRange(selStart, selEnd);
-        } catch (_) {}
+        } catch (_) { }
       }
     });
     document.getElementById('chModalGroup').addEventListener('change', (e) => {
@@ -6144,12 +6906,12 @@
         <span class="setting-label">Progress Bar</span>
         <div class="seg-btn-row cols-5">
           ${[
-            ['left', '|←'],
-            ['top', '⊤'],
-            ['bottom', '⊥'],
-            ['right', '→|'],
-            ['none', '⊘'],
-          ].map(([pos, icon]) => `<button class="seg-btn ${p.progressPos === pos ? 'active' : ''}" data-prog-pos="${pos}" type="button">${icon}</button>`).join('')}
+        ['left', '|←'],
+        ['top', '⊤'],
+        ['bottom', '⊥'],
+        ['right', '→|'],
+        ['none', '⊘'],
+      ].map(([pos, icon]) => `<button class="seg-btn ${p.progressPos === pos ? 'active' : ''}" data-prog-pos="${pos}" type="button">${icon}</button>`).join('')}
         </div>
       </div>
 
@@ -6534,8 +7296,8 @@
     const visibleRows = query
       ? items
       : items
-          .filter((it) => localDayKeyFromMs(Number(it.airingAt || 0) * 1000) === sState.selectedDayKey)
-          .sort((a, b) => Number(a.airingAt || 0) - Number(b.airingAt || 0));
+        .filter((it) => localDayKeyFromMs(Number(it.airingAt || 0) * 1000) === sState.selectedDayKey)
+        .sort((a, b) => Number(a.airingAt || 0) - Number(b.airingAt || 0));
 
     const nowClockStr = () => new Date().toLocaleString();
 
@@ -6551,8 +7313,8 @@
               <input id="schedInput" class="select-pill" style="width:auto;min-width:175px" value="${esc(query)}" placeholder="Search anime countdown...">
               <button class="btn btn-sm btn-primary" type="submit">Find</button>
               ${(query || sState.weekOffset !== 0 || sState.selectedDayKey !== todayKey)
-                ? `<button class="btn btn-sm" id="schedTodayBtn" type="button">Today</button>`
-                : ''}
+        ? `<button class="btn btn-sm" id="schedTodayBtn" type="button">Today</button>`
+        : ''}
             </form>
           </div>
 
@@ -6571,14 +7333,14 @@
 
         <div class="sched-list">
           ${visibleRows.length ? visibleRows.map((it) => {
-            const ms = Number(it.airingAt || 0) * 1000;
-            const d = new Date(ms);
-            const timeTxt = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-            const datePrefix = query ? `${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })} ` : '';
-            const relTxt = formatCountdown(ms);
-            const isFuture = ms > Date.now();
-            const openEp = !isFuture ? String(it.episode || 1) : '';
-            return `
+          const ms = Number(it.airingAt || 0) * 1000;
+          const d = new Date(ms);
+          const timeTxt = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+          const datePrefix = query ? `${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })} ` : '';
+          const relTxt = formatCountdown(ms);
+          const isFuture = ms > Date.now();
+          const openEp = !isFuture ? String(it.episode || 1) : '';
+          return `
               <div class="sched-row">
                 <span class="sched-time">${esc(timeTxt)}</span>
                 <div class="sched-main">
@@ -6596,7 +7358,7 @@
                   ▶ Episode ${esc(it.episode || 1)}
                 </button>
               </div>`;
-          }).join('') : `<div class="empty-state" style="margin:18px">No scheduled broadcasts found for this ${query ? 'search' : 'day'}.</div>`}
+        }).join('') : `<div class="empty-state" style="margin:18px">No scheduled broadcasts found for this ${query ? 'search' : 'day'}.</div>`}
         </div>
       </section>
     `;
@@ -6677,6 +7439,7 @@
           quality: stream.quality,
           coverUrl: w.detail?.coverUrl || '',
           directUrl: stream.directUrl,
+          audioUrl: stream.audioUrl || '',
           format: stream.format,
           referer: stream.referer || '',
           origin: stream.origin || '',
@@ -6689,6 +7452,97 @@
       toast(`Download failed: ${e.message}`);
       if (btn) { btn.disabled = false; setPwDownloadBtnHtml(PHI_DL_SVG, 'Download'); }
     }
+  }
+
+  async function runBulkAnimeDownloads(episodesToDl, opts) {
+    const w = state.watch;
+    const list = (episodesToDl || []).filter(Boolean);
+    if (!list.length) return;
+    let queued = 0;
+    let failed = 0;
+    let cursor = 0;
+    const resolveWorkers = Math.min(3, list.length);
+    toast(`Starting parallel download of ${list.length} episode${list.length === 1 ? '' : 's'}...`);
+
+    const worker = async () => {
+      while (cursor < list.length) {
+        const ep = String(list[cursor++]);
+        try {
+          const qs = new URLSearchParams({
+            id: w.miruroId,
+            ep,
+            mode: w.mode,
+            quality: opts.quality || 'best',
+            title: w.title,
+            nth: String(w.searchIndex || 1),
+          });
+          const epData = await api(`/api/anime/stream?${qs.toString()}`);
+          const epStreams = (epData?.streams || []).filter(isVerifiedPlayableStream);
+          if (!epStreams.length) { failed++; continue; }
+          let pool = epStreams.map((s) => s);
+          if (w.mode !== 'dub') {
+            const typed = pool.filter((s) => opts.subType === 'soft' ? Boolean(s.isSoftSub) : !s.isSoftSub);
+            if (typed.length) pool = typed;
+          }
+          const fixedPool = pool.filter((s) => !isAutoStreamQuality(s.quality, s));
+          const pickFrom = fixedPool.length ? fixedPool : pool;
+          let chosen = null;
+          if (opts.quality && opts.quality !== 'best') {
+            const wantNum = Number(String(opts.quality).replace(/\D+/g, ''));
+            chosen = pickFrom.find((s) => qualityNumericValue(s.quality) === wantNum) || null;
+          }
+          if (!chosen) {
+            for (const tgt of [720, 480, 1080, 360]) {
+              chosen = pickFrom.find((s) => qualityNumericValue(s.quality) === tgt) || null;
+              if (chosen) break;
+            }
+          }
+          if (!chosen) chosen = pickFrom[0];
+          let subUrl = '';
+          if (w.mode !== 'dub' && chosen.isSoftSub && (epData.subtitles || []).length) {
+            const epSubs = epData.subtitles;
+            let matchedSub = null;
+            if (opts.subLang) {
+              matchedSub = epSubs.find((sb) => shortSubLabel(sb.label || sb.language).toLowerCase() === opts.subLang.toLowerCase());
+            }
+            if (!matchedSub) {
+              const pIdx = pickPreferredSubtitleIndex(epSubs);
+              matchedSub = pIdx >= 0 ? epSubs[pIdx] : epSubs[0];
+            }
+            subUrl = matchedSub?.directUrl || '';
+          }
+          await api('/api/downloads/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              miruroId: w.miruroId,
+              anilistId: String(w.anilistId || ''),
+              title: w.title,
+              episode: ep,
+              mode: w.mode,
+              quality: chosen.quality,
+              coverUrl: w.detail?.coverUrl || '',
+              directUrl: chosen.directUrl,
+              format: chosen.format,
+              audioUrl: chosen.audioUrl || '',
+              referer: chosen.referer || '',
+              origin: chosen.origin || '',
+              subUrl,
+            }),
+          });
+          queued++;
+          refreshDownloadButtonState();
+        } catch (_) {
+          failed++;
+        }
+      }
+    };
+
+    await Promise.all(Array.from({ length: resolveWorkers }, () => worker()));
+    toast(failed > 0
+      ? `Queued ${queued} episode${queued === 1 ? '' : 's'} (${failed} unavailable)`
+      : `Queued ${queued} episode${queued === 1 ? '' : 's'} in parallel`);
+    refreshDownloadButtonState();
   }
 
   function downloadCurrentEpisode() {
@@ -6704,7 +7558,7 @@
     const titleEl = dlg.querySelector('#anDlTitle');
     const bodyEl = dlg.querySelector('#animeDlBody');
     const isDub = w.mode === 'dub';
-    if (titleEl) titleEl.textContent = `${w.title} · EP ${w.currentEp}`;
+    if (titleEl) titleEl.textContent = `${w.title}`;
 
     const hasSoft = allStreams.some((s) => Boolean(s.isSoftSub));
     const hasHard = allStreams.some((s) => !s.isSoftSub);
@@ -6712,11 +7566,26 @@
     const { map: srvMap } = getServerSymbolMap(allStreams);
     const subs = data?.subtitles || [];
     const prefSubIdx = pickPreferredSubtitleIndex(subs);
+    const allEps = (w.episodes || [w.currentEp]).map((e) => String(e));
+
+    const fixedAvailHeights = Array.from(new Set(
+      allStreams
+        .filter((s) => !isAutoStreamQuality(s.quality, s))
+        .map((s) => qualityNumericValue(s.quality))
+        .filter((h) => h > 0)
+    )).sort((a, b) => b - a);
+    const defaultBulkQ = fixedAvailHeights.includes(720)
+      ? '720'
+      : (fixedAvailHeights.length ? String(fixedAvailHeights[0]) : 'best');
 
     const st = {
+      tab: 'single',
       subType: isDub ? 'dub' : (activeStream?.isSoftSub ? (hasSoft ? 'soft' : 'hard') : (hasHard ? 'hard' : 'soft')),
       streamIdx: allStreams.indexOf(activeStream),
       subIdx: prefSubIdx >= 0 ? prefSubIdx : 0,
+      bulkQuality: defaultBulkQ,
+      bulkSubLang: (prefSubIdx >= 0 && subs[prefSubIdx]) ? shortSubLabel(subs[prefSubIdx].label || subs[prefSubIdx].language) : '',
+      selectedEps: new Set([String(w.currentEp)]),
     };
 
     const qualitySortScore = (s) => {
@@ -6737,8 +7606,119 @@
         st.streamIdx = pool[0].idx;
       }
 
+      const tabsHtml = `
+        <div class="phi-an-dl-tabs" role="tablist">
+          <button type="button" class="phi-an-dl-tab ${st.tab === 'single' ? 'active' : ''}" data-dl-tab="single" role="tab" aria-selected="${st.tab === 'single'}">EP ${esc(w.currentEp)}</button>
+          <button type="button" class="phi-an-dl-tab ${st.tab === 'bulk' ? 'active' : ''}" data-dl-tab="bulk" role="tab" aria-selected="${st.tab === 'bulk'}">Bulk (${allEps.length})</button>
+        </div>`;
+
+      if (st.tab === 'bulk') {
+        const orderedSel = allEps.filter((ep) => st.selectedEps.has(ep));
+        const curIdx = Math.max(0, allEps.indexOf(String(w.currentEp)));
+        bodyEl.innerHTML = `
+          <div class="phi-an-dl-wrap">
+            ${tabsHtml}
+            <div class="phi-an-dl-group">
+              <div class="phi-an-dl-bulk-head">
+                <label class="phi-an-dl-label">Select Episodes</label>
+                <span class="phi-an-dl-count">${orderedSel.length} selected</span>
+              </div>
+              <div class="phi-an-dl-quick">
+                <button type="button" class="phi-an-dl-qbtn" data-bulk-q="all">All</button>
+                <button type="button" class="phi-an-dl-qbtn" data-bulk-q="from">From EP ${esc(w.currentEp)}</button>
+                <button type="button" class="phi-an-dl-qbtn" data-bulk-q="next5">Next 5</button>
+                <button type="button" class="phi-an-dl-qbtn" data-bulk-q="next10">Next 10</button>
+                <button type="button" class="phi-an-dl-qbtn" data-bulk-q="clear">Clear</button>
+              </div>
+              <div class="phi-an-dl-epgrid">
+                ${allEps.map((ep) => `<button type="button" class="phi-an-dl-epbtn ${st.selectedEps.has(ep) ? 'active' : ''}" data-bulk-ep="${esc(ep)}">${esc(ep)}</button>`).join('')}
+              </div>
+            </div>
+
+            ${!isDub ? `
+            <div class="phi-an-dl-group">
+              <label class="phi-an-dl-label">Subtitle Type</label>
+              <div class="phi-an-dl-seg">
+                <button type="button" class="phi-an-dl-seg-btn ${st.subType === 'soft' ? 'active' : ''}" data-dl-subtype="soft" ${!hasSoft ? 'disabled' : ''}>
+                  Soft Sub
+                  <small>${hasSoft ? 'Available on servers' : 'Unavailable'}</small>
+                </button>
+                <button type="button" class="phi-an-dl-seg-btn ${st.subType === 'hard' ? 'active' : ''}" data-dl-subtype="hard" ${!hasHard ? 'disabled' : ''}>
+                  Hard Sub
+                  <small>${hasHard ? 'Available on servers' : 'Unavailable'}</small>
+                </button>
+              </div>
+            </div>` : ''}
+
+            <div class="phi-an-dl-group">
+              <label class="phi-an-dl-label" for="anDlBulkQSelect">Available Quality</label>
+              <select class="select-pill phi-an-dl-select" id="anDlBulkQSelect">
+                ${fixedAvailHeights.map((h) => `<option value="${h}" ${st.bulkQuality === String(h) ? 'selected' : ''}>${h}p</option>`).join('')}
+                <option value="best" ${st.bulkQuality === 'best' ? 'selected' : ''}>Best available</option>
+              </select>
+            </div>
+
+            ${(!isDub && st.subType === 'soft' && subs.length) ? `
+            <div class="phi-an-dl-group">
+              <label class="phi-an-dl-label" for="anDlBulkSubSelect">Preferred Subtitle</label>
+              <select class="select-pill phi-an-dl-select" id="anDlBulkSubSelect">
+                ${subs.map((sb) => {
+          const lbl = shortSubLabel(sb.label || sb.language);
+          return `<option value="${esc(lbl)}" ${lbl === st.bulkSubLang ? 'selected' : ''}>${esc(lbl)}</option>`;
+        }).join('')}
+              </select>
+            </div>` : ''}
+
+            <div class="phi-an-dl-actions">
+              <button type="button" class="btn" id="anDlCancelBtn">Cancel</button>
+              <button type="button" class="btn btn-primary" id="anDlBulkConfirmBtn" ${!orderedSel.length ? 'disabled' : ''}>${PHI_DL_SVG}<span>Download (${orderedSel.length})</span></button>
+            </div>
+          </div>
+        `;
+        bodyEl.querySelectorAll('[data-dl-tab]').forEach((b) => {
+          b.addEventListener('click', () => { st.tab = b.dataset.dlTab; renderBody(); });
+        });
+        bodyEl.querySelectorAll('[data-bulk-q]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const act = b.dataset.bulkQ;
+            if (act === 'all') st.selectedEps = new Set(allEps);
+            else if (act === 'from') st.selectedEps = new Set(allEps.slice(curIdx));
+            else if (act === 'next5') st.selectedEps = new Set(allEps.slice(curIdx, curIdx + 5));
+            else if (act === 'next10') st.selectedEps = new Set(allEps.slice(curIdx, curIdx + 10));
+            else if (act === 'clear') st.selectedEps = new Set();
+            renderBody();
+          });
+        });
+        bodyEl.querySelectorAll('[data-bulk-ep]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const ep = b.dataset.bulkEp;
+            if (st.selectedEps.has(ep)) st.selectedEps.delete(ep);
+            else st.selectedEps.add(ep);
+            renderBody();
+          });
+        });
+        bodyEl.querySelectorAll('[data-dl-subtype]').forEach((b) => {
+          b.addEventListener('click', () => { st.subType = b.dataset.dlSubtype; renderBody(); });
+        });
+        bodyEl.querySelector('#anDlBulkQSelect')?.addEventListener('change', (e) => {
+          st.bulkQuality = e.target.value;
+        });
+        bodyEl.querySelector('#anDlBulkSubSelect')?.addEventListener('change', (e) => {
+          st.bulkSubLang = e.target.value;
+        });
+        bodyEl.querySelector('#anDlCancelBtn')?.addEventListener('click', () => dlg.close());
+        bodyEl.querySelector('#anDlBulkConfirmBtn')?.addEventListener('click', () => {
+          if (!orderedSel.length) return;
+          const opts = { subType: st.subType, quality: st.bulkQuality, subLang: st.bulkSubLang };
+          dlg.close();
+          runBulkAnimeDownloads(orderedSel, opts);
+        });
+        return;
+      }
+
       bodyEl.innerHTML = `
         <div class="phi-an-dl-wrap">
+          ${tabsHtml}
           <div class="phi-an-dl-meta">${esc(isDub ? 'Dubbed audio' : 'Subtitled audio')} · Episode ${esc(w.currentEp)}</div>
 
           ${!isDub ? `
@@ -6757,21 +7737,39 @@
           </div>` : ''}
 
           <div class="phi-an-dl-group">
-            <label class="phi-an-dl-label">Quality</label>
+            <label class="phi-an-dl-label">Available Quality</label>
             <div class="phi-an-dl-list">
-              ${pool.map(({ s, idx }) => {
-                const sym = srvMap.get(shortServerName(s.server)) || 'α';
-                const qLabel = formatQualityOnly(s.quality);
-                const fmt = String(s.format || 'hls').toUpperCase();
-                return `
+              ${pool.filter(({ s }) => !isAutoStreamQuality(s.quality, s)).map(({ s, idx }) => {
+        const sym = srvMap.get(getStreamServerKey(s)) || 'α';
+        const qLabel = formatQualityOnly(s.quality);
+        const fmt = String(s.format || 'hls').toUpperCase();
+        const hasAud = Boolean(s.audioUrl) ? ' · Audio' : '';
+        return `
+                  <button type="button" class="phi-an-dl-opt ${st.streamIdx === idx ? 'active' : ''}" data-dl-stream="${idx}">
+                    <span class="phi-an-dl-opt-main">${esc(qLabel)}</span>
+                    <span class="phi-an-dl-opt-meta">Server ${esc(sym)} · ${esc(fmt)}${hasAud}</span>
+                  </button>
+                `;
+      }).join('') || '<div class="empty-state">No fixed qualities for this subtitle type.</div>'}
+            </div>
+          </div>
+          ${pool.some(({ s }) => isAutoStreamQuality(s.quality, s)) ? `
+          <div class="phi-an-dl-group">
+            <label class="phi-an-dl-label">Adaptive (Auto)</label>
+            <div class="phi-an-dl-list">
+              ${pool.filter(({ s }) => isAutoStreamQuality(s.quality, s)).map(({ s, idx }) => {
+        const sym = srvMap.get(getStreamServerKey(s)) || 'α';
+        const qLabel = formatQualityOnly(s.quality);
+        const fmt = String(s.format || 'hls').toUpperCase();
+        return `
                   <button type="button" class="phi-an-dl-opt ${st.streamIdx === idx ? 'active' : ''}" data-dl-stream="${idx}">
                     <span class="phi-an-dl-opt-main">${esc(qLabel)}</span>
                     <span class="phi-an-dl-opt-meta">Server ${esc(sym)} · ${esc(fmt)}</span>
                   </button>
                 `;
-              }).join('') || '<div class="empty-state">No streams for this subtitle type.</div>'}
+      }).join('')}
             </div>
-          </div>
+          </div>` : ''}
 
           ${(!isDub && st.subType === 'soft' && subs.length) ? `
           <div class="phi-an-dl-group">
@@ -6788,6 +7786,9 @@
         </div>
       `;
 
+      bodyEl.querySelectorAll('[data-dl-tab]').forEach((b) => {
+        b.addEventListener('click', () => { st.tab = b.dataset.dlTab; renderBody(); });
+      });
       bodyEl.querySelectorAll('[data-dl-subtype]').forEach((b) => {
         b.addEventListener('click', () => {
           if (b.disabled) return;
@@ -6850,7 +7851,7 @@
         btn.disabled = false;
         setPwDownloadBtnHtml(PHI_RESET_SVG, 'Retry');
       }
-    } catch (_) {}
+    } catch (_) { }
   }
 
   function formatBytes(bytes) {
@@ -6861,25 +7862,46 @@
     return `${(b / (1024 * 1024 * 1024)).toFixed(1)} GB`;
   }
 
+  function findAnimeContinueForDownload(dl) {
+    if (!dl) return null;
+    const list = state.library?.continueItems || [];
+    return list.find((c) => {
+      if (String(c.mediaType || '').toLowerCase() !== 'anime') return false;
+      const epMatch = String(c.episode || '') === String(dl.episode || '');
+      if (!epMatch) return false;
+      if (c.miruroId && dl.miruroId && String(c.miruroId) === String(dl.miruroId)) return true;
+      if (c.anilistId && dl.anilistId && String(c.anilistId) === String(dl.anilistId)) return true;
+      return String(c.title || '').toLowerCase() === String(dl.title || '').toLowerCase();
+    }) || null;
+  }
+
   function renderDownloadsCards(items) {
+    if (!items.length) return `<div class="phi-dl-empty">No local downloads yet.</div>`;
     return `<div class="phi-dl-list">${items.map((dl) => {
       const done = dl.status === 'completed' || (dl.status === 'downloading' && Number(dl.percent || 0) >= 100);
       const modeLbl = String(dl.mode || 'sub').toLowerCase();
       const qualLbl = dl.quality ? `, ${esc(dl.quality)}` : '';
       const metaLine = `Episode ${esc(dl.episode)}, ${esc(modeLbl)}${qualLbl}, ${formatBytes(dl.bytes)}`;
+      const cont = done ? findAnimeContinueForDownload(dl) : null;
+      const resumeSec = Number(cont?.playbackTime || 0);
+      const durSec = Number(cont?.duration || 0);
+      const resumePct = resumeSec > 2 && durSec > 10 ? Math.min(100, Math.max(3, Math.round((resumeSec / durSec) * 100))) : 0;
       return `
       <article class="phi-dl-card download-card">
         <img class="phi-dl-cover" src="${esc(dl.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(dl.title)}" loading="lazy" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
         <div class="phi-dl-body">
           <div class="phi-dl-title" title="${esc(dl.title)}">${esc(dl.title)}</div>
           <div class="phi-dl-meta">${metaLine}</div>
+          ${resumePct > 0 ? `<div class="phi-dl-prog"><span style="width:${resumePct}%"></span></div>` : ''}
           ${!done && dl.status === 'downloading' ? `
             <div class="phi-dl-prog"><span style="width:${Number(dl.percent || 0)}%"></span></div>
-            <div class="phi-dl-status-txt">Downloading ${dl.doneSegments || 0}/${dl.totalSegments || '?'} (${dl.percent || 0}%)</div>
+            <div class="phi-dl-status-txt">Downloading ${dl.doneSegments || 0}/${dl.totalSegments || '?'} (${dl.percent || 0}%)${Number(dl.speedBps || 0) > 0 ? ` · ${formatBytes(dl.speedBps)}/s` : ''}${Number(dl.etaSec || -1) > 0 ? ` · ${dl.etaSec}s left` : ''}</div>
           ` : dl.status === 'failed' ? `
             <div class="phi-dl-status-txt is-err">Failed: ${esc(dl.error || 'Unknown error')}</div>
-          ` : ''}
+          ` : (resumeSec > 2 ? `<div class="phi-dl-status-txt" style="color:#38d5ee">Left at ${formatClock(resumeSec)}${durSec > 10 ? ` / ${formatClock(durSec)}` : ''}</div>` : '')}
           <div class="phi-dl-inline-actions">
+            ${done && resumeSec > 2 ? `<button class="phi-dl-cont-pill" data-continue-local="${esc(dl.id)}" data-resume-sec="${Math.floor(resumeSec)}" type="button">${PHI_PLAY_SVG}<span>Continue ${formatClock(resumeSec)}</span></button>` : ''}
+            ${dl.status === 'failed' && dl.directUrl ? `<button class="phi-dl-del-link" data-resume-local="${esc(dl.id)}" type="button" style="color:#38d5ee">${PHI_RESET_SVG}<span>Resume</span></button>` : ''}
             <button class="phi-dl-del-link" data-del-local="${esc(dl.id)}" type="button">${PHI_TRASH_SVG}<span>Delete</span></button>
           </div>
         </div>
@@ -6889,10 +7911,36 @@
   }
 
   function bindDownloadCardActions(container, items, refreshFn) {
+    container.querySelectorAll('[data-continue-local]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const dl = items.find((x) => x.id === btn.dataset.continueLocal);
+        if (dl) openOfflineDownload(dl, { resumeTime: Number(btn.dataset.resumeSec || 0) });
+      });
+    });
     container.querySelectorAll('[data-play-local]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const dl = items.find((x) => x.id === btn.dataset.playLocal);
-        if (dl) openOfflineDownload(dl);
+        if (!dl) return;
+        const cont = findAnimeContinueForDownload(dl);
+        openOfflineDownload(dl, { resumeTime: Number(cont?.playbackTime || 0) });
+      });
+    });
+    container.querySelectorAll('[data-resume-local]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (btn.disabled) return;
+        btn.disabled = true;
+        try {
+          await api('/api/downloads/resume', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: btn.dataset.resumeLocal }),
+          });
+          toast('Resuming download...');
+          refreshFn();
+        } catch (err) {
+          btn.disabled = false;
+          toast(`Resume failed: ${err.message}`);
+        }
       });
     });
     container.querySelectorAll('[data-del-local]').forEach((btn) => {
@@ -6959,6 +8007,7 @@
           format: dl.format || 'hls',
           proxyUrl: dl.localUrl,
           directUrl: dl.localUrl,
+          isSoftSub: Boolean(dl.localSubUrl),
           verifiedPlayable: true,
           verifiedFailed: false,
           verificationLevel: 'offline_disk',
@@ -6976,6 +8025,21 @@
 
     renderWatchSkeleton();
     applyStreamDataToUi(state.watch.streamData);
+
+    // Automatically open downloaded 1080p episodes in Native ExoPlayer (avoids c2.qti.avc smearing)
+    if (!opts.skipAutoNative
+      && window.PsiAndroid
+      && typeof window.PsiAndroid.openNativePlayer === 'function') {
+      const eng = getNativePlayerEnginePref();
+      const q = String(dl.quality || '').toLowerCase();
+      if (eng === 'native_all' || (eng === 'native_1080p' && (q.includes('1080') || q.includes('2160') || q.includes('4k')))) {
+        setTimeout(() => {
+          if (state.route === 'watch' && state.watch.currentEp === String(dl.episode)) {
+            launchNativePlayer(true);
+          }
+        }, 120);
+      }
+    }
   }
 
   function clearDlPollTimer() {
@@ -7000,19 +8064,25 @@
     setNavActive('downloaded');
     topbar.classList.remove('reader-hidden');
     if (!isPoll) destroyPlayer();
-    const [res, comicRes] = await Promise.all([
+    const [res, comicRes, novelRes, libRes] = await Promise.all([
       api('/api/downloads').catch(() => ({ items: [] })),
       api('/api/manga-downloads').catch(() => ({ series: [], storage: [], jobs: [], totalBytes: 0, activeCount: 0, queuedCount: 0, failedCount: 0, pausedCount: 0, queuePaused: false, wifiOnly: false, isWifi: true })),
+      api('/api/novel/downloads').catch(() => ({ items: [] })),
+      api('/api/library').catch(() => null),
     ]);
+    if (libRes) state.library = libRes;
     if (state.route !== 'downloaded' || state.routeSeq !== mySeq) return;
     state.comicDownloads = comicRes;
+    const novelItems = novelRes.items || [];
+    state.novelDownloads = novelItems;
     const items = res.items || [];
     const comicSeries = comicRes.series || [];
     const volumes = comicRes.storage || [];
     const hasActiveAnime = items.some((d) => d.status === 'downloading');
     const hasActiveComic = (comicRes.activeCount || 0) > 0 || (comicRes.queuedCount || 0) > 0;
     const animeBytes = items.reduce((sum, x) => sum + Number(x.bytes || 0), 0);
-    const totalUsedBytes = animeBytes + Number(comicRes.totalBytes || 0);
+    const novelBytes = novelItems.reduce((sum, x) => sum + Number(x.bytes || 0), 0);
+    const totalUsedBytes = animeBytes + Number(comicRes.totalBytes || 0) + novelBytes;
 
     const nextSig = computeDownloadsSignature(items, comicRes);
     const activeEl = document.activeElement;
@@ -7046,8 +8116,8 @@
           </div>
         </div>
         ${items.length
-          ? renderDownloadsCards(items)
-          : `<div class="phi-dl-empty">No downloaded anime episodes yet. Open any episode and tap <strong>Download</strong> to save it locally.</div>`}
+        ? renderDownloadsCards(items)
+        : `<div class="phi-dl-empty">No downloaded anime episodes yet. Open any episode and tap <strong>Download</strong> to save it locally.</div>`}
 
         <div class="phi-dl-sec-head phi-dl-sec-spacer">
           <h2 class="phi-italic-heading">Manhwa and manga</h2>
@@ -7055,25 +8125,28 @@
         ${comicSeries.length ? `
           <div class="phi-dl-list">
             ${comicSeries.map((s) => {
-              const expanded = state.offlineExpandedKeys.has(s.seriesKey);
-              const pct = s.chapterCount > 0 ? Math.round((s.completedCount / s.chapterCount) * 100) : 0;
-              const isAllDone = s.chapterCount > 0 && s.completedCount >= s.chapterCount && !s.downloadingCount && !s.queuedCount && !s.pausedCount && !s.failedCount;
-              const isSd = String(s.storageId || '').startsWith('sd');
-              const chRows = s.chapters || [];
-              const chWord = s.chapterCount === 1 ? 'chapter' : 'chapters';
-              const metaLine = `${s.completedCount} of ${s.chapterCount} ${chWord}, ${formatBytes(s.totalBytes || 0)}${isSd ? ', SD' : ''}`;
-              return `
+          const expanded = state.offlineExpandedKeys.has(s.seriesKey);
+          const pct = s.chapterCount > 0 ? Math.round((s.completedCount / s.chapterCount) * 100) : 0;
+          const isAllDone = s.chapterCount > 0 && s.completedCount >= s.chapterCount && !s.downloadingCount && !s.queuedCount && !s.pausedCount && !s.failedCount;
+          const isSd = String(s.storageId || '').startsWith('sd');
+          const chRows = s.chapters || [];
+          const chWord = s.chapterCount === 1 ? 'chapter' : 'chapters';
+          const metaLine = `${s.completedCount} of ${s.chapterCount} ${chWord}, ${formatBytes(s.totalBytes || 0)}${isSd ? ', SD' : ''}`;
+          const comicCont = (state.library?.continueItems || []).find((c) => c.key === s.seriesKey || (s.mangadexId && c.mangadexId === s.mangadexId));
+          const comicContPct = comicCont ? Math.min(100, Math.round(Number(comicCont.scrollRatio || 0) * 100)) : 0;
+          return `
                 <article class="phi-dl-card-wrap comic-dl-card">
                   <div class="phi-dl-card-inner">
                     <img class="phi-dl-cover" src="${esc(s.localCoverUrl || s.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(s.title)}" loading="lazy" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
                     <div class="phi-dl-body">
                       <div class="phi-dl-title" title="${esc(s.title)}">${esc(s.title)}</div>
                       <div class="phi-dl-meta">${metaLine}</div>
-                      ${isAllDone ? '' : `
+                      ${isAllDone ? (comicContPct > 0 ? `<div class="phi-dl-prog"><span style="width:${comicContPct}%"></span></div>` : '') : `
                         <div class="phi-dl-prog"><span style="width:${pct}%"></span></div>
                         <div class="phi-dl-status-txt ${s.failedCount ? 'is-err' : ''}">${s.downloadingCount ? `Downloading ${pct}%` : (s.pausedCount ? 'Paused' : (s.failedCount ? `${s.failedCount} failed` : `${pct}% saved`))}</div>
                       `}
                       <div class="phi-dl-inline-actions">
+                        ${comicCont && s.completedCount > 0 ? `<button class="phi-dl-cont-pill" type="button" data-read-offline="${esc(s.seriesKey)}">${PHI_BOOK_SVG}<span>Continue Ch. ${esc(comicCont.chapter || comicCont.progressValue || '1')}${comicContPct > 2 ? ` · ${comicContPct}%` : ''}</span></button>` : ''}
                         <button class="phi-dl-del-link" type="button" data-del-comic-series="${esc(s.seriesKey)}">${PHI_TRASH_SVG}<span>Delete</span></button>
                         ${chRows.length > 0 ? `<button class="phi-dl-ch-toggle ${expanded ? 'open' : ''}" type="button" data-toggle-ch-list="${esc(s.seriesKey)}" aria-expanded="${expanded ? 'true' : 'false'}"><span>${expanded ? 'Hide chapters' : 'Chapters'}</span>${PHI_CHEV_SVG}</button>` : ''}
                       </div>
@@ -7094,18 +8167,51 @@
                         </div>`).join('')}
                     </div>` : ''}
                 </article>`;
-            }).join('')}
+        }).join('')}
           </div>
         ` : `<div class="phi-dl-empty">No downloaded manhwa or manga yet. Open any series and tap <strong>Download</strong> to save chapters offline.</div>`}
+
+        <div class="phi-dl-sec-head phi-dl-sec-spacer">
+          <h2 class="phi-italic-heading">Light novels</h2>
+          <label class="phi-dl-mini-pill" style="cursor:pointer" title="Import local EPUB or TXT">
+            ${PHI_UPLOAD_SVG}<span>Import EPUB</span>
+            <input type="file" id="offNvImportInput" accept=".epub,.txt,application/epub+zip,text/plain" hidden>
+          </label>
+        </div>
+        ${novelItems.length ? `
+          <div class="phi-dl-list">
+            ${novelItems.map((nv) => {
+          const cnt = Number(nv.completedCount || nv.chapterCount || 0);
+          const chWord = cnt === 1 ? 'chapter' : 'chapters';
+          const metaLine = `${cnt} ${chWord}, ${formatBytes(nv.bytes || 0)}${nv.source === 'local' ? ', Local import' : ''}`;
+          const nvCont = (state.library?.continueItems || []).find((c) => c.key === `novel:${nv.id}`);
+          const nvPct = nvCont ? Math.min(100, Math.round(Number(nvCont.scrollRatio || 0) * 100)) : 0;
+          return `
+                <article class="phi-dl-card">
+                  <img class="phi-dl-cover" src="${esc(nv.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(nv.title)}" loading="lazy" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+                  <div class="phi-dl-body">
+                    <div class="phi-dl-title" title="${esc(nv.title)}">${esc(nv.title)}</div>
+                    <div class="phi-dl-meta">${metaLine}</div>
+                    ${nvCont && nvPct > 0 ? `<div class="phi-dl-prog"><span style="width:${nvPct}%"></span></div>` : ''}
+                    <div class="phi-dl-inline-actions">
+                      ${nvCont ? `<button class="phi-dl-cont-pill" type="button" data-continue-novel="${esc(nv.id)}">${PHI_BOOK_SVG}<span>Continue Ch. ${esc(nvCont.chapter || nvCont.progressValue || '1')}${nvPct > 2 ? ` · ${nvPct}%` : ''}</span></button>` : ''}
+                      <button class="phi-dl-del-link" type="button" data-del-novel="${esc(nv.id)}">${PHI_TRASH_SVG}<span>Delete</span></button>
+                    </div>
+                  </div>
+                  <button class="phi-dl-round-btn" type="button" data-read-novel="${esc(nv.id)}" aria-label="Read ${esc(nv.title)}">${PHI_BOOK_SVG}</button>
+                </article>`;
+        }).join('')}
+          </div>
+        ` : `<div class="phi-dl-empty">No offline light novels yet. Open <strong>Novels</strong> to save chapters or import local <code>.epub</code> / <code>.txt</code> files.</div>`}
 
         <div class="phi-dl-sec-head phi-dl-sec-spacer">
           <h2 class="phi-italic-heading">Storage</h2>
         </div>
         <section class="phi-storage-card">
           ${volumes.length ? volumes.map((v) => {
-            const usedPct = v.totalBytes > 0 ? Math.min(100, Math.max(2, Math.round(((v.totalBytes - v.freeBytes) / v.totalBytes) * 100))) : 0;
-            const volName = v.removable ? 'SD card' : (v.label || 'Internal storage');
-            return `
+          const usedPct = v.totalBytes > 0 ? Math.min(100, Math.max(2, Math.round(((v.totalBytes - v.freeBytes) / v.totalBytes) * 100))) : 0;
+          const volName = v.removable ? 'SD card' : (v.label || 'Internal storage');
+          return `
               <div class="phi-storage-vol">
                 <div class="phi-storage-row">
                   <strong>${esc(volName)}</strong>
@@ -7113,7 +8219,7 @@
                 </div>
                 <div class="phi-storage-bar"><span style="width:${usedPct}%"></span></div>
               </div>`;
-          }).join('') : `
+        }).join('') : `
             <div class="phi-storage-vol">
               <div class="phi-storage-row">
                 <strong>Internal storage</strong>
@@ -7208,6 +8314,55 @@
         }
       });
     });
+    document.getElementById('offNvImportInput')?.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      e.target.value = '';
+      if (f) handleNovelFileImport(f);
+    });
+    root.querySelectorAll('[data-continue-novel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nv = novelItems.find((x) => x.id === btn.dataset.continueNovel);
+        if (!nv) return;
+        const cont = (state.library?.continueItems || []).find((c) => c.key === `novel:${nv.id}`);
+        safeRun(() => openNovelDetail({
+          id: nv.id,
+          source: 'local',
+          title: nv.title,
+          coverUrl: nv.coverUrl || '',
+          resumeChapterId: cont?.chapterId || '',
+          resumeScrollRatio: Number(cont?.scrollRatio || 0),
+        }));
+      });
+    });
+    root.querySelectorAll('[data-read-novel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nv = novelItems.find((x) => x.id === btn.dataset.readNovel);
+        if (!nv) return;
+        const cont = (state.library?.continueItems || []).find((c) => c.key === `novel:${nv.id}`);
+        safeRun(() => openNovelDetail({
+          id: nv.id,
+          source: 'local',
+          title: nv.title,
+          coverUrl: nv.coverUrl || '',
+          resumeChapterId: cont?.chapterId || '',
+          resumeScrollRatio: Number(cont?.scrollRatio || 0),
+        }));
+      });
+    });
+    root.querySelectorAll('[data-del-novel]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (btn.disabled) return;
+        btn.disabled = true;
+        try {
+          await api(`/api/novel/downloads/delete?id=${encodeURIComponent(btn.dataset.delNovel)}`, { method: 'DELETE' });
+          toast('Deleted offline light novel');
+          renderDownloadedView();
+        } catch (err) {
+          btn.disabled = false;
+          toast(`Delete failed: ${err.message}`);
+        }
+      });
+    });
     root.querySelectorAll('[data-del-comic-series]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         if (btn.disabled) return;
@@ -7245,6 +8400,670 @@
       state.dlPollTimer = setTimeout(() => {
         if (state.route === 'downloaded' && state.routeSeq === mySeq) renderDownloadedView(true);
       }, 1600);
+    }
+  }
+
+  // ---------- Light Novels: Catalog, Detail, EPUB Import & OLED Text Reader ----------
+  function saveNovelPrefs() {
+    try { localStorage.setItem('phi_novel_prefs', JSON.stringify(state.novelReader.prefs)); } catch (_) { }
+  }
+
+  function stopNovelTts() {
+    state.novelReader.ttsPlaying = false;
+    try { window.PsiAndroid?.ttsStop?.(); } catch (_) { }
+    try { window.speechSynthesis?.cancel?.(); } catch (_) { }
+    const btn = document.getElementById('nvTtsBtn');
+    if (btn) {
+      btn.classList.remove('is-active');
+      const sp = btn.querySelector('span');
+      if (sp) sp.textContent = 'Listen';
+    }
+  }
+
+  function toggleNovelTts() {
+    if (state.novelReader.ttsPlaying) {
+      stopNovelTts();
+      toast('Audio reading stopped');
+      return;
+    }
+    const text = String(state.novelReader.plainText || '').trim();
+    if (!text) {
+      toast('Nothing to read aloud');
+      return;
+    }
+    const rate = Number(state.novelReader.ttsRate || 1.0);
+    const chunk = text.slice(0, 3800);
+    state.novelReader.ttsPlaying = true;
+    const btn = document.getElementById('nvTtsBtn');
+    if (btn) {
+      btn.classList.add('is-active');
+      const sp = btn.querySelector('span');
+      if (sp) sp.textContent = 'Stop';
+    }
+    if (window.PsiAndroid && typeof window.PsiAndroid.ttsSpeak === 'function') {
+      window.PsiAndroid.ttsSpeak(chunk, rate);
+      toast('Reading chapter aloud (device TTS)');
+    } else if ('speechSynthesis' in window) {
+      const utt = new SpeechSynthesisUtterance(chunk);
+      utt.rate = rate;
+      utt.onend = () => stopNovelTts();
+      utt.onerror = () => stopNovelTts();
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(utt);
+      toast('Reading chapter aloud');
+    } else {
+      stopNovelTts();
+      toast('Text-to-speech unavailable on this device');
+    }
+  }
+
+  function novelSourceLabel(src) {
+    return ({
+      anilist: 'AniList LN',
+      royalroad: 'Royal Road',
+      bakatsuki: 'Baka-Tsuki',
+      ranobedb: 'RanobeDB',
+      syosetu: 'Syosetu JP',
+      local: 'Local',
+    })[String(src || '').toLowerCase()] || String(src || 'Novel');
+  }
+
+  function buildNovelCardPayload(it) {
+    return encodeURIComponent(JSON.stringify({
+      id: it.id || (it.anilistId ? `al:${it.anilistId}` : ''),
+      anilistId: Number(it.anilistId || 0),
+      source: it.source || '',
+      title: it.title || '',
+      coverUrl: it.coverUrl || '',
+    }));
+  }
+
+  function openExternalBrowserUrl(url) {
+    if (!url || (!/^https?:\/\//i.test(url))) return;
+    if (window.PsiAndroid && typeof window.PsiAndroid.openExternalUrl === 'function') {
+      try { window.PsiAndroid.openExternalUrl(url); return; } catch (_) { }
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  async function handleNovelFileImport(file) {
+    if (!file) return;
+    if (file.size > 60 * 1024 * 1024) {
+      toast('File too large (max 60 MB for in-app import)');
+      return;
+    }
+    toast(`Importing ${file.name}...`);
+    try {
+      const resp = await fetch(`/api/novel/import?filename=${encodeURIComponent(file.name)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: file,
+      });
+      const res = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(res.error || `HTTP ${resp.status}`);
+      state.novelDownloads = res.items || [];
+      toast(`Imported "${res.series?.title || file.name}"`);
+      if (res.series?.id) {
+        openNovelDetail({ id: res.series.id, source: 'local', title: res.series.title });
+      } else {
+        renderNovelsCatalog();
+      }
+    } catch (err) {
+      toast(`Import failed: ${err.message}`);
+    }
+  }
+
+  async function renderNovelsCatalog() {
+    const mySeq = state.routeSeq;
+    state.route = 'novels';
+    setNavActive('novels');
+    topbar.classList.remove('reader-hidden');
+    destroyPlayer();
+
+    const src = state.novelSource || 'anilist';
+    const sort = state.novelSort || 'TRENDING_DESC';
+    const q = (state.novelQuery || '').trim();
+
+    root.innerHTML = `<div class="loading-screen"><img class="loading-gif" src="/loading.gif" alt="Loading..."><p>Loading light novels...</p></div>`;
+
+    let items = [];
+    let localItems = [];
+    let errMsg = '';
+    try {
+      const params = new URLSearchParams({ source: src, sort, q, page: '1' });
+      const res = await api(`/api/novel/catalog?${params.toString()}`);
+      if (state.route !== 'novels' || state.routeSeq !== mySeq) return;
+      items = res.items || [];
+      localItems = res.localItems || [];
+      state.novelDownloads = localItems;
+    } catch (err) {
+      if (state.route !== 'novels' || state.routeSeq !== mySeq) return;
+      errMsg = err.message || 'Could not load novels';
+      try {
+        const dlRes = await api('/api/novel/downloads');
+        localItems = dlRes.items || [];
+        state.novelDownloads = localItems;
+      } catch (_) { }
+    }
+
+    const sources = [
+      ['anilist', 'Discovery'],
+      ['royalroad', 'Royal Road'],
+      ['bakatsuki', 'Baka-Tsuki'],
+      ['ranobedb', 'RanobeDB'],
+      ['syosetu', 'Syosetu JP'],
+      ['local', `Local (${localItems.length})`],
+    ];
+
+    root.innerHTML = `
+      <section class="phi-nv-page">
+        <div class="phi-nv-head">
+          <div>
+            <h2 class="phi-italic-heading">Light Novels</h2>
+            <p class="phi-nv-sub">Read web fiction, fan-translated light novels, or import your own EPUB/TXT</p>
+          </div>
+          <label class="phi-nv-import-btn" title="Import local EPUB or TXT file">
+            ${PHI_UPLOAD_SVG}<span>Import EPUB/TXT</span>
+            <input type="file" id="nvImportInput" accept=".epub,.txt,application/epub+zip,text/plain" hidden>
+          </label>
+        </div>
+
+        <div class="phi-nv-chip-row" role="tablist" aria-label="Novel sources">
+          ${sources.map(([k, lbl]) => `<button class="phi-lib-tab ${src === k ? 'active' : ''}" type="button" data-nv-src="${k}">${esc(lbl)}</button>`).join('')}
+        </div>
+
+        <form class="phi-nv-search-row" id="nvSearchForm">
+          <input id="nvSearchInput" type="search" placeholder="Search ${esc(novelSourceLabel(src))}..." value="${esc(q)}">
+          <button class="btn btn-sm btn-primary" type="submit">Search</button>
+          ${q ? `<button class="btn btn-sm" type="button" id="nvSearchClear">Clear</button>` : ''}
+        </form>
+
+        ${src === 'anilist' && !q ? `
+          <div class="phi-nv-sort-row">
+            ${[
+          ['TRENDING_DESC', 'Trending'],
+          ['POPULARITY_DESC', 'Popular'],
+          ['SCORE_DESC', 'Top Rated'],
+        ].map(([k, lbl]) => `<button class="chip ${sort === k ? 'active' : ''}" type="button" data-nv-sort="${k}">${esc(lbl)}</button>`).join('')}
+          </div>
+        ` : ''}
+
+        ${localItems.length && src !== 'local' && !q ? `
+          <div class="phi-nv-local-strip">
+            <div class="phi-dl-sec-head"><h3 class="phi-nv-sec-title">Saved &amp; Imported</h3></div>
+            <div class="phi-nv-local-rail">
+              ${localItems.slice(0, 8).map((nv) => `
+                <button class="phi-nv-local-pill" type="button" data-open-novel="${buildNovelCardPayload({ ...nv, source: 'local' })}">
+                  <span class="phi-nv-local-ico">${PHI_BOOK_SVG}</span>
+                  <span><strong>${esc(nv.title)}</strong><small>${Number(nv.completedCount || nv.chapterCount || 0)} ch</small></span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        ${errMsg ? `<div class="phi-dl-empty">${esc(errMsg)}. Try switching source or reading imported offline novels.</div>` : ''}
+
+        ${items.length ? `
+          <div class="phi-nv-grid">
+            ${items.map((it) => {
+          const badge = it.source === 'local' ? 'LOCAL' : (it.language === 'ja' ? 'JP RAW' : novelSourceLabel(it.source).toUpperCase());
+          const subRight = it.chapterCount ? `${it.chapterCount} ${it.metadataOnly ? 'vol' : 'ch'}` : (it.averageScore ? `★ ${(it.averageScore / 10).toFixed(1)}` : '');
+          return `
+                <button class="phi-nv-card" type="button" data-open-novel="${buildNovelCardPayload(it)}">
+                  <div class="phi-nv-cover-wrap">
+                    <img src="${esc(it.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(it.title)}" loading="lazy" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+                    <span class="phi-nv-badge">${esc(badge)}</span>
+                    ${subRight ? `<span class="phi-nv-subbadge">${esc(subRight)}</span>` : ''}
+                  </div>
+                  <div class="phi-nv-card-title">${esc(it.title)}</div>
+                </button>`;
+        }).join('')}
+          </div>
+        ` : (!errMsg ? `<div class="phi-dl-empty">${src === 'local' ? 'No offline novels yet. Tap <strong>Import EPUB/TXT</strong> above or download chapters from any online novel.' : 'No matching novels found.'}</div>` : '')}
+      </section>
+    `;
+
+    document.getElementById('nvImportInput')?.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      e.target.value = '';
+      if (f) handleNovelFileImport(f);
+    });
+    root.querySelectorAll('[data-nv-src]').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.novelSource = b.dataset.nvSrc;
+        renderNovelsCatalog();
+      });
+    });
+    root.querySelectorAll('[data-nv-sort]').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.novelSort = b.dataset.nvSort;
+        renderNovelsCatalog();
+      });
+    });
+    document.getElementById('nvSearchForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.novelQuery = document.getElementById('nvSearchInput')?.value || '';
+      renderNovelsCatalog();
+    });
+    document.getElementById('nvSearchClear')?.addEventListener('click', () => {
+      state.novelQuery = '';
+      renderNovelsCatalog();
+    });
+    root.querySelectorAll('[data-open-novel]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const meta = JSON.parse(decodeURIComponent(el.dataset.openNovel));
+        safeRun(() => openNovelDetail(meta));
+      });
+    });
+  }
+
+  async function openNovelDetail(meta = {}) {
+    const mySeq = ++state.routeSeq;
+    state.route = 'novel-detail';
+    setNavActive('novels');
+    topbar.classList.remove('reader-hidden');
+    destroyPlayer();
+    root.innerHTML = `<div class="loading-screen"><img class="loading-gif" src="/loading.gif" alt="Loading..."><p>Loading novel details...</p></div>`;
+
+    try {
+      const params = new URLSearchParams();
+      if (meta.id) params.set('id', meta.id);
+      if (meta.source) params.set('source', meta.source);
+      if (meta.title) params.set('title', meta.title);
+      if (meta.anilistId) params.set('anilistId', String(meta.anilistId));
+      const detail = await api(`/api/novel/detail?${params.toString()}`);
+      if (state.route !== 'novel-detail' || state.routeSeq !== mySeq) return;
+      state.novelDetail = detail;
+      renderNovelDetailView(detail);
+      if (meta.resumeChapterId) {
+        const idx = (detail.chapters || []).findIndex((c) => c.id === meta.resumeChapterId);
+        if (idx >= 0) openNovelReader(idx, { resumeScrollRatio: meta.resumeScrollRatio || 0 });
+      }
+    } catch (err) {
+      if (state.route !== 'novel-detail' || state.routeSeq !== mySeq) return;
+      root.innerHTML = `
+        <section class="phi-nv-page">
+          <button class="btn btn-sm" id="nvErrBackBtn" type="button">${PHI_CHEV_L_SVG}<span>Back to Novels</span></button>
+          <div class="phi-dl-empty" style="margin-top:14px">Could not load novel: ${esc(err.message)}</div>
+        </section>`;
+      document.getElementById('nvErrBackBtn')?.addEventListener('click', () => navigate('novels'));
+    }
+  }
+
+  function renderNovelDetailView(d) {
+    if (!d) { navigate('novels'); return; }
+    state.route = 'novel-detail';
+    setNavActive('novels');
+    topbar.classList.remove('reader-hidden');
+    stopNovelTts();
+    document.body.classList.remove('novel-immersive');
+
+    const chapters = d.chapters || [];
+    const matches = d.sourceMatches || [];
+    const limit = state.novelChapterLimit || 120;
+    const shown = chapters.slice(0, limit);
+    const key = `novel:${d.id}`;
+    const saved = isBookmarked(key);
+    const canDownload = chapters.length > 0 && d.source !== 'local' && !d.metadataOnly;
+    const nvCont = (state.library?.continueItems || []).find((c) => c.key === key);
+    const nvResumeIdx = nvCont
+      ? chapters.findIndex((c) => c.id === nvCont.chapterId || String(c.chapter) === String(nvCont.chapter))
+      : -1;
+    const nvResumeCh = nvResumeIdx >= 0 ? chapters[nvResumeIdx] : null;
+    const nvResumePct = nvCont ? Math.min(100, Math.round(Number(nvCont.scrollRatio || 0) * 100)) : 0;
+    const encodedTitle = encodeURIComponent(String(d.title || '').trim());
+    const ranobeUrl = `https://ranobedb.org/series?q=${encodedTitle}`;
+    const webnovelUrl = `https://www.webnovel.com/search?keywords=${encodedTitle}`;
+
+    root.innerHTML = `
+      <section class="phi-nv-page">
+        <div class="phi-nv-det-top">
+          <button class="phi-sync-back" id="nvDetBackBtn" type="button" aria-label="Back to Novels">${PHI_CHEV_L_SVG}</button>
+          <span class="phi-nv-det-src">${esc(novelSourceLabel(d.source))}</span>
+        </div>
+
+        <div class="phi-nv-hero">
+          <img class="phi-nv-hero-cover" src="${esc(d.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(d.title)}" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+          <div class="phi-nv-hero-meta">
+            <h2>${esc(d.title)}</h2>
+            ${d.author ? `<div class="phi-nv-author">${esc(d.author)}</div>` : ''}
+            <div class="phi-nv-tags">
+              ${(d.genres || []).slice(0, 5).map((g) => `<span class="tag-pill">${esc(g)}</span>`).join('')}
+              ${d.status ? `<span class="tag-pill">${esc(d.status)}</span>` : ''}
+            </div>
+            <div class="phi-nv-hero-actions">
+              ${nvResumeCh
+        ? `<button class="btn btn-primary" id="nvContinueReadBtn" type="button">${PHI_BOOK_SVG}<span>Continue Ch. ${esc(nvResumeCh.chapter || String(nvResumeIdx + 1))}${nvResumePct > 2 ? ` · ${nvResumePct}%` : ''}</span></button>
+                   <button class="btn btn-sm" id="nvStartReadBtn" type="button">Ch. 1</button>`
+        : (chapters.length ? `<button class="btn btn-primary" id="nvStartReadBtn" type="button">${PHI_BOOK_SVG}<span>Read Ch. 1</span></button>` : '')}
+              <button class="btn btn-sm ${saved ? 'is-saved' : ''}" id="nvBmBtn" type="button">${saved ? PHI_STAR_SVG : PHI_STAR_OUTLINE_SVG}<span>${saved ? 'Saved' : 'Save'}</span></button>
+              ${canDownload ? `<button class="btn btn-sm" id="nvDlBatchBtn" type="button">${PHI_DL_SVG}<span>Save Next 10</span></button>` : ''}
+            </div>
+          </div>
+        </div>
+
+        ${d.description ? `<p class="phi-nv-desc">${esc(d.description)}</p>` : ''}
+
+        <div class="phi-nv-explore-links" aria-label="Explore this novel on external sites">
+          <div class="phi-dl-sec-head"><h3 class="phi-nv-sec-title">Explore Title</h3></div>
+          <div class="phi-nv-explore-grid">
+            <button class="phi-nv-ext-btn" type="button" data-ext-url="${esc(ranobeUrl)}">
+              <span>RanobeDB</span>
+              <small>Database &amp; official links</small>
+            </button>
+            <button class="phi-nv-ext-btn" type="button" data-ext-url="${esc(webnovelUrl)}">
+              <span>Webnovel</span>
+              <small>Search on Webnovel</small>
+            </button>
+          </div>
+        </div>
+
+        ${matches.length ? `
+          <div class="phi-nv-matches">
+            <div class="phi-dl-sec-head"><h3 class="phi-nv-sec-title">Find Readable Chapters</h3></div>
+            <div class="phi-dl-list">
+              ${matches.map((m) => `
+                <button class="phi-sync-row phi-nv-match-row" type="button" data-open-novel="${buildNovelCardPayload(m)}">
+                  <span class="phi-sync-ico">${PHI_BOOK_SVG}</span>
+                  <span class="phi-sync-meta">
+                    <strong>${esc(m.title)}</strong>
+                    <small>${esc(novelSourceLabel(m.source))} · Open chapters</small>
+                  </span>
+                  <span class="phi-sync-act">Read →</span>
+                </button>`).join('')}
+            </div>
+          </div>
+        ` : (d.metadataOnly ? `
+          <div class="phi-dl-empty">
+            No automatic English web match found on Royal Road or Baka-Tsuki for this licensed/catalog title.
+            You can search <strong>Royal Road</strong>, <strong>Baka-Tsuki</strong>, <strong>Syosetu JP</strong>, or <strong>Import a local EPUB/TXT</strong> from the Novels tab.
+          </div>
+        ` : '')}
+
+        ${chapters.length ? `
+          <div class="phi-dl-sec-head" style="margin-top:8px">
+            <h3 class="phi-nv-sec-title">Chapters (${chapters.length})</h3>
+          </div>
+          <div class="phi-nv-ch-list">
+            ${shown.map((ch, idx) => `
+              <button class="phi-nv-ch-row" type="button" data-nv-ch-idx="${idx}">
+                <span class="phi-nv-ch-num">${esc(ch.chapter || String(idx + 1))}</span>
+                <span class="phi-nv-ch-title">${esc(ch.title || `Chapter ${idx + 1}`)}</span>
+                ${ch.offline ? `<span class="phi-nv-off-dot">Offline</span>` : ''}
+              </button>`).join('')}
+          </div>
+          ${chapters.length > shown.length ? `<button class="btn btn-sm" id="nvMoreChBtn" type="button" style="align-self:center">Load more chapters (${chapters.length - shown.length} left)</button>` : ''}
+        ` : ''}
+      </section>
+    `;
+
+    document.getElementById('nvDetBackBtn')?.addEventListener('click', () => navigate('novels'));
+    document.getElementById('nvContinueReadBtn')?.addEventListener('click', () => {
+      if (nvResumeIdx >= 0) openNovelReader(nvResumeIdx, { resumeScrollRatio: Number(nvCont?.scrollRatio || 0) });
+    });
+    document.getElementById('nvStartReadBtn')?.addEventListener('click', () => openNovelReader(0));
+    root.querySelectorAll('[data-ext-url]').forEach((btn) => {
+      btn.addEventListener('click', () => openExternalBrowserUrl(btn.dataset.extUrl));
+    });
+    document.getElementById('nvMoreChBtn')?.addEventListener('click', () => {
+      state.novelChapterLimit = limit + 150;
+      renderNovelDetailView(d);
+    });
+    document.getElementById('nvBmBtn')?.addEventListener('click', async () => {
+      await toggleBookmarkItem({
+        key,
+        mediaType: 'novel',
+        mangadexId: d.id,
+        anilistId: String(d.anilistId || ''),
+        source: d.source || '',
+        title: d.title,
+        coverUrl: d.coverUrl || '',
+        lastChapter: String(d.chapterCount || chapters.length || ''),
+      });
+      renderNovelDetailView(d);
+    });
+    document.getElementById('nvDlBatchBtn')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.querySelector('span').textContent = 'Saving...';
+      try {
+        const batch = chapters.filter((c) => !c.offline).slice(0, 10);
+        if (!batch.length) {
+          toast('First chapters are already saved offline');
+          btn.disabled = false;
+          btn.querySelector('span').textContent = 'Saved';
+          return;
+        }
+        const res = await api('/api/novel/downloads/enqueue', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            series: {
+              id: d.id, source: d.source, title: d.title, author: d.author || '',
+              coverUrl: d.coverUrl || '', description: d.description || '', language: d.language || 'en',
+            },
+            chapters: batch,
+          }),
+        });
+        toast(`Saved ${res.saved || 0} chapters offline${res.failed ? ` (${res.failed} failed)` : ''}`);
+        openNovelDetail({ id: d.id, source: d.source, title: d.title });
+      } catch (err) {
+        btn.disabled = false;
+        btn.querySelector('span').textContent = 'Save Next 10';
+        toast(`Download failed: ${err.message}`);
+      }
+    });
+    root.querySelectorAll('[data-open-novel]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const meta = JSON.parse(decodeURIComponent(el.dataset.openNovel));
+        safeRun(() => openNovelDetail(meta));
+      });
+    });
+    root.querySelectorAll('[data-nv-ch-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => openNovelReader(Number(btn.dataset.nvChIdx)));
+    });
+  }
+
+  async function openNovelReader(chapterIndex, opts = {}) {
+    const d = state.novelDetail;
+    const chapters = d?.chapters || [];
+    if (!d || !chapters[chapterIndex]) return;
+    const ch = chapters[chapterIndex];
+    const mySeq = ++state.novelReader.loadSeq;
+    stopNovelTts();
+    state.route = 'novel-reader';
+    setNavActive('novels');
+    document.body.classList.add('novel-immersive');
+    topbar.classList.add('reader-hidden');
+    state.novelReader.chapterIndex = chapterIndex;
+    state.novelReader.chapterId = ch.id;
+    state.novelReader.hudVisible = true;
+    state.novelReader.settingsOpen = false;
+
+    root.innerHTML = `<div class="phi-nv-reader theme-${esc(state.novelReader.prefs.theme || 'oled')}"><div class="loading-screen"><img class="loading-gif" src="/loading.gif" alt="Loading..."><p>Loading chapter...</p></div></div>`;
+
+    try {
+      const params = new URLSearchParams({
+        seriesId: d.id || '',
+        chapterId: ch.id || '',
+        source: ch.source || d.source || '',
+        url: ch.url || '',
+        preferOffline: '1',
+      });
+      const data = await api(`/api/novel/chapter?${params.toString()}`);
+      if (state.route !== 'novel-reader' || state.novelReader.loadSeq !== mySeq) return;
+      state.novelReader.title = data.title || ch.title || `Chapter ${chapterIndex + 1}`;
+      state.novelReader.html = data.html || '';
+      const tmp = document.createElement('div');
+      tmp.innerHTML = state.novelReader.html;
+      state.novelReader.plainText = (tmp.innerText || tmp.textContent || '').trim();
+
+      renderNovelReaderView(d, chapters, chapterIndex, opts.resumeScrollRatio || 0);
+      recordProgress({
+        key: `novel:${d.id}`,
+        mediaType: 'novel',
+        mangadexId: d.id,
+        anilistId: String(d.anilistId || ''),
+        source: d.source || '',
+        title: d.title,
+        coverUrl: d.coverUrl || '',
+        chapterCount: chapters.length,
+        lastChapter: String(chapters.length),
+        chapterId: ch.id,
+        chapter: String(ch.chapter || chapterIndex + 1),
+        chapterTitle: state.novelReader.title,
+        progressValue: String(ch.chapter || chapterIndex + 1),
+        progressLabel: `Ch.${ch.chapter || chapterIndex + 1}`,
+        scrollRatio: Number(opts.resumeScrollRatio || 0),
+      });
+    } catch (err) {
+      if (state.route !== 'novel-reader' || state.novelReader.loadSeq !== mySeq) return;
+      root.innerHTML = `
+        <section class="phi-nv-page" style="padding-top:28px">
+          <button class="btn btn-sm" id="nvRdErrBack" type="button">${PHI_CHEV_L_SVG}<span>Back</span></button>
+          <div class="phi-dl-empty" style="margin-top:16px">Failed to load chapter: ${esc(err.message)}</div>
+        </section>`;
+      document.getElementById('nvRdErrBack')?.addEventListener('click', () => renderNovelDetailView(d));
+    }
+  }
+
+  function renderNovelReaderView(d, chapters, idx, resumeRatio = 0) {
+    const nr = state.novelReader;
+    const p = nr.prefs;
+    const hasPrev = idx > 0;
+    const hasNext = idx + 1 < chapters.length;
+    const ch = chapters[idx];
+
+    root.innerHTML = `
+      <div class="phi-nv-reader theme-${esc(p.theme)} font-${esc(p.fontFamily)}" id="nvReaderRoot">
+        <div class="phi-nv-hud-top ${nr.hudVisible ? '' : 'is-hidden'}" id="nvHudTop">
+          <button class="pw-hud-circle" id="nvBackBtn" type="button" aria-label="Back">${PHI_CHEV_L_SVG}</button>
+          <div class="phi-nv-hud-title">
+            <strong>${esc(d.title)}</strong>
+            <small>${esc(nr.title)}</small>
+          </div>
+          <button class="pw-hud-circle" id="nvSettingsBtn" type="button" aria-label="Reading settings" style="font-size:15px">Aa</button>
+        </div>
+
+        <article class="phi-nv-article" id="nvArticle" style="font-size:${p.fontSize}px;line-height:${p.lineHeight};max-width:${p.widthPx}px;text-align:${p.align}">
+          <h1 class="phi-nv-ch-heading">${esc(nr.title)}</h1>
+          <div class="phi-nv-prose">${nr.html}</div>
+          <div class="phi-nv-end-nav">
+            ${hasPrev ? `<button class="btn btn-sm" id="nvEndPrev" type="button">${PHI_CHEV_L_SVG}<span>Previous</span></button>` : '<span></span>'}
+            ${hasNext ? `<button class="btn btn-primary" id="nvEndNext" type="button"><span>Next Chapter</span>${PHI_CHEV_R_SVG}</button>` : `<button class="btn btn-sm" id="nvEndBack" type="button">Back to chapters</button>`}
+          </div>
+        </article>
+
+        <div class="phi-nv-hud-bottom ${nr.hudVisible ? '' : 'is-hidden'}" id="nvHudBottom">
+          <button class="phi-nv-tool" id="nvPrevBtn" type="button" ${hasPrev ? '' : 'disabled'}>${PHI_CHEV_L_SVG}<span>Prev</span></button>
+          <button class="phi-nv-tool" id="nvTtsBtn" type="button">${PHI_PLAY_SVG}<span>Listen</span></button>
+          <button class="phi-nv-tool" id="nvChBtn" type="button">${PHI_LIST_SVG}<span>${idx + 1}/${chapters.length}</span></button>
+          <button class="phi-nv-tool" id="nvNextBtn" type="button" ${hasNext ? '' : 'disabled'}><span>Next</span>${PHI_CHEV_R_SVG}</button>
+        </div>
+
+        <div class="phi-nv-settings-sheet" id="nvSettingsSheet" hidden>
+          <div class="phi-nv-set-row">
+            <span>Text size</span>
+            <div class="phi-nv-set-btns">
+              <button type="button" data-nv-fs="-1">A−</button>
+              <strong id="nvFsVal">${p.fontSize}px</strong>
+              <button type="button" data-nv-fs="1">A+</button>
+            </div>
+          </div>
+          <div class="phi-nv-set-row">
+            <span>Spacing</span>
+            <div class="phi-nv-set-btns">
+              <button type="button" data-nv-lh="-0.1">−</button>
+              <strong id="nvLhVal">${p.lineHeight.toFixed(2)}</strong>
+              <button type="button" data-nv-lh="0.1">+</button>
+            </div>
+          </div>
+          <div class="phi-nv-set-row">
+            <span>Font</span>
+            <div class="phi-nv-set-btns">
+              <button type="button" class="${p.fontFamily === 'serif' ? 'active' : ''}" data-nv-font="serif">Serif</button>
+              <button type="button" class="${p.fontFamily === 'sans' ? 'active' : ''}" data-nv-font="sans">Sans</button>
+            </div>
+          </div>
+          <div class="phi-nv-set-row">
+            <span>Theme</span>
+            <div class="phi-nv-set-btns">
+              <button type="button" class="${p.theme === 'oled' ? 'active' : ''}" data-nv-theme="oled">OLED</button>
+              <button type="button" class="${p.theme === 'dark' ? 'active' : ''}" data-nv-theme="dark">Dark</button>
+              <button type="button" class="${p.theme === 'sepia' ? 'active' : ''}" data-nv-theme="sepia">Sepia</button>
+              <button type="button" class="${p.theme === 'light' ? 'active' : ''}" data-nv-theme="light">Light</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const rootEl = document.getElementById('nvReaderRoot');
+    const article = document.getElementById('nvArticle');
+    const sheet = document.getElementById('nvSettingsSheet');
+
+    const toggleHud = () => {
+      nr.hudVisible = !nr.hudVisible;
+      document.getElementById('nvHudTop')?.classList.toggle('is-hidden', !nr.hudVisible);
+      document.getElementById('nvHudBottom')?.classList.toggle('is-hidden', !nr.hudVisible);
+      if (!nr.hudVisible && sheet) sheet.hidden = true;
+    };
+
+    article?.addEventListener('click', (e) => {
+      if (e.target.closest('button') || e.target.closest('a')) return;
+      if (sheet && !sheet.hidden) { sheet.hidden = true; return; }
+      toggleHud();
+    });
+
+    document.getElementById('nvBackBtn')?.addEventListener('click', () => { flushActiveProgress(false); renderNovelDetailView(d); });
+    document.getElementById('nvChBtn')?.addEventListener('click', () => { flushActiveProgress(false); renderNovelDetailView(d); });
+    document.getElementById('nvEndBack')?.addEventListener('click', () => { flushActiveProgress(false); renderNovelDetailView(d); });
+    document.getElementById('nvPrevBtn')?.addEventListener('click', () => { flushActiveProgress(false); if (hasPrev) openNovelReader(idx - 1); });
+    document.getElementById('nvNextBtn')?.addEventListener('click', () => { flushActiveProgress(false); if (hasNext) openNovelReader(idx + 1); });
+    document.getElementById('nvEndPrev')?.addEventListener('click', () => { flushActiveProgress(false); if (hasPrev) openNovelReader(idx - 1); });
+    document.getElementById('nvEndNext')?.addEventListener('click', () => { flushActiveProgress(false); if (hasNext) openNovelReader(idx + 1); });
+    document.getElementById('nvTtsBtn')?.addEventListener('click', toggleNovelTts);
+    document.getElementById('nvSettingsBtn')?.addEventListener('click', () => {
+      if (sheet) sheet.hidden = !sheet.hidden;
+    });
+
+    sheet?.querySelectorAll('[data-nv-fs]').forEach((b) => b.addEventListener('click', () => {
+      p.fontSize = Math.max(13, Math.min(30, p.fontSize + Number(b.dataset.nvFs)));
+      saveNovelPrefs();
+      if (article) article.style.fontSize = `${p.fontSize}px`;
+      const lbl = document.getElementById('nvFsVal');
+      if (lbl) lbl.textContent = `${p.fontSize}px`;
+    }));
+    sheet?.querySelectorAll('[data-nv-lh]').forEach((b) => b.addEventListener('click', () => {
+      p.lineHeight = Math.max(1.3, Math.min(2.4, Number((p.lineHeight + Number(b.dataset.nvLh)).toFixed(2))));
+      saveNovelPrefs();
+      if (article) article.style.lineHeight = String(p.lineHeight);
+      const lbl = document.getElementById('nvLhVal');
+      if (lbl) lbl.textContent = p.lineHeight.toFixed(2);
+    }));
+    sheet?.querySelectorAll('[data-nv-font]').forEach((b) => b.addEventListener('click', () => {
+      p.fontFamily = b.dataset.nvFont;
+      saveNovelPrefs();
+      rootEl?.classList.remove('font-serif', 'font-sans');
+      rootEl?.classList.add(`font-${p.fontFamily}`);
+      sheet.querySelectorAll('[data-nv-font]').forEach((x) => x.classList.toggle('active', x === b));
+    }));
+    sheet?.querySelectorAll('[data-nv-theme]').forEach((b) => b.addEventListener('click', () => {
+      p.theme = b.dataset.nvTheme;
+      saveNovelPrefs();
+      rootEl?.classList.remove('theme-oled', 'theme-dark', 'theme-sepia', 'theme-light');
+      rootEl?.classList.add(`theme-${p.theme}`);
+      sheet.querySelectorAll('[data-nv-theme]').forEach((x) => x.classList.toggle('active', x === b));
+    }));
+
+    if (resumeRatio > 0.02) {
+      requestAnimationFrame(() => {
+        const maxS = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        window.scrollTo(0, Math.round(maxS * resumeRatio));
+      });
+    } else {
+      window.scrollTo(0, 0);
     }
   }
 
@@ -7298,6 +9117,7 @@
   function openTrackedItem(t, opts = {}) {
     if (!t) return;
     const isAnime = String(t.mediaType || '').toLowerCase() === 'anime';
+    const isNovel = String(t.mediaType || '').toLowerCase() === 'novel';
     const epOrCh = opts.restart ? '1' : String(Math.max(1, Number(t.progress || 1)));
     if (isAnime) {
       safeRun(() => openAnimeWatch({
@@ -7305,6 +9125,14 @@
         anilistId: Number(t.anilistId || 0),
         title: t.title || '',
         episode: epOrCh,
+        coverUrl: t.coverUrl || '',
+      }));
+    } else if (isNovel) {
+      safeRun(() => openNovelDetail({
+        id: t.mangadexId || (t.anilistId ? `al:${t.anilistId}` : ''),
+        anilistId: Number(t.anilistId || 0),
+        source: t.source || '',
+        title: t.title || '',
         coverUrl: t.coverUrl || '',
       }));
     } else if (t.mangadexId) {
@@ -7507,13 +9335,13 @@
         <div class="phi-lib-top-bar">
           <div class="phi-lib-tabs" role="tablist" aria-label="Library filters">
             ${[
-              ['all', `All ${allTracked.length}`],
-              ['active', 'In progress'],
-              ['plan', 'Plan to'],
-              ['completed', 'Completed'],
-              ['on_hold', 'On hold'],
-              ['dropped', 'Dropped'],
-            ].map(([k, lbl]) => `<button class="phi-lib-tab ${activeFilter === k ? 'active' : ''}" data-lib-filter="${k}" type="button" role="tab" aria-selected="${activeFilter === k ? 'true' : 'false'}">${esc(lbl)}</button>`).join('')}
+        ['all', `All ${allTracked.length}`],
+        ['active', 'In progress'],
+        ['plan', 'Plan to'],
+        ['completed', 'Completed'],
+        ['on_hold', 'On hold'],
+        ['dropped', 'Dropped'],
+      ].map(([k, lbl]) => `<button class="phi-lib-tab ${activeFilter === k ? 'active' : ''}" data-lib-filter="${k}" type="button" role="tab" aria-selected="${activeFilter === k ? 'true' : 'false'}">${esc(lbl)}</button>`).join('')}
           </div>
           <button class="phi-lib-sync-pill" id="openSyncViewBtn" type="button" aria-label="Sync and backup" title="Sync &amp; backup">${PHI_SYNC_SVG}<span>Sync</span></button>
         </div>
@@ -7521,26 +9349,26 @@
         ${filteredTracked.length ? `
           <div class="phi-lib-list">
             ${filteredTracked.map((t) => {
-              const isAnime = String(t.mediaType || '').toLowerCase() === 'anime';
-              const unit = isAnime ? 'Ep' : 'Ch';
-              const totalCount = Math.max(0, Number(t.totalCount || 0));
-              const curProg = clampTrackedProgress(t.progress, totalCount);
-              const atMax = totalCount > 0 && curProg >= totalCount;
-              const isCompleted = t.status === 'completed';
-              const isPlan = t.status === 'plan_to_watch' || t.status === 'plan_to_read';
-              const pct = isCompleted
-                ? 100
-                : (totalCount > 0
-                    ? Math.min(100, Math.round((curProg / totalCount) * 100))
-                    : (curProg > 0 ? 6 : 0));
-              const opts = buildLibSelectOptions(t.mediaType);
-              const statusLbl = formatCompactStatusLabel(t.status, t.mediaType);
-              const actionBtnHtml = isCompleted
-                ? `<button class="phi-lib-action-btn" data-card-trk-restart="${esc(t.key)}" type="button">${isAnime ? 'Rewatch' : 'Reread'}</button>`
-                : isPlan
-                  ? `<button class="phi-lib-action-btn" data-card-trk-start="${esc(t.key)}" type="button">Start</button>`
-                  : `<button class="phi-lib-action-btn" data-card-trk-inc="${esc(t.key)}" type="button" ${atMax ? 'disabled' : ''}>${atMax ? 'Max' : `+1 ${unit}`}</button>`;
-              return `
+        const isAnime = String(t.mediaType || '').toLowerCase() === 'anime';
+        const unit = isAnime ? 'Ep' : 'Ch';
+        const totalCount = Math.max(0, Number(t.totalCount || 0));
+        const curProg = clampTrackedProgress(t.progress, totalCount);
+        const atMax = totalCount > 0 && curProg >= totalCount;
+        const isCompleted = t.status === 'completed';
+        const isPlan = t.status === 'plan_to_watch' || t.status === 'plan_to_read';
+        const pct = isCompleted
+          ? 100
+          : (totalCount > 0
+            ? Math.min(100, Math.round((curProg / totalCount) * 100))
+            : (curProg > 0 ? 6 : 0));
+        const opts = buildLibSelectOptions(t.mediaType);
+        const statusLbl = formatCompactStatusLabel(t.status, t.mediaType);
+        const actionBtnHtml = isCompleted
+          ? `<button class="phi-lib-action-btn" data-card-trk-restart="${esc(t.key)}" type="button">${isAnime ? 'Rewatch' : 'Reread'}</button>`
+          : isPlan
+            ? `<button class="phi-lib-action-btn" data-card-trk-start="${esc(t.key)}" type="button">Start</button>`
+            : `<button class="phi-lib-action-btn" data-card-trk-inc="${esc(t.key)}" type="button" ${atMax ? 'disabled' : ''}>${atMax ? 'Max' : `+1 ${unit}`}</button>`;
+        return `
                 <article class="phi-lib-card" data-tracked-key="${esc(t.key)}">
                   <img class="phi-lib-cover" src="${esc(t.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(t.title)}" data-trk-open="${esc(t.key)}" loading="lazy" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
                   <div class="phi-lib-body">
@@ -7568,7 +9396,7 @@
                     </div>
                   </div>
                 </article>`;
-            }).join('')}
+      }).join('')}
           </div>
         ` : `<div class="phi-dl-empty">No titles in this list yet. Watch or read any series, pick a status on its page, or tap <strong>Sync</strong> to import from AniList / MyAnimeList.</div>`}
 
@@ -7578,8 +9406,8 @@
             <button class="phi-lib-link-btn" type="button" id="goDownloadedBtn">Offline →</button>
           </div>
           ${cont.length
-            ? `<div class="grid-catalog phi-lib-uniform-grid">${cont.map((c) => renderMediaCard(c, c.mediaType, { removableList: 'continue', isContinue: true })).join('')}</div>`
-            : `<div class="phi-dl-empty">Start watching an anime or reading a manga/manhwa to populate history.</div>`}
+        ? `<div class="grid-catalog phi-lib-uniform-grid">${cont.map((c) => renderMediaCard(c, c.mediaType, { removableList: 'continue', isContinue: true })).join('')}</div>`
+        : `<div class="phi-dl-empty">Start watching an anime or reading a manga/manhwa to populate history.</div>`}
         </section>
 
         <section class="phi-lib-subsec">
@@ -7588,8 +9416,8 @@
             <span class="phi-lib-count-muted">${marks.length}</span>
           </div>
           ${marks.length
-            ? `<div class="grid-catalog phi-lib-uniform-grid">${marks.map((b) => renderMediaCard(b, b.mediaType, { removableList: 'bookmark' })).join('')}</div>`
-            : `<div class="phi-dl-empty">No bookmarks saved yet.</div>`}
+        ? `<div class="grid-catalog phi-lib-uniform-grid">${marks.map((b) => renderMediaCard(b, b.mediaType, { removableList: 'bookmark' })).join('')}</div>`
+        : `<div class="phi-dl-empty">No bookmarks saved yet.</div>`}
         </section>
       </div>
     `;
@@ -8254,7 +10082,7 @@
       const sys = await api('/api/system/status');
       state.system = sys;
       updateEngineBadge();
-    } catch (_) {}
+    } catch (_) { }
   }
 
   async function openSettingsModal() {
@@ -8362,6 +10190,23 @@
               <option value="true" ${c.dataSaver ? 'selected' : ''}>Data Saver (Faster on Mobile)</option>
             </select>
           </div>
+          ${(window.PsiAndroid && typeof window.PsiAndroid.openNativePlayer === 'function') ? `
+          <div class="field">
+            <label>Anime Player Engine</label>
+            <select id="phiPlayerEngineSelect">
+              <option value="native_1080p" ${getNativePlayerEnginePref() === 'native_1080p' ? 'selected' : ''}>Native ExoPlayer for 1080p (Recommended)</option>
+              <option value="native_all" ${getNativePlayerEnginePref() === 'native_all' ? 'selected' : ''}>Always Native ExoPlayer</option>
+              <option value="webview" ${getNativePlayerEnginePref() === 'webview' ? 'selected' : ''}>Built-in WebView Player</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Native Video Decoder</label>
+            <select id="phiNativeDecoderSelect">
+              <option value="auto" ${getNativeDecoderPref() === 'auto' ? 'selected' : ''}>Auto Safe (skips c2.qti.avc at 1080p)</option>
+              <option value="sw" ${getNativeDecoderPref() === 'sw' ? 'selected' : ''}>Force Software (c2.android.avc)</option>
+              <option value="hw" ${getNativeDecoderPref() === 'hw' ? 'selected' : ''}>Hardware Default</option>
+            </select>
+          </div>` : ''}
         </div>
         <div class="settings-entry-list">
           <button class="settings-entry-card" id="settingsFortiGuardBtn" type="button">
@@ -8383,6 +10228,14 @@
     `;
     document.getElementById('settingsTrackersBtn').addEventListener('click', openTrackersModal);
     document.getElementById('settingsFortiGuardBtn').addEventListener('click', openFortiGuardModal);
+    document.getElementById('phiPlayerEngineSelect')?.addEventListener('change', (e) => {
+      try { localStorage.setItem('phi_player_engine', e.target.value); } catch (_) { }
+      toast('Saved player engine preference');
+    });
+    document.getElementById('phiNativeDecoderSelect')?.addEventListener('change', (e) => {
+      try { localStorage.setItem('phi_native_decoder', e.target.value); } catch (_) { }
+      toast('Saved decoder preference');
+    });
     bindUpdateCardEvents();
 
     const refreshThemePickerCards = () => {
@@ -8484,7 +10337,7 @@
         const t = String(window.PsiAndroid.getNetworkTransport() || '');
         if (t === 'Offline') return true;
         if (t && t !== 'Unknown') return false;
-      } catch (_) {}
+      } catch (_) { }
     }
     return navigator.onLine === false || Boolean(state.isDeviceOffline);
   }
@@ -8515,9 +10368,10 @@
   async function mountOfflineDownloadedMedia(mountId = 'phiOfflineMediaMount') {
     const host = document.getElementById(mountId);
     if (!host) return;
-    const [anRes, cmRes, libRes] = await Promise.allSettled([
+    const [anRes, cmRes, nvRes, libRes] = await Promise.allSettled([
       api('/api/downloads'),
       api('/api/manga-downloads'),
+      api('/api/novel/downloads'),
       api('/api/library'),
     ]);
     if (!document.getElementById(mountId)) return;
@@ -8528,6 +10382,7 @@
       .filter((d) => d && d.status === 'completed');
     const comicSeries = (cmRes.status === 'fulfilled' ? (cmRes.value?.series || []) : [])
       .filter((s) => s && (s.chapters || []).some((c) => c.status === 'completed'));
+    const novelItems = (nvRes.status === 'fulfilled' ? (nvRes.value?.items || []) : []);
     const manhwaSeries = comicSeries.filter((s) => {
       const mt = String(s.mediaType || '').toLowerCase();
       return mt === 'manhwa' || mt === 'manhua' || !mt;
@@ -8549,6 +10404,12 @@
           seenCont.add(c.key);
           offlineContinue.push({ kind: 'anime', cont: c, dl: matchDl });
         }
+      } else if (mt === 'novel') {
+        const matchNv = novelItems.find((n) => `novel:${n.id}` === c.key || (c.mangadexId && n.id === c.mangadexId));
+        if (matchNv && !seenCont.has(c.key)) {
+          seenCont.add(c.key);
+          offlineContinue.push({ kind: 'novel', cont: c, novel: matchNv });
+        }
       } else {
         const matchSer = comicSeries.find((s) =>
           s.seriesKey === c.key || (c.mangadexId && s.mangadexId === c.mangadexId)
@@ -8562,7 +10423,7 @@
       }
     });
 
-    if (!animeItems.length && !manhwaSeries.length && !mangaSeries.length && !offlineContinue.length) {
+    if (!animeItems.length && !manhwaSeries.length && !mangaSeries.length && !novelItems.length && !offlineContinue.length) {
       host.innerHTML = '';
       return;
     }
@@ -8579,9 +10440,9 @@
           </div>
           <div class="phi-rec-rail">
             ${list.map((s, idx) => {
-              const doneCount = (s.chapters || []).filter((c) => c.status === 'completed').length;
-              const cov = s.localCoverUrl || s.coverUrl || '';
-              return `
+        const doneCount = (s.chapters || []).filter((c) => c.status === 'completed').length;
+        const cov = s.localCoverUrl || s.coverUrl || '';
+        return `
                 <article class="phi-rec-card" data-off-${prefix}="${idx}">
                   <div class="phi-rec-poster">
                     <img src="${esc(cov || '/phi-card-placeholder.svg')}" alt="${esc(s.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
@@ -8590,7 +10451,7 @@
                   <div class="phi-rec-card-title">${esc(s.title)}</div>
                 </article>
               `;
-            }).join('')}
+      }).join('')}
           </div>
         </section>
       `;
@@ -8606,17 +10467,19 @@
         </div>
         <div class="phi-rec-rail">
           ${offlineContinue.map((entry, idx) => {
-            const c = entry.cont;
-            const cov = entry.kind === 'anime'
-              ? (entry.dl.coverUrl || c.coverUrl || '')
-              : (entry.series.localCoverUrl || entry.series.coverUrl || c.coverUrl || '');
-            const badge = entry.kind === 'anime'
-              ? `EP ${entry.dl.episode}${Number(c.playbackTime || 0) > 2 ? ` · ${formatClock(c.playbackTime)}` : ''}`
-              : `Ch.${c.chapter || c.progressValue || '1'}`;
-            const pct = entry.kind === 'anime'
-              ? (Number(c.duration || 0) > 0 ? Math.min(100, Math.round((Number(c.playbackTime || 0) / Number(c.duration)) * 100)) : 0)
-              : Math.min(100, Math.round(Number(c.scrollRatio || 0) * 100));
-            return `
+      const c = entry.cont;
+      const cov = entry.kind === 'anime'
+        ? (entry.dl.coverUrl || c.coverUrl || '')
+        : (entry.kind === 'novel'
+          ? (entry.novel.coverUrl || c.coverUrl || '')
+          : (entry.series.localCoverUrl || entry.series.coverUrl || c.coverUrl || ''));
+      const badge = entry.kind === 'anime'
+        ? `EP ${entry.dl.episode}${Number(c.playbackTime || 0) > 2 ? ` · ${formatClock(c.playbackTime)}` : ''}`
+        : `Ch.${c.chapter || c.progressValue || '1'}`;
+      const pct = entry.kind === 'anime'
+        ? (Number(c.duration || 0) > 0 ? Math.min(100, Math.round((Number(c.playbackTime || 0) / Number(c.duration)) * 100)) : 0)
+        : Math.min(100, Math.round(Number(c.scrollRatio || 0) * 100));
+      return `
               <article class="phi-rec-card" data-off-cont="${idx}">
                 <div class="phi-rec-poster">
                   <img src="${esc(cov || '/phi-card-placeholder.svg')}" alt="${esc(c.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
@@ -8626,7 +10489,7 @@
                 <div class="phi-rec-card-title">${esc(c.title)}</div>
               </article>
             `;
-          }).join('')}
+    }).join('')}
         </div>
       </section>
     ` : '';
@@ -8654,6 +10517,28 @@
       </section>
     ` : '';
 
+    const novelRailHtml = novelItems.length ? `
+      <section class="phi-rec-section">
+        <div class="phi-rec-head">
+          <div class="phi-rec-title-wrap">
+            <h3>Offline Light Novels</h3>
+            <small>${novelItems.length} book${novelItems.length === 1 ? '' : 's'} saved locally</small>
+          </div>
+        </div>
+        <div class="phi-rec-rail">
+          ${novelItems.map((nv, idx) => `
+            <article class="phi-rec-card" data-off-novel="${idx}">
+              <div class="phi-rec-poster">
+                <img src="${esc(nv.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(nv.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+                <span class="phi-off-badge">${Number(nv.completedCount || nv.chapterCount || 0)} ch</span>
+              </div>
+              <div class="phi-rec-card-title">${esc(nv.title)}</div>
+            </article>
+          `).join('')}
+        </div>
+      </section>
+    ` : '';
+
     host.innerHTML = `
       <div class="phi-offline-media-head">
         <h2>Downloaded Media</h2>
@@ -8663,6 +10548,7 @@
       ${animeHtml}
       ${renderComicRail('Downloaded Manhwa', manhwaSeries, 'manhwa')}
       ${renderComicRail('Downloaded Manga', mangaSeries, 'manga')}
+      ${novelRailHtml}
     `;
 
     document.getElementById('phiOffManageBtn')?.addEventListener('click', () => navigate('downloaded'));
@@ -8672,9 +10558,33 @@
         if (!entry) return;
         if (entry.kind === 'anime') {
           openOfflineDownload(entry.dl, { resumeTime: Number(entry.cont?.playbackTime || 0) });
+        } else if (entry.kind === 'novel') {
+          openNovelDetail({
+            id: entry.novel.id,
+            source: 'local',
+            title: entry.novel.title,
+            coverUrl: entry.novel.coverUrl || '',
+            resumeChapterId: entry.cont?.chapterId || '',
+            resumeScrollRatio: Number(entry.cont?.scrollRatio || 0),
+          });
         } else {
           openOfflineComicSeries(entry.series, entry.chId || '');
         }
+      });
+    });
+    host.querySelectorAll('[data-off-novel]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const nv = novelItems[Number(el.dataset.offNovel)];
+        if (!nv) return;
+        const cont = contItems.find((c) => c.key === `novel:${nv.id}`);
+        openNovelDetail({
+          id: nv.id,
+          source: 'local',
+          title: nv.title,
+          coverUrl: nv.coverUrl || '',
+          resumeChapterId: cont?.chapterId || '',
+          resumeScrollRatio: Number(cont?.scrollRatio || 0),
+        });
       });
     });
     host.querySelectorAll('[data-off-anime]').forEach((el) => {
@@ -8715,7 +10625,7 @@
     });
     document.getElementById('phiOfflineLibraryBtn')?.addEventListener('click', () => navigate('downloaded'));
     document.getElementById('phiOfflineDiagBtn')?.addEventListener('click', () => openFortiGuardModal());
-    mountOfflineDownloadedMedia('phiOfflineMediaMount').catch(() => {});
+    mountOfflineDownloadedMedia('phiOfflineMediaMount').catch(() => { });
   }
 
   // ---------- Routing & Global Events ----------
@@ -8781,11 +10691,14 @@
       return;
     }
 
+    closeMediaModeArc();
+    closeCollectionMenu();
     state.offlineActiveRoute = '';
     if (route === 'home') safeRun(() => renderHome(Boolean(opts.forceOnlineRetry)));
     else if (route === 'anime') safeRun(() => renderAnimeCatalog());
     else if (route === 'manhwa') safeRun(() => renderMangaCatalog('manhwa'));
     else if (route === 'manga') safeRun(() => renderMangaCatalog('manga'));
+    else if (route === 'novels') safeRun(() => renderNovelsCatalog());
     else if (route === 'schedule') safeRun(() => renderScheduleView(''));
     else if (route === 'downloaded') safeRun(() => renderDownloadedView());
     else if (route === 'library') {
@@ -8804,7 +10717,6 @@
   }
 
   function applyTheme(themeName = state.themeName, themeMode = state.themeMode, fluidAnim = state.fluidAnim) {
-    // Backwards-compatible handling if called with legacy 'yotsuba-light' / 'yotsuba-dark'
     if (themeName === 'yotsuba-light') { themeName = 'yotsuba'; themeMode = 'light'; }
     else if (themeName === 'yotsuba-dark') { themeName = 'yotsuba'; themeMode = 'dark'; }
 
@@ -8830,7 +10742,7 @@
       localStorage.setItem('phi_fluid_anim', anim ? 'true' : 'false');
       localStorage.removeItem('phi_design_style');
       localStorage.setItem('psi_theme', state.theme);
-    } catch (_) {}
+    } catch (_) { }
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
@@ -8853,10 +10765,50 @@
   });
 
   mainNav?.querySelectorAll('.nav-pill').forEach((btn) => {
-    btn.addEventListener('click', () => navigate(btn.dataset.route));
+    btn.addEventListener('click', (e) => {
+      if (btn.dataset.collectionTrigger) {
+        e.stopPropagation();
+        toggleCollectionMenu(btn);
+        return;
+      }
+      navigate(btn.dataset.route);
+    });
   });
   mobileNav?.querySelectorAll('.mb-nav-btn').forEach((btn) => {
-    btn.addEventListener('click', () => navigate(btn.dataset.route));
+    btn.addEventListener('click', (e) => {
+      if (btn.dataset.collectionTrigger) {
+        e.stopPropagation();
+        toggleCollectionMenu(btn);
+        return;
+      }
+      if (btn.dataset.modeTrigger) {
+        e.stopPropagation();
+        toggleMediaModeArc();
+        return;
+      }
+      navigate(btn.dataset.route);
+    });
+  });
+  document.getElementById('collectionMenuBackdrop')?.addEventListener('click', closeCollectionMenu);
+  document.querySelectorAll('[data-collection-go]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.collectionGo;
+      closeCollectionMenu();
+      if (target) navigate(target);
+    });
+  });
+  document.getElementById('mediaModeBackdrop')?.addEventListener('click', closeMediaModeArc);
+  document.getElementById('mediaModeHubBtn')?.addEventListener('click', closeMediaModeArc);
+  document.querySelectorAll('[data-pick-mode]').forEach((el) => {
+    const pick = () => {
+      const mode = el.getAttribute('data-pick-mode');
+      closeMediaModeArc();
+      if (mode) navigate(mode);
+    };
+    el.addEventListener('click', pick);
+    el.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(); }
+    });
   });
   document.getElementById('mobileScheduleBtn')?.addEventListener('click', () => navigate('schedule'));
   document.getElementById('brandBtn').addEventListener('click', () => navigate('home'));
@@ -9071,6 +11023,11 @@
           }
         }, 1600);
       }
+    } else if (state.route === 'novel-reader') {
+      clearTimeout(readerSaveTimer);
+      readerSaveTimer = setTimeout(() => {
+        if (state.route === 'novel-reader') flushActiveProgress(false);
+      }, 1200);
     }
   }, { passive: true });
 
@@ -9093,7 +11050,7 @@
       else if (e.key === 'ArrowRight') video.currentTime += 10;
       else if (e.key === 'ArrowLeft') video.currentTime = Math.max(0, video.currentTime - 10);
       else if (e.key.toLowerCase() === 'n') stepEpisode(1);
-      else if (e.key.toLowerCase() === 'f') video.requestFullscreen?.().catch(() => {});
+      else if (e.key.toLowerCase() === 'f') video.requestFullscreen?.().catch(() => { });
     } else if (state.route === 'reader') {
       if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'j') {
         if (state.reader.mode === 'strip') stepChapter(1);
@@ -9112,6 +11069,10 @@
   });
 
   window.__psiHandleBack = () => {
+    const modeArc = document.getElementById('mediaModeArc');
+    if (modeArc && !modeArc.hidden) { closeMediaModeArc(); return true; }
+    const colMenu = document.getElementById('collectionMenu');
+    if (colMenu && !colMenu.hidden) { closeCollectionMenu(); return true; }
     const anDlDlg = document.getElementById('animeDownloadDialog');
     if (anDlDlg?.open) { anDlDlg.close(); return true; }
     const dlDlg = document.getElementById('mangaDownloadDialog');
@@ -9122,6 +11083,16 @@
     if (rsDlg?.open) { rsDlg.close(); return true; }
     if (settingsDialog?.open) { settingsDialog.close(); return true; }
     if (searchSuggestions && !searchSuggestions.hidden) { hideSuggestions(); return true; }
+    if (state.route === 'novel-reader') {
+      stopNovelTts();
+      document.body.classList.remove('novel-immersive');
+      safeRun(() => renderNovelDetailView(state.novelDetail));
+      return true;
+    }
+    if (state.route === 'novel-detail') {
+      navigate('novels');
+      return true;
+    }
     if (state.route === 'reader') {
       flushActiveProgress(true);
       safeRun(() => renderMangaDetailView({}));
@@ -9152,7 +11123,7 @@
 
   function handleDeviceOfflineDetected() {
     state.isDeviceOffline = true;
-    try { suggestClientCache.clear(); } catch (_) {}
+    try { suggestClientCache.clear(); } catch (_) { }
     state.reader.prefetchedEntry = null;
     if (ONLINE_ONLY_ROUTES.has(state.route)) {
       renderOfflineActivity(state.route, {
@@ -9171,7 +11142,7 @@
     state.isDeviceOffline = false;
     state.netCompatCacheGen = (state.netCompatCacheGen || 0) + 1;
     state.reader.prefetchedEntry = null;
-    fetch('/api/netcompat/cache/invalidate', { method: 'POST' }).catch(() => {});
+    fetch('/api/netcompat/cache/invalidate', { method: 'POST' }).catch(() => { });
     if (state.offlineActiveRoute && ONLINE_ONLY_ROUTES.has(state.offlineActiveRoute)) {
       const target = state.offlineActiveRoute;
       state.offlineActiveRoute = '';
@@ -9179,7 +11150,7 @@
       return;
     }
     if (state.route === 'home' && state.homeData?.offline) {
-      renderHome(true).catch(() => {});
+      renderHome(true).catch(() => { });
     } else if (transport && transport !== 'Offline' && state.route === 'watch' && state.watch.streamData?.noPlayableSources) {
       toast(`Network changed (${transport}) — tap Retry to retest sources`);
     }
@@ -9191,11 +11162,11 @@
     } else if (state.offlineActiveRoute && ONLINE_ONLY_ROUTES.has(state.offlineActiveRoute)) {
       handleDeviceOnlineRestored('');
     } else if (state.route === 'home' && state.homeData?.offline) {
-      renderHome(true).catch(() => {});
+      renderHome(true).catch(() => { });
     }
   };
   window.__psiOnNetworkChanged = (transport) => {
-    try { suggestClientCache.clear(); } catch (_) {}
+    try { suggestClientCache.clear(); } catch (_) { }
     state.netCompatCacheGen = (state.netCompatCacheGen || 0) + 1;
     state.reader.prefetchedEntry = null;
     if (transport === 'Offline') {
@@ -9254,7 +11225,7 @@
       const info = JSON.parse(window.PsiAndroid.getAppVersion() || '{}');
       if (info.versionName) phiUpdate.installedVersion = String(info.versionName);
       if (info.versionCode) phiUpdate.installedCode = Number(info.versionCode) || 1;
-    } catch (_) {}
+    } catch (_) { }
   }
 
   function formatUpdateBytes(bytes) {
@@ -9347,7 +11318,7 @@
     syncUpdateCardUi();
     try {
       localStorage.setItem(PHI_UPDATE_CHECK_KEY, String(Date.now()));
-    } catch (_) {}
+    } catch (_) { }
     try {
       window.PsiAndroid.checkForAppUpdate();
     } catch (e) {
@@ -9445,7 +11416,7 @@
       try {
         const sdk = Number(window.PsiAndroid.getAndroidSdkInt());
         if (sdk > 0) return sdk;
-      } catch (_) {}
+      } catch (_) { }
     }
     return 0;
   }
@@ -9492,7 +11463,7 @@
     document.documentElement.setAttribute('data-perf-mode', eff);
     try {
       localStorage.setItem(PHI_PERF_MODE_KEY, safeMode);
-    } catch (_) {}
+    } catch (_) { }
     return eff;
   }
 
@@ -9512,10 +11483,10 @@
           }).then((st) => {
             state.trackers = st;
             toast(`Connected AniList: ${st.anilist?.username || 'OK'}`);
-          }).catch(() => {});
+          }).catch(() => { });
         }
       }
-      refreshSystemAndLibrary().catch(() => {});
+      refreshSystemAndLibrary().catch(() => { });
       await renderHome();
       if (isPhiAndroidUpdaterAvailable()) {
         syncInstalledVersionFromBridge();

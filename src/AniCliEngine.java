@@ -24,7 +24,9 @@ public final class AniCliEngine {
     private static final Pattern HOISTED_ARRAY_HEAD = Pattern.compile("([a-zA-Z_$][a-zA-Z0-9_$]*)\\[(\\d+)\\]\\s*=\\s*\\{");
     private static final Pattern HOISTED_STRING_ASSIGN = Pattern.compile("(?:^|[;,(])([a-zA-Z_$][a-zA-Z0-9_$]*)\\s*=\\s*(\"https?://[^\"]+\"|'https?://[^']+')");
     private static final Pattern HLS_MAP_URI = Pattern.compile("^#EXT-X-MAP:.*URI=\"([^\"]+)\"");
-    private static final Pattern STREAM_INF_RES = Pattern.compile("RESOLUTION=\\d+x(\\d+)");
+    private static final Pattern STREAM_INF_RES = Pattern.compile("RESOLUTION\\s*=\\s*(\\d+)x(\\d+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern STREAM_INF_NAME = Pattern.compile("NAME\\s*=\\s*\"?(\\d{3,4})p?\"?", Pattern.CASE_INSENSITIVE);
+    private static final Pattern STREAM_INF_BW = Pattern.compile("BANDWIDTH\\s*=\\s*(\\d+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern EXT_X_MEDIA_URI = Pattern.compile("^#EXT-X-MEDIA:.*TYPE=AUDIO.*URI=\"([^\"]+)\"");
     private static final Pattern EP_COUNTS_OBJ = Pattern.compile("episode_counts:(\\{[^}]*\\})");
     private static final Map<String, Integer> VERIFIED_HOST_SCORE = new ConcurrentHashMap<>();
@@ -439,12 +441,12 @@ public final class AniCliEngine {
             if (epHasDub) {
                 wanted = List.of("dub");
             } else {
-                wanted = List.of("ssub", "sub");
+                wanted = List.of("ssub", "sub", "hsub");
                 resolvedMode = "sub";
                 dubFallback = true;
             }
         } else {
-            wanted = List.of("ssub", "sub");
+            wanted = List.of("ssub", "sub", "hsub");
         }
 
         List<Map<String, Object>> subtitleTracks = new ArrayList<>();
@@ -454,50 +456,46 @@ public final class AniCliEngine {
         List<Candidate> allCandidates = new ArrayList<>();
 
         for (String want : wanted) {
-            Map<String, Object> chosenTrack = null;
             for (Object tObj : tracks) {
-                Map<String, Object> tm = Json.asMap(tObj);
-                if (want.equals(Json.str(tm, "track"))) {
-                    chosenTrack = tm;
-                    break;
-                }
-            }
-            if (chosenTrack == null) continue;
+                Map<String, Object> chosenTrack = Json.asMap(tObj);
+                if (!want.equals(Json.str(chosenTrack, "track"))) continue;
 
-            for (Object pObj : Json.asList(chosenTrack.get("providers"))) {
-                Map<String, Object> prov = Json.asMap(pObj);
-                String providerName = Json.str(prov, "provider");
-                List<Object> servers = Json.asList(prov.get("servers"));
-                String provReferer = "";
-                String provOrigin = "";
-                if (!servers.isEmpty()) {
-                    Map<String, Object> firstHeaders = Json.asMap(Json.asMap(servers.get(0)).get("headers"));
-                    provReferer = Json.str(firstHeaders, "Referer");
-                    provOrigin = Json.str(firstHeaders, "Origin");
-                    if (provOrigin.isEmpty() && !provReferer.isEmpty()) {
-                        provOrigin = provReferer.replaceAll("^(https?://[^/]+).*", "$1");
+                for (Object pObj : Json.asList(chosenTrack.get("providers"))) {
+                    Map<String, Object> prov = Json.asMap(pObj);
+                    String providerName = Json.str(prov, "provider");
+                    List<Object> servers = Json.asList(prov.get("servers"));
+                    String provReferer = "";
+                    String provOrigin = "";
+                    if (!servers.isEmpty()) {
+                        Map<String, Object> firstHeaders = Json.asMap(Json.asMap(servers.get(0)).get("headers"));
+                        provReferer = Json.str(firstHeaders, "Referer");
+                        provOrigin = Json.str(firstHeaders, "Origin");
+                        if (provOrigin.isEmpty() && !provReferer.isEmpty()) {
+                            provOrigin = provReferer.replaceAll("^(https?://[^/]+).*", "$1");
+                        }
                     }
-                }
-                collectSubtitles(prov.get("subtitles"), hoistedArrays, provReferer, provOrigin, subtitleTracks, seenSubs);
+                    collectSubtitles(prov.get("subtitles"), hoistedArrays, provReferer, provOrigin, subtitleTracks, seenSubs);
 
-                for (Object sObj : servers) {
-                    Map<String, Object> srv = Json.asMap(sObj);
-                    String serverName = Json.str(srv, "server");
-                    Map<String, Object> headers = Json.asMap(srv.get("headers"));
-                    String referer = Json.str(headers, "Referer");
-                    String origin = Json.str(headers, "Origin");
-                    if (origin.isEmpty() && !referer.isEmpty()) {
-                        origin = referer.replaceAll("^(https?://[^/]+).*", "$1");
-                    }
+                    for (Object sObj : servers) {
+                        Map<String, Object> srv = Json.asMap(sObj);
+                        String serverName = Json.str(srv, "server");
+                        Map<String, Object> headers = Json.asMap(srv.get("headers"));
+                        String referer = Json.str(headers, "Referer");
+                        String origin = Json.str(headers, "Origin");
+                        if (origin.isEmpty() && !referer.isEmpty()) {
+                            origin = referer.replaceAll("^(https?://[^/]+).*", "$1");
+                        }
 
-                    for (Object stObj : Json.asList(srv.get("streams"))) {
-                        Map<String, Object> stream = Json.asMap(stObj);
-                        String rawUrl = Json.str(stream, "url");
-                        if (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://")) continue;
-                        if (!seenStreamUrls.add(rawUrl)) continue;
-                        String format = Json.str(stream, "format");
-                        String rawQ = Json.str(stream, "quality");
-                        allCandidates.add(new Candidate(want, providerName, serverName, rawUrl, format, rawQ, referer, origin));
+                        for (Object stObj : Json.asList(srv.get("streams"))) {
+                            Map<String, Object> stream = Json.asMap(stObj);
+                            String rawUrl = Json.str(stream, "url");
+                            if (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://")) continue;
+                            String dedupeKey = want + "|" + providerName + "|" + serverName + "|" + rawUrl;
+                            if (!seenStreamUrls.add(dedupeKey)) continue;
+                            String format = Json.str(stream, "format");
+                            String rawQ = Json.str(stream, "quality");
+                            allCandidates.add(new Candidate(want, providerName, serverName, rawUrl, format, rawQ, referer, origin));
+                        }
                     }
                 }
             }
@@ -533,8 +531,21 @@ public final class AniCliEngine {
             double rankB = sb - (rb * 280.0) - ("ssub".equals(b.track()) ? 120.0 : 0.0);
             return Double.compare(rankA, rankB);
         });
-        if (toProbe.size() > 14) {
-            toProbe = toProbe.subList(0, 14);
+        // Ensure every distinct (track, provider, server) gets represented before filling remaining probe slots
+        if (toProbe.size() > 32) {
+            List<Candidate> prioritized = new ArrayList<>();
+            List<Candidate> overflow = new ArrayList<>();
+            Set<String> seenGrp = new HashSet<>();
+            for (Candidate c : toProbe) {
+                String gKey = c.track() + "|" + c.provider() + "|" + c.server();
+                if (seenGrp.add(gKey)) prioritized.add(c);
+                else overflow.add(c);
+            }
+            for (Candidate c : overflow) {
+                if (prioritized.size() >= 32) break;
+                prioritized.add(c);
+            }
+            toProbe = prioritized;
         }
 
         // Prioritize Full English > English (Signs/Forced/Songs) > upstream default (if no English) > alphabetical
@@ -574,11 +585,11 @@ public final class AniCliEngine {
             submitted++;
         }
 
-        // Probe child playlist + first segment in parallel; wait until at least one verified mirror responds, then short 420ms grace
+        // Probe child playlist + first segment in parallel; wait until at least one verified mirror responds, then 1250ms grace so multi-res/sub servers arrive
         List<Map<String, Object>> allStreams = new ArrayList<>();
         long startMs = System.currentTimeMillis();
-        long noVerifiedDeadline = startMs + 3600L;
-        long maxDeadline = startMs + 3900L;
+        long noVerifiedDeadline = startMs + 4200L;
+        long maxDeadline = startMs + 5200L;
         long graceDeadline = Long.MAX_VALUE;
         boolean haveVerified = false;
         for (int i = 0; i < submitted; i++) {
@@ -597,7 +608,7 @@ public final class AniCliEngine {
                         for (Map<String, Object> item : res) {
                             if (Json.boolVal(item.get("verifiedPlayable"), false)) {
                                 haveVerified = true;
-                                graceDeadline = System.currentTimeMillis() + 420L;
+                                graceDeadline = System.currentTimeMillis() + 1250L;
                                 break;
                             }
                         }
@@ -716,11 +727,17 @@ public final class AniCliEngine {
         score += rel * 30.0;
         // Latency (up to 30 pts; 100ms -> ~29, 1000ms -> ~22, 3000ms -> ~7)
         score += Math.max(0.0, 30.0 - (lat / 130.0));
-        // Resolution & adaptive playlist preference (up to 25 pts)
-        if (h >= 1080) score += isAuto ? 25.0 : 22.0;
-        else if (h >= 720) score += isAuto ? 21.0 : 18.0;
-        else if (h >= 480) score += 10.0;
-        else score += 5.0;
+        // Resolution preference: prefer explicit fixed resolutions (especially 720p) over auto adaptive playlists
+        if (isAuto) {
+            if (h >= 720) score += 14.0;
+            else score += 10.0;
+        } else {
+            if (h == 720 || (h >= 700 && h < 900)) score += 25.0;
+            else if (h >= 1080) score += 22.0;
+            else if (h >= 480) score += 19.0;
+            else if (h >= 360) score += 14.0;
+            else score += 10.0;
+        }
         // Mode / subtitle suitability (up to 15 pts)
         if (isDub) {
             if (hasEng) score += 15.0;
@@ -835,46 +852,112 @@ public final class AniCliEngine {
                 String masterProxyUrl = "/api/proxy/m3u8?t=" + masterTok;
 
                 String audioUrl = "";
+                String fallbackAudioUrl = "";
                 boolean hasEnglishAudio = false;
+                boolean wantDubAudio = "dub".equalsIgnoreCase(resolvedMode);
+                List<String> audioMediaLines = new ArrayList<>();
                 String[] lines = playlist.replace("\r\n", "\n").split("\n");
+                java.net.URI masterBase = java.net.URI.create(rawUrl);
                 for (String l : lines) {
                     String lt = l.trim();
-                    if (lt.startsWith("#EXT-X-MEDIA:") && lt.contains("TYPE=AUDIO")
-                            && (lt.toLowerCase(Locale.ROOT).contains("eng") || lt.toLowerCase(Locale.ROOT).contains("english"))) {
-                        hasEnglishAudio = true;
-                    }
-                    Matcher am = EXT_X_MEDIA_URI.matcher(lt);
-                    if (am.find() && audioUrl.isEmpty()) {
-                        audioUrl = HttpSupport.resolveAbsoluteUrl(java.net.URI.create(rawUrl), am.group(1));
+                    if (lt.startsWith("#EXT-X-MEDIA:") && lt.contains("TYPE=AUDIO")) {
+                        String lowLt = lt.toLowerCase(Locale.ROOT);
+                        if (lowLt.contains("eng") || lowLt.contains("english")) {
+                            hasEnglishAudio = true;
+                        }
+                        Matcher am = EXT_X_MEDIA_URI.matcher(lt);
+                        if (am.find()) {
+                            String absAudio = HttpSupport.resolveAbsoluteUrl(masterBase, am.group(1));
+                            String rewrittenLine = lt.replace("URI=\"" + am.group(1) + "\"", "URI=\"" + absAudio + "\"");
+                            audioMediaLines.add(rewrittenLine);
+                            if (fallbackAudioUrl.isEmpty()) fallbackAudioUrl = absAudio;
+                            boolean isEng = lowLt.contains("eng") || lowLt.contains("english");
+                            boolean isJpn = lowLt.contains("jpn") || lowLt.contains("japanese");
+                            boolean isDef = lowLt.contains("default=yes");
+                            if (wantDubAudio && isEng && audioUrl.isEmpty()) {
+                                audioUrl = absAudio;
+                            } else if (!wantDubAudio && (isJpn || (isDef && !isEng)) && audioUrl.isEmpty()) {
+                                audioUrl = absAudio;
+                            }
+                        }
                     }
                 }
+                if (audioUrl.isEmpty()) audioUrl = fallbackAudioUrl;
 
                 List<Map<String, Object>> variants = new ArrayList<>();
                 String verifyUrl = "";
                 int verifyHeight = -1;
-                for (int i = 0; i < lines.length - 1; i++) {
+                Set<String> seenVarUrls = new HashSet<>();
+                int varIdx = 0;
+                for (int i = 0; i < lines.length; i++) {
                     String line = lines[i].trim();
                     if (line.startsWith("#EXT-X-STREAM-INF:")) {
-                        String next = lines[i + 1].trim();
-                        if (next.isEmpty() || next.startsWith("#")) continue;
-                        String absVar = HttpSupport.resolveAbsoluteUrl(java.net.URI.create(rawUrl), next);
+                        String next = "";
+                        int j = i + 1;
+                        while (j < lines.length) {
+                            String cand = lines[j].trim();
+                            if (cand.startsWith("#EXT-X-STREAM-INF:")) break;
+                            if (!cand.isEmpty() && !cand.startsWith("#")) {
+                                next = cand;
+                                break;
+                            }
+                            j++;
+                        }
+                        if (next.isEmpty()) continue;
+                        i = j;
+                        String absVar = HttpSupport.resolveAbsoluteUrl(masterBase, next);
+                        if (!seenVarUrls.add(absVar)) continue;
                         int h = 0;
                         Matcher rm = STREAM_INF_RES.matcher(line);
                         if (rm.find()) {
-                            h = Integer.parseInt(rm.group(1));
+                            int rw = Integer.parseInt(rm.group(1));
+                            int rh = Integer.parseInt(rm.group(2));
+                            h = normalizeVideoHeight(rw, rh);
+                        } else {
+                            Matcher nm = STREAM_INF_NAME.matcher(line);
+                            if (nm.find()) {
+                                h = normalizeVideoHeight(0, Integer.parseInt(nm.group(1)));
+                            } else {
+                                Matcher bm = STREAM_INF_BW.matcher(line);
+                                if (bm.find()) {
+                                    long bw = Long.parseLong(bm.group(1));
+                                    if (bw >= 3_000_000L) h = 1080;
+                                    else if (bw >= 1_400_000L) h = 720;
+                                    else if (bw >= 700_000L) h = 480;
+                                    else if (bw >= 350_000L) h = 360;
+                                }
+                            }
                         }
-                        if (verifyUrl.isEmpty() || (h <= 1080 && h > verifyHeight)) {
+                        // Prefer probing 720p (or highest <= 720p) so slower 1080p probes do not drop valid 720p/480p mirrors
+                        if (verifyUrl.isEmpty()
+                                || (h > 0 && h <= 720 && (verifyHeight > 720 || h > verifyHeight))
+                                || (verifyHeight < 0 && h > 0)) {
                             verifyUrl = absVar;
                             verifyHeight = h;
                         }
-                        String qLabel = h > 0 ? (h + "p") : "default";
-                        String tok = HttpSupport.registerProxyTarget(absVar, referer, origin, true, false);
+                        String qLabel = h > 0 ? (h + "p") : "Standard";
+                        String playTargetUrl = absVar;
+                        // Keep separate #EXT-X-MEDIA audio tracks attached so fixed qualities never go mute
+                        if (!audioMediaLines.isEmpty()) {
+                            StringBuilder synth = new StringBuilder();
+                            synth.append("#EXTM3U\n#EXT-X-VERSION:4\n");
+                            for (String al : audioMediaLines) {
+                                synth.append(al).append('\n');
+                            }
+                            synth.append(line).append('\n');
+                            synth.append(absVar).append('\n');
+                            playTargetUrl = rawUrl + "#phi_v=" + (h > 0 ? h : varIdx) + "_" + varIdx;
+                            HttpSupport.cachePinnedPlaylist(playTargetUrl, referer, origin, synth.toString());
+                        }
+                        varIdx++;
+                        String tok = HttpSupport.registerProxyTarget(playTargetUrl, referer, origin, true, false);
                         Map<String, Object> entry = buildStreamEntry(
                             provider, server, qLabel, h, "hls",
                             "/api/proxy/m3u8?t=" + tok, absVar, referer, origin, audioUrl
                         );
                         entry.put("hasEnglishAudio", hasEnglishAudio);
                         entry.put("isSoftSub", isSoftSub);
+                        entry.put("isAuto", false);
                         variants.add(entry);
                     }
                 }
@@ -924,9 +1007,13 @@ public final class AniCliEngine {
                 }
 
                 if (variants.isEmpty()) {
-                    Map<String, Object> entry = buildStreamEntry(provider, server, "auto", 720, "hls", masterProxyUrl, rawUrl, referer, origin, audioUrl);
+                    int parsedH = parseHeight(rawQuality);
+                    String qLabel = parsedH > 0 ? (parsedH + "p") : "Standard";
+                    int hVal = parsedH > 0 ? parsedH : 0;
+                    Map<String, Object> entry = buildStreamEntry(provider, server, qLabel, hVal, "hls", masterProxyUrl, rawUrl, referer, origin, audioUrl);
                     entry.put("hasEnglishAudio", hasEnglishAudio);
                     entry.put("isSoftSub", isSoftSub);
+                    entry.put("isAuto", false);
                     entry.put("latencyMs", totalMs);
                     entry.put("verifiedPlayable", verifiedPlayable);
                     entry.put("verifiedFailed", verifiedFailed);
@@ -934,16 +1021,6 @@ public final class AniCliEngine {
                     if (!failReason.isEmpty()) entry.put("failReason", failReason);
                     out.add(entry);
                 } else {
-                    int topH = variants.stream().mapToInt(v -> Json.numInt(v.get("resolutionHeight"), 0)).max().orElse(1080);
-                    Map<String, Object> autoEntry = buildStreamEntry(provider, server, "auto (" + topH + "p)", topH + 1, "hls", masterProxyUrl, rawUrl, referer, origin, audioUrl);
-                    autoEntry.put("hasEnglishAudio", hasEnglishAudio);
-                    autoEntry.put("isSoftSub", isSoftSub);
-                    autoEntry.put("latencyMs", totalMs);
-                    autoEntry.put("verifiedPlayable", verifiedPlayable);
-                    autoEntry.put("verifiedFailed", verifiedFailed);
-                    if (!failCat.isEmpty()) autoEntry.put("failCategory", failCat);
-                    if (!failReason.isEmpty()) autoEntry.put("failReason", failReason);
-                    out.add(autoEntry);
                     for (Map<String, Object> v : variants) {
                         v.put("latencyMs", totalMs);
                         v.put("verifiedPlayable", verifiedPlayable);
@@ -952,6 +1029,18 @@ public final class AniCliEngine {
                         if (!failReason.isEmpty()) v.put("failReason", failReason);
                     }
                     out.addAll(variants);
+                    int topH = variants.stream().mapToInt(v -> Json.numInt(v.get("resolutionHeight"), 0)).max().orElse(0);
+                    String autoLabel = topH > 0 ? ("auto (" + topH + "p)") : "auto";
+                    Map<String, Object> autoEntry = buildStreamEntry(provider, server, autoLabel, topH, "hls", masterProxyUrl, rawUrl, referer, origin, audioUrl);
+                    autoEntry.put("hasEnglishAudio", hasEnglishAudio);
+                    autoEntry.put("isSoftSub", isSoftSub);
+                    autoEntry.put("isAuto", true);
+                    autoEntry.put("latencyMs", totalMs);
+                    autoEntry.put("verifiedPlayable", verifiedPlayable);
+                    autoEntry.put("verifiedFailed", verifiedFailed);
+                    if (!failCat.isEmpty()) autoEntry.put("failCategory", failCat);
+                    if (!failReason.isEmpty()) autoEntry.put("failReason", failReason);
+                    out.add(autoEntry);
                 }
             } catch (Exception outerEx) {
                 int totalMs = (int) Math.max(1L, System.currentTimeMillis() - t0);
@@ -972,10 +1061,11 @@ public final class AniCliEngine {
                 if (nc != null) nc.recordSourceSuccess(scopeKey, host, totalMs);
                 VERIFIED_HOST_SCORE.compute(host, (k, prev) -> prev == null ? totalMs : Math.min(2000, (prev + totalMs) / 2));
                 int h = parseHeight(rawQuality);
-                String qLabel = rawQuality.isEmpty() ? "default" : rawQuality;
+                String qLabel = rawQuality.isEmpty() ? "Standard" : rawQuality;
                 String tok = HttpSupport.registerProxyTarget(rawUrl, referer, origin, false, false);
                 Map<String, Object> entry = buildStreamEntry(provider, server, qLabel, h, "mp4", "/api/proxy/asset?t=" + tok, rawUrl, referer, origin, "");
                 entry.put("isSoftSub", isSoftSub);
+                entry.put("isAuto", false);
                 entry.put("latencyMs", totalMs);
                 entry.put("verifiedPlayable", true);
                 entry.put("verifiedFailed", false);
@@ -1052,13 +1142,45 @@ public final class AniCliEngine {
         return m;
     }
 
+    private static int normalizeVideoHeight(int w, int h) {
+        if (h >= 1000 || w >= 1800) return 1080;
+        if (h >= 680 || w >= 1150) return 720;
+        if (h >= 440 || w >= 760) return 480;
+        if (h >= 320 || w >= 560) return 360;
+        if (h >= 200) return 240;
+        return h > 0 ? h : 0;
+    }
+
+    private static boolean isAutoStreamLabel(Map<String, Object> s) {
+        if (s != null && s.containsKey("isAuto")) {
+            return Json.boolVal(s.get("isAuto"), false);
+        }
+        String sq = Json.str(s, "quality").toLowerCase(Locale.ROOT).trim();
+        return sq.startsWith("auto") || sq.equals("best");
+    }
+
     private static Map<String, Object> selectPreferredQuality(List<Map<String, Object>> streams, String q) {
-        if (q == null || q.isBlank() || "best".equalsIgnoreCase(q)) return streams.get(0);
+        if (streams == null || streams.isEmpty()) return null;
         if ("worst".equalsIgnoreCase(q)) return streams.get(streams.size() - 1);
-        String needle = q.toLowerCase(Locale.ROOT).replace("p", "");
+        if (q != null && !q.trim().isEmpty() && !"best".equalsIgnoreCase(q)) {
+            String needle = q.toLowerCase(Locale.ROOT).replace("p", "").trim();
+            for (Map<String, Object> s : streams) {
+                if (!isAutoStreamLabel(s) && Json.str(s, "quality").toLowerCase(Locale.ROOT).contains(needle)) return s;
+            }
+            for (Map<String, Object> s : streams) {
+                if (Json.str(s, "quality").toLowerCase(Locale.ROOT).contains(needle)) return s;
+            }
+        }
+        // Default: prefer explicit fixed resolution (720p -> 480p -> 1080p -> any non-auto) before adaptive auto
+        for (String target : new String[] { "720", "480", "1080" }) {
+            for (Map<String, Object> s : streams) {
+                if (!isAutoStreamLabel(s) && Json.str(s, "quality").toLowerCase(Locale.ROOT).contains(target)) {
+                    return s;
+                }
+            }
+        }
         for (Map<String, Object> s : streams) {
-            String sq = Json.str(s, "quality").toLowerCase(Locale.ROOT);
-            if (sq.contains(needle)) return s;
+            if (!isAutoStreamLabel(s)) return s;
         }
         return streams.get(0);
     }

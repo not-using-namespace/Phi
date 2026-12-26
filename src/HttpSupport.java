@@ -140,6 +140,7 @@ public final class HttpSupport {
             if (origin != null && !origin.isBlank()) conn.setRequestProperty("Origin", origin);
             if (range != null && !range.isBlank()) conn.setRequestProperty("Range", range);
             conn.setRequestProperty("Accept-Encoding", "identity");
+            conn.setRequestProperty("Connection", "keep-alive");
 
             if ("GET".equals(method)) {
                 int code = conn.getResponseCode();
@@ -175,6 +176,123 @@ public final class HttpSupport {
         NetworkCompatManager nc = networkCompat;
         if (nc != null && nc.isDiagnosticsEnabled()) {
             nc.recordRuntimeEvent(hostOf(url), category, httpCode, message);
+        }
+    }
+
+    static {
+        try {
+            System.setProperty("http.keepAlive", "true");
+            System.setProperty("http.maxConnections", "48");
+        } catch (Throwable ignored) {}
+    }
+
+    public static byte[] httpGetBytesVerified(String url, String ua, String referer, String origin, Duration timeout)
+            throws IOException {
+        HttpURLConnection conn = null;
+        boolean err = false;
+        try {
+            conn = openFollowingRedirects(url, "GET", ua, referer, origin, null, timeout);
+            int status = conn.getResponseCode();
+            if (status >= 400) {
+                err = true;
+                throw new IOException("HTTP " + status + " from " + NetworkCompatManager.sanitizeUrlForLog(url));
+            }
+            long expectedLen = conn.getContentLengthLong();
+            String ct = conn.getContentType() == null ? "" : conn.getContentType().toLowerCase(Locale.ROOT);
+            if (ct.contains("text/html") || ct.contains("application/xhtml")) {
+                err = true;
+                throw new IOException("Unexpected HTML response instead of media from " + hostOf(url));
+            }
+            try (InputStream stream = conn.getInputStream()) {
+                int hint = (expectedLen > 0 && expectedLen <= 16L * 1024L * 1024L) ? (int) expectedLen : 65536;
+                byte[] data = stream != null ? readAll(stream, hint) : new byte[0];
+                if (expectedLen > 0 && data.length != expectedLen) {
+                    err = true;
+                    throw new IOException("Truncated media segment: got " + data.length + " of " + expectedLen + " bytes");
+                }
+                if (data.length == 0) {
+                    err = true;
+                    throw new IOException("Empty media segment from " + hostOf(url));
+                }
+                return data;
+            }
+        } catch (IOException e) {
+            err = true;
+            throw e;
+        } finally {
+            if (err && conn != null) conn.disconnect();
+        }
+    }
+
+    public static long[] probeRangeSupport(String url, String ua, String referer, String origin, Duration timeout) {
+        HttpURLConnection conn = null;
+        try {
+            conn = openFollowingRedirects(url, "GET", ua, referer, origin, "bytes=0-0", timeout);
+            int status = conn.getResponseCode();
+            if (status == 206) {
+                String cr = conn.getHeaderField("Content-Range");
+                if (cr != null) {
+                    int slash = cr.lastIndexOf('/');
+                    if (slash >= 0) {
+                        String totalStr = cr.substring(slash + 1).trim();
+                        if (!totalStr.equals("*")) {
+                            return new long[] { 1L, Long.parseLong(totalStr) };
+                        }
+                    }
+                }
+            }
+            long cl = conn.getContentLengthLong();
+            return new long[] { 0L, cl > 0 ? cl : -1L };
+        } catch (Exception ignored) {
+            return new long[] { 0L, -1L };
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    public static long httpGetRangeToFile(
+            String url, String ua, String referer, String origin,
+            long start, long end, java.io.RandomAccessFile raf,
+            Duration timeout, java.util.concurrent.atomic.AtomicLong progressCounter
+    ) throws IOException {
+        HttpURLConnection conn = null;
+        boolean err = false;
+        try {
+            String range = (start >= 0 && end >= start) ? ("bytes=" + start + "-" + end) : null;
+            conn = openFollowingRedirects(url, "GET", ua, referer, origin, range, timeout);
+            int status = conn.getResponseCode();
+            if (status >= 400) {
+                err = true;
+                throw new IOException("HTTP " + status + " from " + NetworkCompatManager.sanitizeUrlForLog(url));
+            }
+            if (range != null && status != 206) {
+                err = true;
+                throw new IOException("Server did not honor byte range (HTTP " + status + ")");
+            }
+            long expected = (end >= start && start >= 0) ? (end - start + 1L) : conn.getContentLengthLong();
+            long written = 0L;
+            byte[] buf = new byte[65536];
+            try (InputStream in = conn.getInputStream()) {
+                int n;
+                while ((n = in.read(buf)) != -1) {
+                    synchronized (raf) {
+                        raf.seek(Math.max(0L, start) + written);
+                        raf.write(buf, 0, n);
+                    }
+                    written += n;
+                    if (progressCounter != null) progressCounter.addAndGet(n);
+                }
+            }
+            if (expected > 0 && written != expected) {
+                err = true;
+                throw new IOException("Truncated range: got " + written + " of " + expected + " bytes");
+            }
+            return written;
+        } catch (IOException e) {
+            err = true;
+            throw e;
+        } finally {
+            if (err && conn != null) conn.disconnect();
         }
     }
 
@@ -503,6 +621,12 @@ public final class HttpSupport {
             PLAYLIST_CACHE.entrySet().removeIf(e -> now > e.getValue().expiresAt());
         }
         PLAYLIST_CACHE.put(key, new CachedPlaylist(raw, System.currentTimeMillis() + 45_000L));
+    }
+
+    public static void cachePinnedPlaylist(String url, String referer, String origin, String raw) {
+        if (url == null || url.isBlank() || raw == null || raw.isBlank()) return;
+        String key = url + "|" + safe(referer) + "|" + safe(origin);
+        PLAYLIST_CACHE.put(key, new CachedPlaylist(raw, System.currentTimeMillis() + 3L * 3600_000L));
     }
 
     public static void markHostUnhealthy(String urlOrHost) {
@@ -923,13 +1047,13 @@ public final class HttpSupport {
     }
 
     public static byte[] readAll(InputStream in) throws IOException {
-        return readAll(in, 16384);
+        return readAll(in, 65536);
     }
 
     public static byte[] readAll(InputStream in, int sizeHint) throws IOException {
-        int init = sizeHint > 0 && sizeHint <= 16 * 1024 * 1024 ? sizeHint : 16384;
+        int init = sizeHint > 0 && sizeHint <= 16 * 1024 * 1024 ? sizeHint : 65536;
         ByteArrayOutputStream out = new ByteArrayOutputStream(init);
-        byte[] buf = new byte[16384];
+        byte[] buf = new byte[65536];
         int n;
         while ((n = in.read(buf)) != -1) {
             out.write(buf, 0, n);

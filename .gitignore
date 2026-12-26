@@ -2,6 +2,7 @@
 out/
 dist/
 android/build/
+android/libs/
 
 # Unreferenced duplicate design exports
 icon/
