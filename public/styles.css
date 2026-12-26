@@ -2151,7 +2151,7 @@ body.reader-immersive .app-root {
   min-height: 100vh;
   position: relative;
   user-select: none;
-  filter: grayscale(var(--reader-gray, 0)) brightness(var(--reader-dim, 1));
+  filter: none;
   transition: filter 0.15s ease;
 }
 

@@ -723,7 +723,8 @@ public final class HttpSupport {
             return;
         }
         String range = ctx.header("range");
-        if (!target.vtt() && !target.playlist() && range == null) {
+        boolean bypassCache = q.containsKey("_r");
+        if (!target.vtt() && !target.playlist() && range == null && !bypassCache) {
             CachedImage cached = getCachedImage("tok:" + tok);
             if (cached != null) {
                 addCors(ctx);
@@ -736,11 +737,14 @@ public final class HttpSupport {
         String lowerTargetUrl = target.url() != null ? target.url().toLowerCase(Locale.ROOT) : "";
         int qPos = lowerTargetUrl.indexOf('?');
         String targetPath = qPos >= 0 ? lowerTargetUrl.substring(0, qPos) : lowerTargetUrl;
-        boolean looksLikeMediaSeg = !target.vtt() && !target.playlist() && range == null
+        boolean looksLikeImage = !target.vtt() && !target.playlist() && range == null
+            && (targetPath.endsWith(".jpg") || targetPath.endsWith(".jpeg") || targetPath.endsWith(".png")
+                || targetPath.endsWith(".webp") || targetPath.endsWith(".gif") || targetPath.endsWith(".avif"));
+        boolean looksLikeMediaSeg = !target.vtt() && !target.playlist() && range == null && !looksLikeImage
             && (targetPath.endsWith(".ts") || targetPath.endsWith(".m4s") || targetPath.endsWith(".aac")
                 || targetPath.endsWith(".key") || targetPath.endsWith(".cmfv") || targetPath.endsWith(".cmfa")
                 || targetPath.contains("seg-") || targetPath.contains("/hls/"));
-        int maxAttempts = looksLikeMediaSeg ? 2 : 1;
+        int maxAttempts = (looksLikeMediaSeg || looksLikeImage) ? 3 : 2;
 
         for (int attempt = 0; attempt < maxAttempts; attempt++) {
             HttpURLConnection conn = null;
@@ -769,7 +773,7 @@ public final class HttpSupport {
                     && (len < 0 || len <= 10_000_000L);
                 boolean isCacheableImg = status == 200 && range == null && !target.playlist() && !looksLikeMediaSeg
                     && lowCt.startsWith("image/")
-                    && len > 0 && len <= 1_500_000L;
+                    && (len < 0 || len <= 6_000_000L);
 
                 try (InputStream in = status >= 400 ? conn.getErrorStream() : conn.getInputStream()) {
                     if (status >= 400) {
@@ -823,7 +827,17 @@ public final class HttpSupport {
                         return;
                     } else if (isCacheableImg) {
                         byte[] imgBytes = readAll(in);
-                        putCachedImage("tok:" + tok, imgBytes, ct);
+                        // Reject truncated upstream images before caching so manhwa strips never cut off mid-panel
+                        if (imgBytes.length == 0 || (len > 0 && imgBytes.length != len)) {
+                            closeUpstream = true;
+                            if (attempt + 1 < maxAttempts) continue;
+                            ctx.setHeader("Cache-Control", "no-store");
+                            sendJson(ctx, 502, Map.of("error", "Incomplete image (" + imgBytes.length + "/" + len + ")"));
+                            return;
+                        }
+                        if (imgBytes.length <= 4_000_000) {
+                            putCachedImage("tok:" + tok, imgBytes, ct);
+                        }
                         ctx.setHeader("Cache-Control", "public, max-age=3600");
                         streamingStarted = true;
                         ctx.sendBytes(200, ct, imgBytes);
@@ -879,13 +893,15 @@ public final class HttpSupport {
             sendJson(ctx, 403, Map.of("error", "Host not allowlisted for manga proxy"));
             return;
         }
-        CachedImage cached = getCachedImage("url:" + rawUrl);
+        boolean bypassCache = q.containsKey("_r");
+        CachedImage cached = bypassCache ? null : getCachedImage("url:" + rawUrl);
         if (cached != null) {
             addCors(ctx);
             ctx.setHeader("Cache-Control", "public, max-age=3600");
             ctx.sendBytes(200, cached.contentType(), cached.bytes());
             return;
         }
+        for (int attempt = 0; attempt < 3; attempt++) {
         HttpURLConnection conn = null;
         boolean closeUpstream = false;
         try {
@@ -918,19 +934,34 @@ public final class HttpSupport {
                 }
                 if (in == null) {
                     ctx.sendEmpty(status);
-                } else if (status == 200 && len > 0 && len <= 1_500_000L) {
+                    return;
+                } else if (status == 200 && (len < 0 || len <= 6_000_000L)) {
                     byte[] imgBytes = readAll(in);
-                    putCachedImage("url:" + rawUrl, imgBytes, finalCt);
+                    if (imgBytes.length == 0 || (len > 0 && imgBytes.length != len)) {
+                        closeUpstream = true;
+                        if (attempt + 1 < 3) continue;
+                        ctx.setHeader("Cache-Control", "no-store");
+                        sendJson(ctx, 502, Map.of("error", "Incomplete image (" + imgBytes.length + "/" + len + ")"));
+                        return;
+                    }
+                    if (imgBytes.length <= 4_000_000) {
+                        putCachedImage("url:" + rawUrl, imgBytes, finalCt);
+                    }
                     ctx.sendBytes(200, finalCt, imgBytes);
+                    return;
                 } else {
                     ctx.sendStream(status, len, in);
+                    return;
                 }
             }
         } catch (Exception e) {
             closeUpstream = true;
+            if (attempt + 1 < 3) continue;
             sendJson(ctx, 502, Map.of("error", "Manga image fetch failed: " + NetworkCompatManager.sanitizeTextForLog(e.getMessage())));
+            return;
         } finally {
             if (conn != null && closeUpstream) conn.disconnect();
+        }
         }
     }
 

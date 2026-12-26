@@ -528,7 +528,8 @@ public final class MainActivity extends Activity {
             ws.setBuiltInZoomControls(false);
             ws.setDisplayZoomControls(false);
             ws.setSupportMultipleWindows(false);
-            ws.setOffscreenPreRaster(Build.VERSION.SDK_INT >= 33);
+            // Disabled: on Android 13+ API 33+, offscreen pre-raster on 200k-px manhwa strips blows GPU tile memory and drops tiles
+            ws.setOffscreenPreRaster(false);
             ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
 
             webView.addJavascriptInterface(new PsiAndroidBridge(), "PsiAndroid");

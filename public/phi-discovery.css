@@ -2467,24 +2467,30 @@ html body .reader-strip .reader-page-slot {
   max-width: var(--reader-width, 100%);
   margin: 0 auto;
   display: flex;
+  flex-shrink: 0;
+  flex-grow: 0;
   align-items: center;
   justify-content: center;
   background: #0a0a0d;
-  overflow: hidden;
   box-sizing: border-box;
 }
 
 html body .reader-strip .reader-page-slot.is-loading {
   min-height: 62vh;
+  overflow: hidden;
 }
 
 html body .reader-strip .reader-page-slot.is-error {
   min-height: 44vh;
+  overflow: hidden;
   cursor: pointer;
 }
 
 html body .reader-strip .reader-page-slot.is-loaded {
+  display: block;
   min-height: 0;
+  height: auto;
+  overflow: visible;
   background: transparent;
 }
 
@@ -2492,6 +2498,8 @@ html body .reader-strip .reader-page-slot > img {
   display: block;
   width: 100% !important;
   height: auto !important;
+  max-height: none !important;
+  object-fit: contain;
   transition: opacity 0.2s ease;
 }
 

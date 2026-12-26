@@ -316,7 +316,7 @@ public final class AniCliWebServer {
                 }
                 case "/api/manga/filters" -> HttpSupport.sendJson(ex, 200, buildFilterMetadata());
                 case "/api/manga/lucky" -> {
-                    String source = q.getOrDefault("source", "atsu").toLowerCase(Locale.ROOT);
+                    String source = q.getOrDefault("source", "weebcentral").toLowerCase(Locale.ROOT);
                     String genresParam = q.getOrDefault("genres", q.getOrDefault("genre", ""));
                     String demographic = q.getOrDefault("demographic", "");
                     if ("atsu".equals(source) && AtsuClient.supportsAllFilters(genresParam, demographic)) {
@@ -383,7 +383,7 @@ public final class AniCliWebServer {
                 case "/api/proxy/m3u8" -> HttpSupport.handleProxyM3u8(ex);
                 case "/api/proxy/asset" -> HttpSupport.handleProxyAsset(ex);
                 case "/api/manga/browse" -> {
-                    String source = q.getOrDefault("source", "atsu").toLowerCase(Locale.ROOT);
+                    String source = q.getOrDefault("source", "weebcentral").toLowerCase(Locale.ROOT);
                     String type = q.getOrDefault("type", "all");
                     String query = q.getOrDefault("q", "");
                     int page = parseInt(q.get("page"), 1);
@@ -1249,7 +1249,7 @@ public final class AniCliWebServer {
     ) {
         String canonWant = canonicalComicTitle(title);
         if (canonWant.isEmpty()) return List.of();
-        List<String> priority = List.of("atsu", "mgeko", "weebcentral", "mangapill", "mangadex");
+        List<String> priority = List.of("weebcentral", "mgeko", "mangapill", "mangadex", "atsu");
         Map<String, Future<List<Map<String, Object>>>> futures = new LinkedHashMap<>();
         for (String src : priority) {
             if (src.equals(primarySrc)) continue;
@@ -1480,7 +1480,7 @@ public final class AniCliWebServer {
         final double fChNum = targetChNum;
         final String fChStr = chapterStr.trim();
 
-        List<String> allSources = List.of("atsu", "mgeko", "weebcentral", "mangapill", "mangadex");
+        List<String> allSources = List.of("weebcentral", "mgeko", "mangapill", "mangadex", "atsu");
         List<Callable<Map<String, Object>>> tasks = new ArrayList<>();
         for (String src : allSources) {
             if (excludedSources.contains(src)) continue;
@@ -1984,6 +1984,19 @@ public final class AniCliWebServer {
         }
 
         List<Map<String, Object>> unavailable = new ArrayList<>();
+        // Deprioritize Atsu unless explicitly selected by user (avoids Atsu's sliced/cropped webtoon panels)
+        if (preferSource.isEmpty() && "atsu".equals(primarySource) && autoFallback && !fbTitle.isEmpty() && !fbChapter.isEmpty()) {
+            Set<String> nonAtsuExcl = new HashSet<>(excluded);
+            nonAtsuExcl.add("atsu");
+            Map<String, Object> cleanAlt = findBestComicFallback(fbTitle, fbChapter, fbType, nonAtsuExcl, saver, forceRetry);
+            if (cleanAlt != null && Json.boolVal(cleanAlt.get("verified"), false) && !Json.asList(cleanAlt.get("pages")).isEmpty()) {
+                cleanAlt.put("noPlayableSources", false);
+                cleanAlt.put("fallbackUsed", true);
+                cleanAlt.put("unavailableSources", unavailable);
+                HttpSupport.sendJson(ex, 200, cleanAlt);
+                return;
+            }
+        }
         // If user explicitly requested a different provider, query that exact provider first!
         if (!preferSource.isEmpty() && !preferSource.equals(primarySource)) {
             Map<String, Object> prefRes = new LinkedHashMap<>(fetchComicPagesFromSource(preferSource, fbTitle, fbChapter, fbType, saver, forceRetry));

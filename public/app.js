@@ -221,7 +221,7 @@
 
   const state = {
     route: 'home',
-    mangaSource: 'atsu',
+    mangaSource: 'weebcentral',
     theme: initTheme.themeName + '-' + initTheme.themeMode,
     themeName: initTheme.themeName,
     themeMode: initTheme.themeMode,
@@ -2008,7 +2008,7 @@
 
   async function renderMangaCatalog(type = 'manhwa', sort = 'followedCount', page = 1, query = '', source = state.mangaSource) {
     state.route = type === 'manga' ? 'manga' : 'manhwa';
-    state.mangaSource = source || 'atsu';
+    state.mangaSource = source || 'weebcentral';
     setNavActive(state.route);
     topbar.classList.remove('reader-hidden');
     destroyPlayer();
@@ -2062,11 +2062,11 @@
         </div>
         <div class="chip-group">
           ${[
-        ['atsu', 'Server 1 (Multi-Scan)'],
-        ['weebcentral', 'Server 2'],
+        ['weebcentral', 'Server 1 (Clean)'],
+        ['mgeko', 'Server 2'],
         ['mangapill', 'Server 3'],
         ['mangadex', 'Server 4'],
-        ['mgeko', 'Server 5'],
+        ['atsu', 'Server 5 (Atsu)'],
       ].map(([src, lbl]) => `<button class="chip ${state.mangaSource === src ? 'active' : ''}" data-msource="${src}" type="button">${lbl}</button>`).join('')}
         </div>
       </div>
@@ -2239,7 +2239,7 @@
       return;
     }
     const mySeq = ++state.routeSeq;
-    state.mangaSource = sourceOverride || 'atsu';
+    state.mangaSource = sourceOverride || 'weebcentral';
     omniInput.value = q;
     searchScope.value = scope;
     topbar.classList.remove('reader-hidden');
@@ -2275,11 +2275,11 @@
         ${wantComics ? `
         <div class="chip-group">
           ${[
-          ['atsu', 'Server 1 (Multi-Scan)'],
-          ['weebcentral', 'Server 2'],
+          ['weebcentral', 'Server 1 (Clean)'],
+          ['mgeko', 'Server 2'],
           ['mangapill', 'Server 3'],
           ['mangadex', 'Server 4'],
-          ['mgeko', 'Server 5'],
+          ['atsu', 'Server 5 (Atsu)'],
         ].map(([src, lbl]) => `<button class="chip ${state.mangaSource === src ? 'active' : ''}" data-search-src="${src}" type="button">${lbl}</button>`).join('')}
         </div>` : ''}
       </div>
@@ -6013,7 +6013,11 @@
       document.getElementById('comicFgBtn')?.addEventListener('click', () => openFortiGuardModal());
     };
 
-    const wantedPrefSrc = opts.preferSource || (state.reader.preferredSource || '');
+    const chSrc = String(d?.source || inferComicSource(d?.mangadexId, ch?.id) || '').toLowerCase();
+    // Auto-route Atsu titles to WeebCentral (non-sliced) on Read/Ch.1 unless user explicitly chose Atsu or reading offline
+    const wantedPrefSrc = opts.preferSource
+      || state.reader.preferredSource
+      || (!opts.preferOffline && chSrc === 'atsu' ? 'weebcentral' : '');
     const cachedPref = state.reader.prefetchedEntry;
     if (!opts.preferSource && !opts.forceRetry && !excludeList.length && isValidPrefetchedComicEntry(cachedPref, ch.id)) {
       pagesList = cachedPref.pages;
@@ -6144,8 +6148,17 @@
     const canvas = document.getElementById('readerCanvas');
     if (!canvas) return;
     const p = state.reader.prefs;
-    canvas.style.setProperty('--reader-gray', p.greyscale ? '1' : '0');
-    canvas.style.setProperty('--reader-dim', String(Math.max(0.25, 1 - (Number(p.dimPercent || 0) / 100))));
+    const gray = Boolean(p.greyscale);
+    const dim = Number(p.dimPercent || 0);
+    // Avoid allocating a full-height WebView filter layer when no filter is active (prevents tile-memory clipping on long strips)
+    if (!gray && dim <= 0) {
+      canvas.style.filter = 'none';
+    } else {
+      const parts = [];
+      if (gray) parts.push('grayscale(1)');
+      if (dim > 0) parts.push(`brightness(${Math.max(0.25, 1 - dim / 100)})`);
+      canvas.style.filter = parts.join(' ');
+    }
   }
 
   function updateReaderProgressBar() {
@@ -6245,7 +6258,7 @@
               <span class="reader-phi-flash"></span>
               <span class="reader-page-loader-label">Page ${idx + 1}</span>
             </div>
-            <img data-page-img="${idx}" src="${esc(url)}" alt="Page ${idx + 1}" loading="${(preloadAll || r.restorePending || idx < 8) ? 'eager' : 'lazy'}" decoding="async">
+            <img data-page-img="${idx}" src="${esc(url)}" alt="Page ${idx + 1}" loading="${(preloadAll || idx < 6) ? 'eager' : 'lazy'}" decoding="async">
           </div>
         `).join('')}
       </div>`;
@@ -6282,13 +6295,13 @@
           <label class="reader-provider-wrap" title="Switch provider">
             <select class="reader-provider-select" id="hudProviderSelect" aria-label="Comic provider">
               ${[
-          ['atsu', 'Atsu'],
           ['weebcentral', 'WeebCentral'],
+          ['mgeko', 'Mgeko'],
           ['mangapill', 'MangaPill'],
           ['mangadex', 'MangaDex'],
-          ['mgeko', 'Mgeko'],
+          ['atsu', 'Atsu'],
         ].map(([id, lbl]) => {
-          const cur = String(r.activeSource || d.source || inferComicSource(d.mangadexId, ch?.id) || 'atsu').toLowerCase();
+          const cur = String(r.activeSource || d.source || inferComicSource(d.mangadexId, ch?.id) || 'weebcentral').toLowerCase();
           return `<option value="${id}" ${cur === id ? 'selected' : ''}>${lbl}</option>`;
         }).join('')}
             </select>
@@ -6527,11 +6540,26 @@
         const label = slot.querySelector('.reader-page-loader-label');
         const idx = Number(slot.dataset.pageSlot || 0);
         if (!img) return;
+        let autoRetries = 0;
         const markLoaded = () => {
           slot.classList.remove('is-loading', 'is-error');
           slot.classList.add('is-loaded');
         };
+        const retryImgLoad = () => {
+          const baseSrc = String(img.getAttribute('data-orig-src') || img.getAttribute('src') || '');
+          img.setAttribute('data-orig-src', baseSrc);
+          const sep = baseSrc.includes('?') ? '&' : '?';
+          img.addEventListener('load', markLoaded, { once: true });
+          img.addEventListener('error', markError, { once: true });
+          img.src = `${baseSrc}${sep}_r=${Date.now()}`;
+        };
         const markError = () => {
+          // Auto-retry transient upstream ECONNRESET / truncated image errors up to 2 times before showing Retry
+          if (autoRetries < 2) {
+            autoRetries++;
+            setTimeout(retryImgLoad, 600 * autoRetries);
+            return;
+          }
           slot.classList.remove('is-loading', 'is-loaded');
           slot.classList.add('is-error');
           if (label) label.textContent = `Tap to retry page ${idx + 1}`;
@@ -6546,15 +6574,11 @@
         slot.addEventListener('click', (e) => {
           if (!slot.classList.contains('is-error')) return;
           e.stopPropagation();
+          autoRetries = 0;
           slot.classList.remove('is-error');
           slot.classList.add('is-loading');
           if (label) label.textContent = `Page ${idx + 1}`;
-          const baseSrc = String(img.getAttribute('data-orig-src') || img.getAttribute('src') || '');
-          img.setAttribute('data-orig-src', baseSrc);
-          const sep = baseSrc.includes('?') ? '&' : '?';
-          img.addEventListener('load', markLoaded, { once: true });
-          img.addEventListener('error', markError, { once: true });
-          img.src = `${baseSrc}${sep}_r=${Date.now()}`;
+          retryImgLoad();
         });
       });
     }

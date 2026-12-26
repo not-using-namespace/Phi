@@ -5,12 +5,23 @@
 
   <p>
     <a href="https://github.com/not-using-namespace/Phi/releases/latest">
-      <img src="https://img.shields.io/badge/Release-v2.1.1%20Christmas%20Update-d61f2c?style=for-the-badge&logo=android&logoColor=white" alt="Download Phi v2.1.1 Christmas Update APK" />
+      <img src="https://img.shields.io/badge/Release-v2.1.2-d61f2c?style=for-the-badge&logo=android&logoColor=white" alt="Download Phi v2.1.2 APK" />
     </a>
     <img src="https://img.shields.io/badge/Java-17%2B-orange?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 17+" />
     <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3ddc84?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0+" />
   </p>
 </div>
+
+---
+
+## Patch Notes — v2.1.2
+
+- Fixed manhwa strip panel cutting / splitting:
+  - Added `Content-Length` integrity checks, up to 3 retries, `_r=` cache bypass, and raised image buffer limit (`1.5 MB` → `6 MB`) in `HttpSupport.java` so truncated images are never cached.
+  - Added `flex-shrink: 0` on `.reader-page-slot` and switched `.is-loaded` slots to `display: block; height: auto; overflow: visible;` in `phi-discovery.css`.
+  - Disabled no-op full-height `filter:` layer on `.reader-canvas` (`styles.css`, `app.js`) and `setOffscreenPreRaster(false)` (`MainActivity.java`) to eliminate Android 13 WebView GPU tile-memory clipping.
+  - Stopped forcing `loading="eager"` on all 200+ pages during `restorePending` and added 2 automatic silent retries on transient CDN image errors.
+  - Deprioritized **Atsu** to last and made **WeebCentral** the default comic provider (`WeebCentral → Mgeko → MangaPill → MangaDex → Atsu`), auto-routing **Read Chapter 1 / Read** on Atsu-indexed titles to clean non-sliced servers with automatic fallback.
 
 ---
 
