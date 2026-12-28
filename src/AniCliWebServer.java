@@ -615,14 +615,6 @@ public final class AniCliWebServer {
                     Map<String, Object> body = Json.asMap(Json.parse(ex.bodyString()));
                     HttpSupport.sendJson(ex, 200, downloads.startDownload(body));
                 }
-                case "/api/downloads/resume" -> {
-                    if (!"POST".equalsIgnoreCase(ex.method())) {
-                        HttpSupport.sendJson(ex, 405, Map.of("error", "POST required"));
-                        return;
-                    }
-                    Map<String, Object> body = Json.asMap(Json.parse(ex.bodyString()));
-                    HttpSupport.sendJson(ex, 200, downloads.resumeDownload(Json.str(body, "id")));
-                }
                 case "/api/downloads/delete" -> {
                     String id = q.getOrDefault("id", "").trim();
                     HttpSupport.sendJson(ex, 200, Map.of("deleted", downloads.deleteDownload(id)));

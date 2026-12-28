@@ -1369,7 +1369,7 @@ public final class MainActivity extends Activity {
         if (serverBooting) return;
         serverBooting = true;
 
-        try { System.setProperty("http.maxConnections", "32"); } catch (Throwable ignored) {}
+        try { System.setProperty("http.maxConnections", "48"); } catch (Throwable ignored) {}
         final AssetManager am = getAssets();
         final File appRoot = getFilesDir();
         new File(appRoot, "public").mkdirs();

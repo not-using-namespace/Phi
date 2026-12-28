@@ -29,8 +29,11 @@ public final class ComicDownloadManager {
     }
 
     private static final long MIN_FREE_BYTES = 5L * 1024L * 1024L;
-    private static final int MAX_CONCURRENT_CHAPTERS = 3;
-    private static final int PAGES_PER_CHAPTER = 4;
+    private static final long LOW_FREE_CHECK_THRESHOLD = 200L * 1024L * 1024L;
+    private static final int MAX_CONCURRENT_CHAPTERS = 4;
+    private static final int PAGES_PER_CHAPTER = 12;
+    private static final int GLOBAL_MAX_PAGES = 28;
+    private static final long STORAGE_CACHE_TTL_MS = 3000L;
     private static final Pattern SAFE_SLUG = Pattern.compile("[^a-z0-9_-]+");
 
     private final Path projectRoot;
@@ -45,6 +48,10 @@ public final class ComicDownloadManager {
 
     private final ExecutorService chapterPool;
     private final ExecutorService pagePool;
+    private final Object persistLock = new Object();
+    private final Map<String, Boolean> atomicMoveSupported = new ConcurrentHashMap<>();
+    private volatile List<Map<String, Object>> cachedStorageInfo = null;
+    private volatile long cachedStorageAt = 0L;
     private final Map<String, Map<String, Object>> seriesMeta = new ConcurrentHashMap<>();
     private final Map<String, Map<String, Object>> chapters = new ConcurrentHashMap<>();
     private final ConcurrentLinkedQueue<String> queue = new ConcurrentLinkedQueue<>();
@@ -93,13 +100,13 @@ public final class ComicDownloadManager {
         this.chapterPool = Executors.newFixedThreadPool(MAX_CONCURRENT_CHAPTERS, r -> {
             Thread t = new Thread(r, "psi-comic-dl-ch");
             t.setDaemon(true);
-            t.setPriority(Math.max(Thread.MIN_PRIORITY, Thread.NORM_PRIORITY - 1));
+            t.setPriority(Thread.NORM_PRIORITY);
             return t;
         });
-        this.pagePool = Executors.newFixedThreadPool(MAX_CONCURRENT_CHAPTERS * PAGES_PER_CHAPTER, r -> {
+        this.pagePool = Executors.newFixedThreadPool(GLOBAL_MAX_PAGES, r -> {
             Thread t = new Thread(r, "psi-comic-dl-pg");
             t.setDaemon(true);
-            t.setPriority(Math.max(Thread.MIN_PRIORITY, Thread.NORM_PRIORITY - 1));
+            t.setPriority(Thread.NORM_PRIORITY);
             return t;
         });
 
@@ -138,9 +145,21 @@ public final class ComicDownloadManager {
     }
 
     public List<Map<String, Object>> getStorageInfo() {
+        long now = System.currentTimeMillis();
+        List<Map<String, Object>> cached = cachedStorageInfo;
+        if (cached != null && (now - cachedStorageAt) < STORAGE_CACHE_TTL_MS) {
+            return cached;
+        }
+        Map<String, Long> usedByRoot = new HashMap<>();
+        for (Map<String, Object> cm : chapters.values()) {
+            String sid = Json.str(cm, "storageId");
+            usedByRoot.merge(sid, Json.numLong(cm.get("bytes"), 0L), Long::sum);
+        }
         List<Map<String, Object>> list = new ArrayList<>();
         for (StorageVolume v : storageProvider.getVolumes()) {
-            try { Files.createDirectories(v.rootDir()); } catch (IOException ignored) {}
+            if (!Files.isDirectory(v.rootDir())) {
+                try { Files.createDirectories(v.rootDir()); } catch (IOException ignored) {}
+            }
             File f = v.rootDir().toFile();
             long free = v.freeBytes() > 0 ? v.freeBytes() : f.getUsableSpace();
             long total = v.totalBytes() > 0 ? v.totalBytes() : f.getTotalSpace();
@@ -150,10 +169,12 @@ public final class ComicDownloadManager {
             m.put("removable", v.removable());
             m.put("freeBytes", Math.max(0L, free));
             m.put("totalBytes", Math.max(0L, total));
-            m.put("usedByComics", computeRootComicBytes(v.id()));
+            m.put("usedByComics", usedByRoot.getOrDefault(v.id(), 0L));
             m.put("available", Files.isDirectory(v.rootDir()) && f.canWrite());
             list.add(m);
         }
+        cachedStorageInfo = list;
+        cachedStorageAt = now;
         return list;
     }
 
@@ -208,28 +229,34 @@ public final class ComicDownloadManager {
         }
     }
 
-    private synchronized void persistRootIndex(String storageId) {
+    private void persistRootIndex(String storageId) {
         StorageVolume vol = findVolumeExact(storageId);
         if (vol == null) return;
-        try {
-            Files.createDirectories(vol.rootDir());
-            List<Map<String, Object>> rootSeries = new ArrayList<>();
-            Set<String> seenSeries = new HashSet<>();
-            List<Map<String, Object>> rootChs = new ArrayList<>();
-            for (Map<String, Object> cm : chapters.values()) {
-                if (!storageId.equals(Json.str(cm, "storageId"))) continue;
-                rootChs.add(new LinkedHashMap<>(cm));
-                String sk = Json.str(cm, "seriesKey");
-                if (!sk.isEmpty() && seenSeries.add(sk)) {
-                    Map<String, Object> sm = seriesMeta.get(sk);
-                    if (sm != null) rootSeries.add(new LinkedHashMap<>(sm));
+        synchronized (persistLock) {
+            try {
+                if (!Files.isDirectory(vol.rootDir())) Files.createDirectories(vol.rootDir());
+                List<Map<String, Object>> rootSeries = new ArrayList<>();
+                Set<String> seenSeries = new HashSet<>();
+                List<Map<String, Object>> rootChs = new ArrayList<>();
+                for (Map<String, Object> cm : chapters.values()) {
+                    if (!storageId.equals(Json.str(cm, "storageId"))) continue;
+                    rootChs.add(new LinkedHashMap<>(cm));
+                    String sk = Json.str(cm, "seriesKey");
+                    if (!sk.isEmpty() && seenSeries.add(sk)) {
+                        Map<String, Object> sm = seriesMeta.get(sk);
+                        if (sm != null) rootSeries.add(new LinkedHashMap<>(sm));
+                    }
                 }
-            }
-            Map<String, Object> payload = new LinkedHashMap<>();
-            payload.put("series", rootSeries);
-            payload.put("chapters", rootChs);
-            HttpSupport.writeUtf8(vol.rootDir().resolve("index.json"), Json.stringify(payload));
-        } catch (IOException ignored) {}
+                Map<String, Object> payload = new LinkedHashMap<>();
+                payload.put("series", rootSeries);
+                payload.put("chapters", rootChs);
+                Path idx = vol.rootDir().resolve("index.json");
+                Path tmp = vol.rootDir().resolve("index.json.tmp");
+                HttpSupport.writeUtf8(tmp, Json.stringify(payload));
+                moveFileFast(storageId, tmp, idx);
+                cachedStorageAt = 0L;
+            } catch (IOException ignored) {}
+        }
     }
 
     private void persistAllIndexes() {
@@ -255,6 +282,7 @@ public final class ComicDownloadManager {
         List<Map<String, Object>> allJobs = new ArrayList<>();
         for (Map<String, Object> cm : chapters.values()) {
             Map<String, Object> copy = new LinkedHashMap<>(cm);
+            copy.remove("pageFiles");
             allJobs.add(copy);
             String st = Json.str(copy, "status");
             totalBytes += Json.numLong(copy.get("bytes"), 0L);
@@ -427,7 +455,9 @@ public final class ComicDownloadManager {
         seriesMeta.put(seriesKey, sm);
 
         if (localCoverUrl.isEmpty() && !fCoverDirect.isEmpty()) {
-            pagePool.submit(() -> saveLocalCover(fVol, fSeriesKey, fSeriesSlug, fCoverDirect));
+            Thread coverThread = new Thread(() -> saveLocalCover(fVol, fSeriesKey, fSeriesSlug, fCoverDirect), "psi-comic-cover");
+            coverThread.setDaemon(true);
+            coverThread.start();
         }
 
         int added = 0;
@@ -796,6 +826,10 @@ public final class ComicDownloadManager {
             if (startFree > 0 && startFree < MIN_FREE_BYTES) {
                 throw new IOException("Storage full (< 5 MB left on " + vol.label() + ")");
             }
+            final boolean checkLowSpace = startFree > 0 && startFree < LOW_FREE_CHECK_THRESHOLD;
+
+            // Single directory scan upfront avoids 6 FUSE stat syscalls per page on removable SD cards
+            Map<Integer, String> existingPages = listExistingPages(chDir);
 
             List<String> pageFiles = new ArrayList<>(Collections.nCopies(rawPages.size(), ""));
             job.put("totalPages", rawPages.size());
@@ -811,7 +845,7 @@ public final class ComicDownloadManager {
             for (int pass = 0; pass < 2 && !pending.isEmpty(); pass++) {
                 if (pass == 1) {
                     if (cancelledIds.contains(jobId) || queuePaused || (wifiOnly && !isWifiConnected())) break;
-                    try { Thread.sleep(450L); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); break; }
+                    try { Thread.sleep(250L); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); break; }
                 }
                 List<Integer> failedThisPass = Collections.synchronizedList(new ArrayList<>());
                 java.util.concurrent.atomic.AtomicReference<String> passErr = new java.util.concurrent.atomic.AtomicReference<>(null);
@@ -833,7 +867,7 @@ public final class ComicDownloadManager {
                                 if (cancelledIds.contains(jobId) || queuePaused || (wifiOnly && !isWifiConnected())) {
                                     return null;
                                 }
-                                String existingFn = findExistingPageFile(chDir, idx + 1);
+                                String existingFn = existingPages.get(idx + 1);
                                 if (existingFn != null) {
                                     long sz = Files.size(chDir.resolve(existingFn));
                                     if (sz >= 12L) {
@@ -846,7 +880,7 @@ public final class ComicDownloadManager {
                                         return null;
                                     }
                                 }
-                                if (idx > 0 && idx % 20 == 0) {
+                                if (checkLowSpace && idx > 0 && idx % 50 == 0) {
                                     long free = vol.rootDir().toFile().getUsableSpace();
                                     if (free > 0 && free < MIN_FREE_BYTES) {
                                         throw new IOException("Storage full (< 5 MB left on " + vol.label() + ")");
@@ -854,35 +888,38 @@ public final class ComicDownloadManager {
                                 }
 
                                 String pageRef = currentRawPages.get(idx);
-                                String[] targetInfo = resolvePageTarget(pageRef);
-                                if (!targetInfo[0].startsWith("http://") && !targetInfo[0].startsWith("https://")) {
-                                    if (tokenRefreshed.compareAndSet(false, true)) {
-                                        Map<String, Object> refreshed = fetchPagesForSource(source, chId, dataSaver);
-                                        List<Object> rps = Json.asList(refreshed.get("pages"));
-                                        if (rps.size() == currentRawPages.size()) {
-                                            for (int r = 0; r < rps.size(); r++) {
-                                                currentRawPages.set(r, Json.str(rps.get(r)));
+                                DownloadedImage img = null;
+                                HttpSupport.CachedAsset memCached = HttpSupport.getCachedAssetForRef(pageRef);
+                                if (memCached != null && memCached.bytes() != null && memCached.bytes().length >= 12) {
+                                    img = new DownloadedImage(memCached.bytes(), guessExt(pageRef, memCached.contentType(), memCached.bytes()));
+                                }
+                                if (img == null) {
+                                    String[] targetInfo = resolvePageTarget(pageRef);
+                                    if (!targetInfo[0].startsWith("http://") && !targetInfo[0].startsWith("https://")) {
+                                        if (tokenRefreshed.compareAndSet(false, true)) {
+                                            Map<String, Object> refreshed = fetchPagesForSource(source, chId, dataSaver);
+                                            List<Object> rps = Json.asList(refreshed.get("pages"));
+                                            if (rps.size() == currentRawPages.size()) {
+                                                for (int r = 0; r < rps.size(); r++) {
+                                                    currentRawPages.set(r, Json.str(rps.get(r)));
+                                                }
+                                                pageRef = currentRawPages.get(idx);
+                                                targetInfo = resolvePageTarget(pageRef);
                                             }
-                                            pageRef = currentRawPages.get(idx);
-                                            targetInfo = resolvePageTarget(pageRef);
+                                        }
+                                        if (!targetInfo[0].startsWith("http://") && !targetInfo[0].startsWith("https://")) {
+                                            throw new IOException("Expired page proxy token on page " + (idx + 1));
                                         }
                                     }
-                                    if (!targetInfo[0].startsWith("http://") && !targetInfo[0].startsWith("https://")) {
-                                        throw new IOException("Expired page proxy token on page " + (idx + 1));
-                                    }
+                                    img = fetchImageWithRetry(targetInfo[0], targetInfo[1], targetInfo[2], 2);
                                 }
-
-                                DownloadedImage img = fetchImageWithRetry(targetInfo[0], targetInfo[1], targetInfo[2], 3);
                                 String fileName = String.format(Locale.ROOT, "page_%04d.%s", idx + 1, img.ext());
                                 Path finalPath = chDir.resolve(fileName);
                                 Path tmpPath = chDir.resolve(fileName + ".tmp");
                                 Files.write(tmpPath, img.bytes());
-                                try {
-                                    Files.move(tmpPath, finalPath, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                                } catch (IOException moveEx) {
-                                    Files.move(tmpPath, finalPath, StandardCopyOption.REPLACE_EXISTING);
-                                }
+                                moveFileFast(storageId, tmpPath, finalPath);
                                 pageFiles.set(idx, fileName);
+                                existingPages.put(idx + 1, fileName);
                                 bytes.addAndGet(img.bytes().length);
                                 int d = done.incrementAndGet();
                                 job.put("donePages", d);
@@ -964,7 +1001,7 @@ public final class ComicDownloadManager {
 
     private static DownloadedImage fetchImageWithRetry(String url, String referer, String origin, int retries) throws IOException {
         IOException last = null;
-        long[] backoffs = { 250L, 650L, 1400L, 2200L };
+        long[] backoffs = { 150L, 400L, 900L };
         for (int i = 0; i <= retries; i++) {
             HttpURLConnection conn = null;
             boolean closeOnError = false;
@@ -1085,14 +1122,36 @@ public final class ComicDownloadManager {
         return resolved[0].startsWith("http") ? resolved[0] : "";
     }
 
-    private static String findExistingPageFile(Path chDir, int oneBasedIdx) {
-        String prefix = String.format(Locale.ROOT, "page_%04d.", oneBasedIdx);
-        for (String ext : new String[]{ "jpg", "webp", "avif", "png", "jpeg", "gif" }) {
-            if (Files.isRegularFile(chDir.resolve(prefix + ext))) {
-                return prefix + ext;
+    private void moveFileFast(String storageId, Path tmpPath, Path finalPath) throws IOException {
+        boolean tryAtomic = atomicMoveSupported.getOrDefault(storageId, true);
+        if (tryAtomic) {
+            try {
+                Files.move(tmpPath, finalPath, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                return;
+            } catch (AtomicMoveNotSupportedException | UnsupportedOperationException unsupported) {
+                atomicMoveSupported.put(storageId, false);
+            } catch (IOException ignored) {
+                // Fall back to regular replace without permanently disabling atomic move
             }
         }
-        return null;
+        Files.move(tmpPath, finalPath, StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    private static Map<Integer, String> listExistingPages(Path chDir) {
+        Map<Integer, String> map = new ConcurrentHashMap<>();
+        try (var stream = Files.list(chDir)) {
+            stream.forEach(p -> {
+                String fn = p.getFileName().toString();
+                if (!fn.startsWith("page_") || fn.endsWith(".tmp")) return;
+                int dot = fn.indexOf('.');
+                if (dot <= 5) return;
+                try {
+                    int idx = Integer.parseInt(fn.substring(5, dot));
+                    map.putIfAbsent(idx, fn);
+                } catch (NumberFormatException ignored) {}
+            });
+        } catch (IOException ignored) {}
+        return map;
     }
 
     private static String guessExt(String url, String ct, byte[] data) {

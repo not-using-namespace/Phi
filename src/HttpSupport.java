@@ -125,7 +125,7 @@ public final class HttpSupport {
             HttpURLConnection conn = openConnection(new URL(cur));
             conn.setInstanceFollowRedirects(false);
             conn.setRequestMethod(method);
-            conn.setConnectTimeout(Math.min(3500, ms));
+            conn.setConnectTimeout(Math.min(5000, ms));
             conn.setReadTimeout(ms);
             String lowerUrl = cur.toLowerCase(Locale.ROOT);
             boolean isDynamic = !"GET".equals(method)
@@ -216,78 +216,6 @@ public final class HttpSupport {
                 }
                 return data;
             }
-        } catch (IOException e) {
-            err = true;
-            throw e;
-        } finally {
-            if (err && conn != null) conn.disconnect();
-        }
-    }
-
-    public static long[] probeRangeSupport(String url, String ua, String referer, String origin, Duration timeout) {
-        HttpURLConnection conn = null;
-        try {
-            conn = openFollowingRedirects(url, "GET", ua, referer, origin, "bytes=0-0", timeout);
-            int status = conn.getResponseCode();
-            if (status == 206) {
-                String cr = conn.getHeaderField("Content-Range");
-                if (cr != null) {
-                    int slash = cr.lastIndexOf('/');
-                    if (slash >= 0) {
-                        String totalStr = cr.substring(slash + 1).trim();
-                        if (!totalStr.equals("*")) {
-                            return new long[] { 1L, Long.parseLong(totalStr) };
-                        }
-                    }
-                }
-            }
-            long cl = conn.getContentLengthLong();
-            return new long[] { 0L, cl > 0 ? cl : -1L };
-        } catch (Exception ignored) {
-            return new long[] { 0L, -1L };
-        } finally {
-            if (conn != null) conn.disconnect();
-        }
-    }
-
-    public static long httpGetRangeToFile(
-            String url, String ua, String referer, String origin,
-            long start, long end, java.io.RandomAccessFile raf,
-            Duration timeout, java.util.concurrent.atomic.AtomicLong progressCounter
-    ) throws IOException {
-        HttpURLConnection conn = null;
-        boolean err = false;
-        try {
-            String range = (start >= 0 && end >= start) ? ("bytes=" + start + "-" + end) : null;
-            conn = openFollowingRedirects(url, "GET", ua, referer, origin, range, timeout);
-            int status = conn.getResponseCode();
-            if (status >= 400) {
-                err = true;
-                throw new IOException("HTTP " + status + " from " + NetworkCompatManager.sanitizeUrlForLog(url));
-            }
-            if (range != null && status != 206) {
-                err = true;
-                throw new IOException("Server did not honor byte range (HTTP " + status + ")");
-            }
-            long expected = (end >= start && start >= 0) ? (end - start + 1L) : conn.getContentLengthLong();
-            long written = 0L;
-            byte[] buf = new byte[65536];
-            try (InputStream in = conn.getInputStream()) {
-                int n;
-                while ((n = in.read(buf)) != -1) {
-                    synchronized (raf) {
-                        raf.seek(Math.max(0L, start) + written);
-                        raf.write(buf, 0, n);
-                    }
-                    written += n;
-                    if (progressCounter != null) progressCounter.addAndGet(n);
-                }
-            }
-            if (expected > 0 && written != expected) {
-                err = true;
-                throw new IOException("Truncated range: got " + written + " of " + expected + " bytes");
-            }
-            return written;
         } catch (IOException e) {
             err = true;
             throw e;
@@ -963,6 +891,27 @@ public final class HttpSupport {
             if (conn != null && closeUpstream) conn.disconnect();
         }
         }
+    }
+
+    public record CachedAsset(byte[] bytes, String contentType) {}
+
+    public static CachedAsset getCachedAssetForRef(String pageRef) {
+        if (pageRef == null || pageRef.isEmpty()) return null;
+        String key = null;
+        if (pageRef.startsWith("/api/proxy/asset?t=")) {
+            String tok = pageRef.substring("/api/proxy/asset?t=".length());
+            int amp = tok.indexOf('&');
+            if (amp >= 0) tok = tok.substring(0, amp);
+            key = "tok:" + tok;
+        } else if (pageRef.startsWith("/api/manga/image?url=")) {
+            String encoded = pageRef.substring("/api/manga/image?url=".length());
+            int amp = encoded.indexOf('&');
+            if (amp >= 0) encoded = encoded.substring(0, amp);
+            key = "url:" + urlDecode(encoded);
+        }
+        if (key == null) return null;
+        CachedImage ci = getCachedImage(key);
+        return ci != null ? new CachedAsset(ci.bytes(), ci.contentType()) : null;
     }
 
     private static synchronized CachedImage getCachedImage(String key) {

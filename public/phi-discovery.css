@@ -4649,12 +4649,23 @@ html[data-perf-mode="lite"] .phi-lib-more-menu {
 }
 
 /* Immersive Novel Reader */
-body.novel-immersive .topbar,
-body.novel-immersive .mobile-bottom-nav {
-  display: none !important;
+html body.novel-immersive {
+  padding-bottom: 0 !important;
 }
 
-body.novel-immersive .app-root {
+html body.novel-immersive .topbar,
+html[data-pc-topbar] body.novel-immersive .topbar,
+html body.novel-immersive .mobile-bottom-nav,
+html body.novel-immersive .mobile-bottom-nav.phi-nav-3,
+html[data-pc-bottom-nav] body.novel-immersive .mobile-bottom-nav,
+html[data-pc-bottom-nav] body.novel-immersive .mobile-bottom-nav.phi-nav-3 {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+html body.novel-immersive .app-root,
+html[data-pc-app-root] body.novel-immersive .app-root {
   padding: 0 !important;
   max-width: none !important;
 }

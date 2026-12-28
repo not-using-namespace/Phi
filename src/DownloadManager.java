@@ -18,20 +18,16 @@ public final class DownloadManager {
     private static final Pattern URI_ATTR = Pattern.compile("URI=\"([^\"]+)\"");
     private static final Pattern STREAM_INF_RES = Pattern.compile("RESOLUTION\\s*=\\s*(\\d+)x(\\d+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern EXT_X_AUDIO_URI = Pattern.compile("^#EXT-X-MEDIA:.*TYPE=AUDIO.*URI=\"([^\"]+)\"");
-    private static final int MAX_CONCURRENT_EPISODES = 3;
-    private static final int HLS_WORKERS_SOLO = 10;
-    private static final int HLS_WORKERS_PARALLEL = 6;
-    private static final int MAX_PER_HOST_CONCURRENCY = 6;
-    private static final int MP4_RANGE_WORKERS = 6;
-    private static final long MP4_RANGE_THRESHOLD = 2L * 1024L * 1024L;
+    private static final int HLS_CONCURRENCY_PER_EP = 12;
 
     private final Path downloadsRoot;
     private final Path indexFile;
     private final Map<String, Map<String, Object>> jobs = new ConcurrentHashMap<>();
-    private final Map<String, Semaphore> hostSemaphores = new ConcurrentHashMap<>();
-    private final Map<String, Long> hostCooldownUntil = new ConcurrentHashMap<>();
-    private final ExecutorService executor = Executors.newFixedThreadPool(MAX_CONCURRENT_EPISODES);
-    private final AtomicInteger activeEpisodes = new AtomicInteger(0);
+    private final ExecutorService executor = Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r, "phi-dl");
+        t.setDaemon(true);
+        return t;
+    });
 
     public DownloadManager(Path projectRoot) throws IOException {
         this.downloadsRoot = projectRoot.resolve("data").resolve("downloads");
@@ -117,50 +113,15 @@ public final class DownloadManager {
         job.put("doneSegments", 0);
         job.put("totalSegments", 0);
         job.put("bytes", 0L);
-        job.put("speedBps", 0L);
-        job.put("etaSec", -1);
         job.put("createdAt", System.currentTimeMillis());
         job.put("localUrl", "");
         job.put("localSubUrl", "");
-        job.put("directUrl", directUrl);
-        job.put("audioUrl", audioUrl);
-        job.put("referer", referer);
-        job.put("origin", origin);
-        job.put("subUrl", subUrl);
         job.put("error", "");
 
         jobs.put(id, job);
         persistIndex();
 
         executor.submit(() -> runDownloadJob(id, job, directUrl, audioUrl, format, referer, origin, subUrl, Json.str(req, "mode")));
-        return new LinkedHashMap<>(job);
-    }
-
-    public Map<String, Object> resumeDownload(String rawId) {
-        String id = sanitizeId(rawId);
-        Map<String, Object> job = jobs.get(id);
-        if (job == null) {
-            throw new IllegalArgumentException("Download job not found");
-        }
-        if ("downloading".equals(Json.str(job, "status"))) {
-            return new LinkedHashMap<>(job);
-        }
-        String directUrl = Json.str(job, "directUrl");
-        if (directUrl.isEmpty()) {
-            throw new IllegalArgumentException("No saved source URL to resume; please delete and re-download");
-        }
-        String audioUrl = Json.str(job, "audioUrl");
-        String format = Json.str(job, "format");
-        String referer = Json.str(job, "referer");
-        String origin = Json.str(job, "origin");
-        String subUrl = Json.str(job, "subUrl");
-        String mode = Json.str(job, "mode");
-        job.put("status", "downloading");
-        job.put("error", "");
-        job.put("speedBps", 0L);
-        job.put("etaSec", -1);
-        persistIndex();
-        executor.submit(() -> runDownloadJob(id, job, directUrl, audioUrl, format, referer, origin, subUrl, mode));
         return new LinkedHashMap<>(job);
     }
 
@@ -189,11 +150,9 @@ public final class DownloadManager {
 
             boolean isHls = "hls".equalsIgnoreCase(format) || directUrl.contains(".m3u8");
             if (!isHls) {
-                downloadMp4Accelerated(directUrl, referer, origin, dir, job);
+                downloadMp4Direct(directUrl, referer, origin, dir, job);
                 job.put("format", "mp4");
                 job.put("localUrl", "/api/downloads/file/" + id + "/video.mp4");
-                job.put("speedBps", 0L);
-                job.put("etaSec", 0);
                 job.put("status", "completed");
                 persistIndex();
                 return;
@@ -228,64 +187,41 @@ public final class DownloadManager {
             }
 
             job.put("totalSegments", tasks.size());
-            int epWorkers = activeEpisodes.incrementAndGet() <= 1 ? HLS_WORKERS_SOLO : HLS_WORKERS_PARALLEL;
-            ExecutorService jobPool = Executors.newFixedThreadPool(epWorkers);
             AtomicInteger done = new AtomicInteger(0);
             AtomicLong totalBytes = new AtomicLong(0);
-            AtomicLong recentBytes = new AtomicLong(0);
-            AtomicLong speedWindowStart = new AtomicLong(System.currentTimeMillis());
+            ExecutorCompletionService<Void> ecs = new ExecutorCompletionService<>(executor);
 
-            List<Future<?>> futures = new ArrayList<>(tasks.size());
-            try {
-                for (DownloadTask t : tasks) {
-                    futures.add(jobPool.submit(() -> {
-                        // Resume support: skip complete non-empty segments already persisted on disk
-                        try {
-                            if (Files.isRegularFile(t.dest())) {
-                                long existingSize = Files.size(t.dest());
-                                if (existingSize >= 64L) {
-                                    long b = totalBytes.addAndGet(existingSize);
-                                    int d = done.incrementAndGet();
-                                    job.put("doneSegments", d);
-                                    job.put("bytes", b);
-                                    job.put("percent", Math.min(99, (d * 100) / tasks.size()));
-                                    return null;
-                                }
-                            }
-                        } catch (IOException ignored) {}
-
-                        byte[] data = fetchVerifiedWithBackoff(t.url(), referer, origin, 6);
+            int nextIdx = 0;
+            int inFlight = 0;
+            Throwable firstErr = null;
+            while ((nextIdx < tasks.size() && firstErr == null) || inFlight > 0) {
+                while (inFlight < HLS_CONCURRENCY_PER_EP && nextIdx < tasks.size() && firstErr == null) {
+                    final DownloadTask t = tasks.get(nextIdx++);
+                    inFlight++;
+                    ecs.submit(() -> {
+                        byte[] data = fetchBytesWithRetry(t.url(), referer, origin, 3);
                         writeAtomically(t.dest(), data);
                         long b = totalBytes.addAndGet(data.length);
-                        recentBytes.addAndGet(data.length);
                         int d = done.incrementAndGet();
                         job.put("doneSegments", d);
                         job.put("bytes", b);
                         job.put("percent", Math.min(99, (d * 100) / tasks.size()));
-                        long now = System.currentTimeMillis();
-                        long elapsed = now - speedWindowStart.get();
-                        if (elapsed >= 600L) {
-                            long rb = recentBytes.getAndSet(0L);
-                            speedWindowStart.set(now);
-                            long bps = (rb * 1000L) / Math.max(1L, elapsed);
-                            job.put("speedBps", bps);
-                            int remSegs = Math.max(0, tasks.size() - d);
-                            long avgSeg = d > 0 ? (b / d) : 0L;
-                            job.put("etaSec", (bps > 0 && avgSeg > 0) ? (int) Math.min(36000, (remSegs * avgSeg) / bps) : -1);
-                        }
                         return null;
-                    }));
+                    });
                 }
-
-                for (Future<?> f : futures) {
-                    f.get();
+                if (inFlight > 0) {
+                    Future<Void> f = ecs.take();
+                    inFlight--;
+                    try {
+                        f.get();
+                    } catch (ExecutionException ex) {
+                        if (firstErr == null) firstErr = ex.getCause() != null ? ex.getCause() : ex;
+                    }
                 }
-            } catch (Exception segErr) {
-                for (Future<?> f : futures) f.cancel(true);
-                throw segErr;
-            } finally {
-                activeEpisodes.decrementAndGet();
-                jobPool.shutdownNow();
+            }
+            if (firstErr != null) {
+                if (firstErr instanceof Exception ex) throw ex;
+                throw new IOException(firstErr);
             }
 
             if (!localAudioPl.isEmpty()) {
@@ -304,8 +240,6 @@ public final class DownloadManager {
             }
             job.put("format", "hls");
             job.put("localUrl", "/api/downloads/file/" + id + "/playlist.m3u8");
-            job.put("speedBps", 0L);
-            job.put("etaSec", 0);
             job.put("percent", 100);
             job.put("status", "completed");
             persistIndex();
@@ -474,80 +408,59 @@ public final class DownloadManager {
         }
     }
 
-    private void downloadMp4Accelerated(
+    private void downloadMp4Direct(
             String directUrl, String referer, String origin, Path dir, Map<String, Object> job
-    ) throws Exception {
+    ) throws IOException {
         Path finalFile = dir.resolve("video.mp4");
         Path partFile = dir.resolve("video.mp4.part");
-        long[] rangeInfo = HttpSupport.probeRangeSupport(directUrl, HttpSupport.BROWSER_UA, referer, origin, Duration.ofSeconds(6));
-        boolean supportsRange = rangeInfo[0] == 1L;
-        long totalLen = rangeInfo[1];
-        AtomicLong downloaded = new AtomicLong(0L);
-        long startAt = System.currentTimeMillis();
-
-        if (supportsRange && totalLen >= MP4_RANGE_THRESHOLD) {
-            int chunks = MP4_RANGE_WORKERS;
-            long chunkSize = (totalLen + chunks - 1L) / chunks;
-            job.put("totalSegments", chunks);
-            AtomicInteger doneChunks = new AtomicInteger(0);
-            ExecutorService mp4Pool = Executors.newFixedThreadPool(chunks);
-            try (RandomAccessFile raf = new RandomAccessFile(partFile.toFile(), "rw")) {
-                raf.setLength(totalLen);
-                ScheduledExecutorService ticker = Executors.newSingleThreadScheduledExecutor();
-                ticker.scheduleAtFixedRate(() -> {
-                    long b = downloaded.get();
-                    long elapsed = Math.max(1L, System.currentTimeMillis() - startAt);
-                    long bps = (b * 1000L) / elapsed;
-                    job.put("bytes", b);
-                    job.put("speedBps", bps);
-                    job.put("percent", Math.min(99, (int) ((b * 100L) / totalLen)));
-                    job.put("etaSec", bps > 0 ? (int) Math.min(36000, Math.max(0L, totalLen - b) / bps) : -1);
-                }, 400, 500, TimeUnit.MILLISECONDS);
-                List<Future<?>> futs = new ArrayList<>(chunks);
-                try {
-                    for (int c = 0; c < chunks; c++) {
-                        final long s = c * chunkSize;
-                        final long e = Math.min(totalLen - 1L, s + chunkSize - 1L);
-                        if (s > e) break;
-                        futs.add(mp4Pool.submit(() -> {
-                            IOException last = null;
-                            for (int att = 0; att < 3; att++) {
-                                try {
-                                    HttpSupport.httpGetRangeToFile(directUrl, HttpSupport.BROWSER_UA, referer, origin, s, e, raf, Duration.ofSeconds(40), downloaded);
-                                    job.put("doneSegments", doneChunks.incrementAndGet());
-                                    return null;
-                                } catch (IOException ex) {
-                                    last = ex;
-                                    Thread.sleep(300L * (att + 1));
-                                }
-                            }
-                            throw last;
-                        }));
+        job.put("totalSegments", 1);
+        java.net.HttpURLConnection conn = null;
+        boolean err = false;
+        try {
+            conn = HttpSupport.openFollowingRedirects(directUrl, "GET", HttpSupport.BROWSER_UA, referer, origin, null, Duration.ofSeconds(45));
+            int status = conn.getResponseCode();
+            if (status >= 400) {
+                err = true;
+                throw new IOException("HTTP " + status + " from " + NetworkCompatManager.sanitizeUrlForLog(directUrl));
+            }
+            long expected = conn.getContentLengthLong();
+            long written = 0L;
+            byte[] buf = new byte[65536];
+            try (InputStream in = new BufferedInputStream(conn.getInputStream(), 65536);
+                 OutputStream out = new BufferedOutputStream(Files.newOutputStream(partFile), 65536)) {
+                int n;
+                long lastUi = 0L;
+                while ((n = in.read(buf)) != -1) {
+                    out.write(buf, 0, n);
+                    written += n;
+                    long now = System.currentTimeMillis();
+                    if (now - lastUi >= 250L) {
+                        lastUi = now;
+                        job.put("bytes", written);
+                        if (expected > 0) {
+                            job.put("percent", Math.min(99, (int) ((written * 100L) / expected)));
+                        }
                     }
-                    for (Future<?> f : futs) f.get();
-                } catch (Exception ex) {
-                    for (Future<?> f : futs) f.cancel(true);
-                    throw ex;
-                } finally {
-                    ticker.shutdownNow();
-                    mp4Pool.shutdownNow();
                 }
             }
-            moveAtomically(partFile, finalFile);
-            job.put("bytes", totalLen);
-            job.put("percent", 100);
-            return;
-        }
-
-        // Single-stream fallback written straight to disk (zero full-file RAM buffer)
-        job.put("totalSegments", 1);
-        try (RandomAccessFile raf = new RandomAccessFile(partFile.toFile(), "rw")) {
-            raf.setLength(0L);
-            long written = HttpSupport.httpGetRangeToFile(directUrl, HttpSupport.BROWSER_UA, referer, origin, -1L, -1L, raf, Duration.ofSeconds(60), downloaded);
+            if (expected > 0 && written != expected) {
+                err = true;
+                throw new IOException("Truncated video download: got " + written + " of " + expected + " bytes");
+            }
+            if (written == 0) {
+                err = true;
+                throw new IOException("Empty video response from " + HttpSupport.hostOf(directUrl));
+            }
             moveAtomically(partFile, finalFile);
             job.put("doneSegments", 1);
             job.put("bytes", written);
             job.put("percent", 100);
+        } catch (IOException e) {
+            err = true;
+            try { Files.deleteIfExists(partFile); } catch (IOException ignored) {}
+            throw e;
+        } finally {
+            if (err && conn != null) conn.disconnect();
         }
     }
 
@@ -611,48 +524,18 @@ public final class DownloadManager {
         return !fallback720Url.isEmpty() ? fallback720Url : bestUrl;
     }
 
-    private Semaphore hostGate(String url) {
-        String host = HttpSupport.hostOf(url);
-        if (host.isEmpty()) host = "default";
-        return hostSemaphores.computeIfAbsent(host, k -> new Semaphore(MAX_PER_HOST_CONCURRENCY));
-    }
-
-    private void awaitHostCooldown(String host) throws InterruptedException {
-        if (host.isEmpty()) return;
-        Long until = hostCooldownUntil.get(host);
-        if (until == null) return;
-        long waitMs = until - System.currentTimeMillis();
-        if (waitMs > 0) {
-            Thread.sleep(Math.min(waitMs, 15_000L));
-        }
-    }
-
-    private byte[] fetchVerifiedWithBackoff(String url, String referer, String origin, int retries)
+    private static byte[] fetchBytesWithRetry(String url, String referer, String origin, int retries)
             throws IOException, InterruptedException {
-        String host = HttpSupport.hostOf(url);
-        Semaphore gate = hostGate(url);
         IOException last = null;
+        long[] backoffs = { 200L, 450L, 900L };
         for (int i = 0; i <= retries; i++) {
-            awaitHostCooldown(host);
-            gate.acquire();
             try {
                 return HttpSupport.httpGetBytesVerified(url, HttpSupport.BROWSER_UA, referer, origin, Duration.ofSeconds(25));
             } catch (IOException e) {
                 last = e;
-                String msg = e.getMessage() == null ? "" : e.getMessage();
-                boolean rateLimited = msg.contains("HTTP 429") || msg.contains("HTTP 503");
                 if (i < retries) {
-                    long backoffMs = rateLimited
-                        ? Math.min(15_000L, 2000L * (1L << Math.min(i, 3)))
-                        : Math.min(3_000L, 350L * (1L << Math.min(i, 3)));
-                    if (rateLimited && !host.isEmpty()) {
-                        long target = System.currentTimeMillis() + backoffMs;
-                        hostCooldownUntil.merge(host, target, Math::max);
-                    }
-                    Thread.sleep(backoffMs);
+                    Thread.sleep(backoffs[Math.min(i, backoffs.length - 1)]);
                 }
-            } finally {
-                gate.release();
             }
         }
         throw last;

@@ -7485,8 +7485,8 @@
     let queued = 0;
     let failed = 0;
     let cursor = 0;
-    const resolveWorkers = Math.min(3, list.length);
-    toast(`Starting parallel download of ${list.length} episode${list.length === 1 ? '' : 's'}...`);
+    const resolveWorkers = Math.min(6, list.length);
+    toast(`Starting download of ${list.length} episode${list.length === 1 ? '' : 's'}...`);
 
     const worker = async () => {
       while (cursor < list.length) {
@@ -7565,7 +7565,7 @@
     await Promise.all(Array.from({ length: resolveWorkers }, () => worker()));
     toast(failed > 0
       ? `Queued ${queued} episode${queued === 1 ? '' : 's'} (${failed} unavailable)`
-      : `Queued ${queued} episode${queued === 1 ? '' : 's'} in parallel`);
+      : `Queued ${queued} episode${queued === 1 ? '' : 's'}`);
     refreshDownloadButtonState();
   }
 
@@ -7919,13 +7919,12 @@
           ${resumePct > 0 ? `<div class="phi-dl-prog"><span style="width:${resumePct}%"></span></div>` : ''}
           ${!done && dl.status === 'downloading' ? `
             <div class="phi-dl-prog"><span style="width:${Number(dl.percent || 0)}%"></span></div>
-            <div class="phi-dl-status-txt">Downloading ${dl.doneSegments || 0}/${dl.totalSegments || '?'} (${dl.percent || 0}%)${Number(dl.speedBps || 0) > 0 ? ` · ${formatBytes(dl.speedBps)}/s` : ''}${Number(dl.etaSec || -1) > 0 ? ` · ${dl.etaSec}s left` : ''}</div>
+            <div class="phi-dl-status-txt">Downloading ${dl.doneSegments || 0}/${dl.totalSegments || '?'} (${dl.percent || 0}%)</div>
           ` : dl.status === 'failed' ? `
             <div class="phi-dl-status-txt is-err">Failed: ${esc(dl.error || 'Unknown error')}</div>
           ` : (resumeSec > 2 ? `<div class="phi-dl-status-txt" style="color:#38d5ee">Left at ${formatClock(resumeSec)}${durSec > 10 ? ` / ${formatClock(durSec)}` : ''}</div>` : '')}
           <div class="phi-dl-inline-actions">
             ${done && resumeSec > 2 ? `<button class="phi-dl-cont-pill" data-continue-local="${esc(dl.id)}" data-resume-sec="${Math.floor(resumeSec)}" type="button">${PHI_PLAY_SVG}<span>Continue ${formatClock(resumeSec)}</span></button>` : ''}
-            ${dl.status === 'failed' && dl.directUrl ? `<button class="phi-dl-del-link" data-resume-local="${esc(dl.id)}" type="button" style="color:#38d5ee">${PHI_RESET_SVG}<span>Resume</span></button>` : ''}
             <button class="phi-dl-del-link" data-del-local="${esc(dl.id)}" type="button">${PHI_TRASH_SVG}<span>Delete</span></button>
           </div>
         </div>
@@ -7947,24 +7946,6 @@
         if (!dl) return;
         const cont = findAnimeContinueForDownload(dl);
         openOfflineDownload(dl, { resumeTime: Number(cont?.playbackTime || 0) });
-      });
-    });
-    container.querySelectorAll('[data-resume-local]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        if (btn.disabled) return;
-        btn.disabled = true;
-        try {
-          await api('/api/downloads/resume', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: btn.dataset.resumeLocal }),
-          });
-          toast('Resuming download...');
-          refreshFn();
-        } catch (err) {
-          btn.disabled = false;
-          toast(`Resume failed: ${err.message}`);
-        }
       });
     });
     container.querySelectorAll('[data-del-local]').forEach((btn) => {
@@ -8898,6 +8879,8 @@
     stopNovelTts();
     state.route = 'novel-reader';
     setNavActive('novels');
+    closeMediaModeArc();
+    closeCollectionMenu();
     document.body.classList.add('novel-immersive');
     topbar.classList.add('reader-hidden');
     state.novelReader.chapterIndex = chapterIndex;
