@@ -92,10 +92,15 @@ public final class MainActivity extends Activity {
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
     private volatile MiniHttpServer server;
+    private static volatile MiniHttpServer sharedServer;
+    private static volatile String sharedServerOriginUrl = "";
     private volatile boolean serverBooting = false;
     private volatile boolean webLoaded = false;
     private volatile boolean videoModeActive = false;
     private volatile String serverOriginUrl = "";
+    private volatile String pendingDlNotifRoute = "";
+    private volatile String pendingDlNotifAction = "";
+    private volatile String pendingDlNotifEventJson = "";
     private volatile int bootRetryCount = 0;
     private ConnectivityManager.NetworkCallback networkCallback;
     private volatile String lastTransportKey = "";
@@ -107,6 +112,7 @@ public final class MainActivity extends Activity {
     private static final int REQ_IMPORT_JSON = 4101;
     private static final int REQ_EXPORT_JSON = 4102;
     private static final int REQ_NATIVE_PLAYER = 4103;
+    private static final int REQ_POST_NOTIFICATIONS = 4104;
     private static final String UPDATE_VERSION_JSON_URL = "https://github.com/not-using-namespace/Phi/releases/latest/download/version.json";
     private static final String UPDATE_API_LATEST_URL = "https://api.github.com/repos/not-using-namespace/Phi/releases/latest";
     private static final String UPDATE_DEFAULT_APK_URL = "https://github.com/not-using-namespace/Phi/releases/latest/download/Phi.apk";
@@ -268,6 +274,20 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void installDownloadedUpdate() {
             runOnUiThread(() -> triggerApkInstall(new File(new File(getFilesDir(), "updates"), UpdateFileProvider.UPDATE_FILE_NAME)));
+        }
+
+        @JavascriptInterface
+        public void ensureNotificationPermission() {
+            runOnUiThread(() -> {
+                try {
+                    DownloadService.ensureChannels(MainActivity.this);
+                    if (Build.VERSION.SDK_INT >= 33
+                            && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                            != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{ android.Manifest.permission.POST_NOTIFICATIONS }, REQ_POST_NOTIFICATIONS);
+                    }
+                } catch (Throwable ignored) {}
+            });
         }
 
         @JavascriptInterface
@@ -504,6 +524,8 @@ public final class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         try {
+            DownloadService.ensureChannels(this);
+            captureNotificationIntent(getIntent());
             installDiskHttpCache();
 
             // Start local HTTP server immediately in parallel with WebView initialization
@@ -571,6 +593,7 @@ public final class MainActivity extends Activity {
                     if (splashOverlay != null) {
                         splashOverlay.setVisibility(View.GONE);
                     }
+                    flushPendingNotificationIntent();
                 }
 
                 @Override
@@ -1378,7 +1401,51 @@ public final class MainActivity extends Activity {
         AniCliWebServer.configureAndroidBridges(this::detectStorageVolumes, this::checkWifiConnected);
         // Register AndroidKeyStore AES-GCM secret store & read-only network transport diagnostics
         AniCliWebServer.configureNetworkCompatBridges(createAndroidSecretStore(), this::readAndroidNetworkInfo);
+        // Register background foreground-service notification bridge for anime, manga, and manhwa downloads
+        final Context appCtx = getApplicationContext();
+        AniCliWebServer.configureDownloadNotifier(new AniCliWebServer.DownloadNotifier() {
+            @Override
+            public void onStateChanged(Map<String, Object> activeSnapshot) {
+                DownloadService.syncState(appCtx, activeSnapshot);
+            }
+
+            @Override
+            public void onTerminalEvent(Map<String, Object> event) {
+                DownloadService.postTerminalNotification(appCtx, event);
+                try {
+                    JSONObject obj = new JSONObject();
+                    for (Map.Entry<String, Object> e : event.entrySet()) {
+                        obj.put(e.getKey(), e.getValue());
+                    }
+                    final String json = obj.toString();
+                    runOnUiThread(() -> {
+                        try {
+                            if (webView != null && webLoaded) {
+                                webView.evaluateJavascript(
+                                    "window.__psiOnDownloadEvent && window.__psiOnDownloadEvent(" + json + ");",
+                                    null
+                                );
+                            }
+                        } catch (Throwable ignored) {}
+                    });
+                } catch (Throwable ignored) {}
+            }
+        });
         registerNetworkChangeCallback();
+
+        // Reuse already-running server kept alive by DownloadService during background downloads
+        if (sharedServer != null && sharedServer.isRunning() && !sharedServerOriginUrl.isEmpty()) {
+            this.server = sharedServer;
+            this.serverOriginUrl = sharedServerOriginUrl;
+            final String reuseUrl = sharedServerOriginUrl;
+            serverBooting = false;
+            runOnUiThread(() -> {
+                if (webView != null && !webLoaded) {
+                    webView.loadUrl(reuseUrl);
+                }
+            });
+            return;
+        }
 
         AssetProvider assets = relPath -> {
             String clean = relPath.startsWith("/") ? relPath.substring(1) : relPath;
@@ -1405,8 +1472,10 @@ public final class MainActivity extends Activity {
                     srv = AniCliWebServer.startServer(appRoot.toPath(), 0, assets);
                 }
                 MainActivity.this.server = srv;
+                sharedServer = srv;
                 final String url = "http://127.0.0.1:" + srv.getPort() + "/";
                 MainActivity.this.serverOriginUrl = url;
+                sharedServerOriginUrl = url;
                 final boolean portChanged = prevOrigin != null && !prevOrigin.isEmpty() && !prevOrigin.equals(url);
                 runOnUiThread(() -> {
                     if (webView != null && (!webLoaded || portChanged)) {
@@ -1766,6 +1835,52 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        captureNotificationIntent(intent);
+        flushPendingNotificationIntent();
+    }
+
+    private void captureNotificationIntent(Intent intent) {
+        if (intent == null) return;
+        String route = intent.getStringExtra(DownloadService.EXTRA_ROUTE);
+        String action = intent.getStringExtra(DownloadService.EXTRA_ACTION);
+        String evJson = intent.getStringExtra(DownloadService.EXTRA_EVENT_JSON);
+        if (route != null && !route.isEmpty()) {
+            pendingDlNotifRoute = route;
+            pendingDlNotifAction = action == null ? "" : action;
+            pendingDlNotifEventJson = evJson == null ? "" : evJson;
+            intent.removeExtra(DownloadService.EXTRA_ROUTE);
+            intent.removeExtra(DownloadService.EXTRA_ACTION);
+            intent.removeExtra(DownloadService.EXTRA_EVENT_JSON);
+        }
+    }
+
+    private void flushPendingNotificationIntent() {
+        if (!webLoaded || webView == null) return;
+        final String route = pendingDlNotifRoute;
+        if (route == null || route.isEmpty()) return;
+        final String action = pendingDlNotifAction;
+        final String evJson = pendingDlNotifEventJson;
+        pendingDlNotifRoute = "";
+        pendingDlNotifAction = "";
+        pendingDlNotifEventJson = "";
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("route", route);
+            if (action != null && !action.isEmpty()) payload.put("action", action);
+            if (evJson != null && !evJson.isEmpty()) payload.put("event", new JSONObject(evJson));
+            final String js = "window.__psiOnDownloadNotificationTap && window.__psiOnDownloadNotificationTap(" + payload.toString() + ");";
+            webView.post(() -> {
+                try {
+                    if (webView != null) webView.evaluateJavascript(js, null);
+                } catch (Throwable ignored) {}
+            });
+        } catch (Throwable ignored) {}
+    }
+
+    @Override
     protected void onDestroy() {
         try {
             if (networkCallback != null) {
@@ -1793,8 +1908,13 @@ public final class MainActivity extends Activity {
             }
         } catch (Throwable ignored) {}
         try {
-            if (server != null) {
+            // Keep the local server alive while DownloadService is running background downloads
+            if (server != null && !DownloadService.isRunning()) {
                 server.stop();
+                if (sharedServer == server) {
+                    sharedServer = null;
+                    sharedServerOriginUrl = "";
+                }
                 server = null;
             }
         } catch (Throwable ignored) {}

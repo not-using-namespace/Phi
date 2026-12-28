@@ -5,12 +5,22 @@
 
   <p>
     <a href="https://github.com/not-using-namespace/Phi/releases/latest">
-      <img src="https://img.shields.io/badge/Release-v2.1.3-d61f2c?style=for-the-badge&logo=android&logoColor=white" alt="Download Phi v2.1.3 APK" />
+      <img src="https://img.shields.io/badge/Release-v2.1.4-d61f2c?style=for-the-badge&logo=android&logoColor=white" alt="Download Phi v2.1.4 APK" />
     </a>
     <img src="https://img.shields.io/badge/Java-17%2B-orange?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 17+" />
     <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3ddc84?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0+" />
   </p>
 </div>
+
+---
+
+## What's New in v2.1.4
+
+- **Background Downloading (Anime, Manhwa &amp; Manga)** — Downloads now run inside an Android `dataSync` foreground service (`DownloadService`) with a partial `WakeLock` (30-min safety timeout) and keep the local server alive across activity recreation/backgrounding so downloads finish even when Phi is minimized or the screen is off.
+- **Live Progress Notification** — Silent ongoing notification (`phi_dl_progress`) displaying active item count, combined percentage, title/episode/chapter breakdown, **Pause** control (for manga/manhwa queue), and tap-to-open Offline Downloads.
+- **Download Complete &amp; Failed Push Notifications** — High-importance alert channel (`phi_dl_alerts`) notifying when each anime episode or manga/manhwa chapter finishes or fails.
+- **Restart &amp; Switch Source Prompt** — Failed notifications include direct **Restart** (inline broadcast action via `DownloadActionReceiver`) and **Switch Source** / **Pick Server** actions. Tapping opens the new in-app `#downloadFailureDialog` prompt (also triggered automatically in-app or from failed card buttons) to restart the download, switch manga/manhwa providers (`WeebCentral`, `Mgeko`, `MangaPill`, `MangaDex`, `Atsu`) via `POST /api/manga-downloads/switch-source`, or jump to the anime episode to pick another server/quality.
+- **Android 13+ Notification Permission &amp; Manifest Updates** — Added `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS`, and `WAKE_LOCK` permissions, runtime prompt via `PsiAndroid.ensureNotificationPermission()`, and notification tap intent routing in `MainActivity`.
 
 ---
 

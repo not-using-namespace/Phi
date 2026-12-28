@@ -7,6 +7,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -23,11 +24,75 @@ public final class DownloadManager {
     private final Path downloadsRoot;
     private final Path indexFile;
     private final Map<String, Map<String, Object>> jobs = new ConcurrentHashMap<>();
+    private final Map<String, RestartSpec> restartSpecs = new ConcurrentHashMap<>();
+    private volatile Runnable onProgressListener;
+    private volatile Consumer<Map<String, Object>> onTerminalListener;
+    private final AtomicLong lastProgressEmitAt = new AtomicLong(0L);
     private final ExecutorService executor = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "phi-dl");
         t.setDaemon(true);
         return t;
     });
+
+    private record RestartSpec(String directUrl, String audioUrl, String format, String referer, String origin, String subUrl, String mode) {}
+
+    public void setListeners(Runnable onProgress, Consumer<Map<String, Object>> onTerminal) {
+        this.onProgressListener = onProgress;
+        this.onTerminalListener = onTerminal;
+    }
+
+    private void emitProgress(boolean force) {
+        Runnable r = this.onProgressListener;
+        if (r == null) return;
+        long now = System.currentTimeMillis();
+        long prev = lastProgressEmitAt.get();
+        if (!force && (now - prev) < 600L) return;
+        if (force || lastProgressEmitAt.compareAndSet(prev, now)) {
+            if (force) lastProgressEmitAt.set(now);
+            try { r.run(); } catch (Throwable ignored) {}
+        }
+    }
+
+    private void emitTerminal(Map<String, Object> job, String status, String error) {
+        Consumer<Map<String, Object>> c = this.onTerminalListener;
+        if (c == null) return;
+        Map<String, Object> ev = new LinkedHashMap<>();
+        ev.put("status", status);
+        ev.put("mediaType", "anime");
+        ev.put("id", Json.str(job, "id"));
+        ev.put("title", Json.str(job, "title"));
+        ev.put("episode", Json.str(job, "episode"));
+        ev.put("mode", Json.str(job, "mode"));
+        ev.put("quality", Json.str(job, "quality"));
+        ev.put("miruroId", Json.str(job, "miruroId"));
+        ev.put("anilistId", Json.str(job, "anilistId"));
+        ev.put("source", "anime");
+        ev.put("label", "EP " + Json.str(job, "episode"));
+        ev.put("error", error == null ? "" : error);
+        ev.put("canRestart", restartSpecs.containsKey(Json.str(job, "id")));
+        try { c.accept(ev); } catch (Throwable ignored) {}
+    }
+
+    public int[] getActiveProgress() {
+        int active = 0;
+        int pctSum = 0;
+        for (Map<String, Object> j : jobs.values()) {
+            if ("downloading".equals(Json.str(j, "status"))) {
+                active++;
+                pctSum += Json.numInt(j.get("percent"), 0);
+            }
+        }
+        return new int[]{ active, active > 0 ? Math.min(100, pctSum / active) : 0 };
+    }
+
+    public String getFirstActiveLabel() {
+        for (Map<String, Object> j : jobs.values()) {
+            if ("downloading".equals(Json.str(j, "status"))) {
+                return Json.str(j, "title") + " · EP " + Json.str(j, "episode") + " (" + Json.numInt(j.get("percent"), 0) + "%)";
+            }
+        }
+        return "";
+    }
 
     public DownloadManager(Path projectRoot) throws IOException {
         this.downloadsRoot = projectRoot.resolve("data").resolve("downloads");
@@ -64,7 +129,9 @@ public final class DownloadManager {
     public List<Map<String, Object>> listDownloads() {
         List<Map<String, Object>> list = new ArrayList<>();
         for (Map<String, Object> j : jobs.values()) {
-            list.add(new LinkedHashMap<>(j));
+            Map<String, Object> copy = new LinkedHashMap<>(j);
+            copy.put("canRestart", restartSpecs.containsKey(Json.str(j, "id")));
+            list.add(copy);
         }
         list.sort((a, b) -> Long.compare(
             ((Number) b.getOrDefault("createdAt", 0L)).longValue(),
@@ -119,10 +186,40 @@ public final class DownloadManager {
         job.put("error", "");
 
         jobs.put(id, job);
+        restartSpecs.put(id, new RestartSpec(directUrl, audioUrl, format, referer, origin, subUrl, Json.str(req, "mode")));
         persistIndex();
+        emitProgress(true);
 
         executor.submit(() -> runDownloadJob(id, job, directUrl, audioUrl, format, referer, origin, subUrl, Json.str(req, "mode")));
-        return new LinkedHashMap<>(job);
+        Map<String, Object> out = new LinkedHashMap<>(job);
+        out.put("canRestart", true);
+        return out;
+    }
+
+    public Map<String, Object> restartDownload(String rawId) {
+        String id = sanitizeId(rawId == null ? "" : rawId);
+        Map<String, Object> job = jobs.get(id);
+        if (job == null) {
+            throw new IllegalArgumentException("Download job not found");
+        }
+        if ("downloading".equals(Json.str(job, "status"))) {
+            return new LinkedHashMap<>(job);
+        }
+        RestartSpec spec = restartSpecs.get(id);
+        if (spec == null || spec.directUrl().isEmpty()) {
+            throw new IllegalArgumentException("Source link expired — open the episode to pick a server and restart");
+        }
+        job.put("status", "downloading");
+        job.put("percent", 0);
+        job.put("doneSegments", 0);
+        job.put("bytes", 0L);
+        job.put("error", "");
+        persistIndex();
+        emitProgress(true);
+        executor.submit(() -> runDownloadJob(id, job, spec.directUrl(), spec.audioUrl(), spec.format(), spec.referer(), spec.origin(), spec.subUrl(), spec.mode()));
+        Map<String, Object> out = new LinkedHashMap<>(job);
+        out.put("canRestart", true);
+        return out;
     }
 
     private void runDownloadJob(
@@ -155,6 +252,8 @@ public final class DownloadManager {
                 job.put("localUrl", "/api/downloads/file/" + id + "/video.mp4");
                 job.put("status", "completed");
                 persistIndex();
+                emitProgress(true);
+                emitTerminal(job, "completed", "");
                 return;
             }
 
@@ -206,6 +305,7 @@ public final class DownloadManager {
                         job.put("doneSegments", d);
                         job.put("bytes", b);
                         job.put("percent", Math.min(99, (d * 100) / tasks.size()));
+                        emitProgress(false);
                         return null;
                     });
                 }
@@ -243,10 +343,15 @@ public final class DownloadManager {
             job.put("percent", 100);
             job.put("status", "completed");
             persistIndex();
+            emitProgress(true);
+            emitTerminal(job, "completed", "");
         } catch (Exception e) {
+            String msg = e.getMessage() != null ? e.getMessage() : e.toString();
             job.put("status", "failed");
-            job.put("error", e.getMessage() != null ? e.getMessage() : e.toString());
+            job.put("error", msg);
             persistIndex();
+            emitProgress(true);
+            emitTerminal(job, "failed", msg);
         }
     }
 
@@ -313,6 +418,7 @@ public final class DownloadManager {
 
     public boolean deleteDownload(String id) throws IOException {
         String clean = sanitizeId(id);
+        restartSpecs.remove(clean);
         Map<String, Object> removed = jobs.remove(clean);
         Path dir = downloadsRoot.resolve(clean);
         if (Files.isDirectory(dir)) {
@@ -440,6 +546,7 @@ public final class DownloadManager {
                         if (expected > 0) {
                             job.put("percent", Math.min(99, (int) ((written * 100L) / expected)));
                         }
+                        emitProgress(false);
                     }
                 }
             }

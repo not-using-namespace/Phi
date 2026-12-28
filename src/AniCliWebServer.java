@@ -35,11 +35,87 @@ public final class AniCliWebServer {
     private final NovelDownloadManager novelDownloads;
     private final Map<String, String> comicTitleCache = new ConcurrentHashMap<>();
     private final Map<String, Object[]> chapterFillCache = new ConcurrentHashMap<>();
+    public interface DownloadNotifier {
+        void onStateChanged(Map<String, Object> activeSnapshot);
+        void onTerminalEvent(Map<String, Object> event);
+    }
+
     private static volatile ComicDownloadManager.StorageProvider sharedStorageProvider;
     private static volatile BooleanSupplier sharedWifiChecker;
     private static volatile NetworkCompatManager.SecretStore sharedSecretStore;
     private static volatile java.util.function.Supplier<Map<String, Object>> sharedNetInfoSupplier;
+    private static volatile DownloadNotifier sharedDownloadNotifier;
     private static volatile AniCliWebServer activeInstance;
+
+    public static void configureDownloadNotifier(DownloadNotifier notifier) {
+        sharedDownloadNotifier = notifier;
+        AniCliWebServer inst = activeInstance;
+        if (inst != null && notifier != null) {
+            notifier.onStateChanged(inst.buildActiveDownloadSnapshot());
+        }
+    }
+
+    public static Map<String, Object> getActiveDownloadSnapshot() {
+        AniCliWebServer inst = activeInstance;
+        return inst != null ? inst.buildActiveDownloadSnapshot() : Map.of("activeCount", 0, "animeActive", 0, "comicActive", 0, "percent", 0, "detail", "");
+    }
+
+    public static void restartDownloadByType(String mediaType, String id) {
+        AniCliWebServer inst = activeInstance;
+        if (inst == null || id == null || id.trim().isEmpty()) return;
+        if ("anime".equalsIgnoreCase(mediaType)) {
+            inst.downloads.restartDownload(id);
+        } else {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("action", "resume");
+            body.put("id", id);
+            inst.comicDownloads.control(body);
+        }
+    }
+
+    public static void pauseComicQueue() {
+        AniCliWebServer inst = activeInstance;
+        if (inst == null) return;
+        inst.comicDownloads.control(Map.of("action", "pause"));
+    }
+
+    private Map<String, Object> buildActiveDownloadSnapshot() {
+        int[] an = downloads.getActiveProgress();
+        int[] cm = comicDownloads.getActiveProgress();
+        int totalActive = an[0] + cm[0];
+        int avgPct = totalActive > 0 ? Math.min(100, ((an[1] * an[0]) + (cm[1] * cm[0])) / totalActive) : 0;
+        String detail = "";
+        if (totalActive == 1) {
+            detail = an[0] > 0 ? downloads.getFirstActiveLabel() : comicDownloads.getFirstActiveLabel();
+        } else if (totalActive > 1) {
+            StringBuilder sb = new StringBuilder();
+            if (an[0] > 0) sb.append(an[0]).append(" anime");
+            if (cm[0] > 0) {
+                if (sb.length() > 0) sb.append(" · ");
+                sb.append(cm[0]).append(" manga/manhwa");
+            }
+            detail = sb.toString();
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("activeCount", totalActive);
+        out.put("animeActive", an[0]);
+        out.put("comicActive", cm[0]);
+        out.put("percent", avgPct);
+        out.put("detail", detail);
+        return out;
+    }
+
+    private void emitDownloadStateChanged() {
+        DownloadNotifier n = sharedDownloadNotifier;
+        if (n == null) return;
+        try { n.onStateChanged(buildActiveDownloadSnapshot()); } catch (Throwable ignored) {}
+    }
+
+    private void emitDownloadTerminalEvent(Map<String, Object> ev) {
+        DownloadNotifier n = sharedDownloadNotifier;
+        if (n == null) return;
+        try { n.onTerminalEvent(ev); } catch (Throwable ignored) {}
+    }
 
     public static void notifyNetworkChanged(String transport) {
         AniCliWebServer inst = activeInstance;
@@ -101,6 +177,8 @@ public final class AniCliWebServer {
             projectRoot, sharedStorageProvider, sharedWifiChecker,
             this.atsu, this.weebCentral, this.mangaPill, this.mangaDex, this.mgeko
         );
+        this.downloads.setListeners(this::emitDownloadStateChanged, this::emitDownloadTerminalEvent);
+        this.comicDownloads.setListeners(this::emitDownloadStateChanged, this::emitDownloadTerminalEvent);
         activeInstance = this;
     }
 
@@ -615,6 +693,14 @@ public final class AniCliWebServer {
                     Map<String, Object> body = Json.asMap(Json.parse(ex.bodyString()));
                     HttpSupport.sendJson(ex, 200, downloads.startDownload(body));
                 }
+                case "/api/downloads/restart" -> {
+                    if (!"POST".equalsIgnoreCase(ex.method())) {
+                        HttpSupport.sendJson(ex, 405, Map.of("error", "POST required"));
+                        return;
+                    }
+                    Map<String, Object> body = Json.asMap(Json.parse(ex.bodyString()));
+                    HttpSupport.sendJson(ex, 200, downloads.restartDownload(Json.str(body, "id")));
+                }
                 case "/api/downloads/delete" -> {
                     String id = q.getOrDefault("id", "").trim();
                     HttpSupport.sendJson(ex, 200, Map.of("deleted", downloads.deleteDownload(id)));
@@ -650,6 +736,30 @@ public final class AniCliWebServer {
                     }
                     Map<String, Object> body = Json.asMap(Json.parse(ex.bodyString()));
                     HttpSupport.sendJson(ex, 200, comicDownloads.control(body));
+                }
+                case "/api/manga-downloads/switch-source" -> {
+                    if (!"POST".equalsIgnoreCase(ex.method())) {
+                        HttpSupport.sendJson(ex, 405, Map.of("error", "POST required"));
+                        return;
+                    }
+                    Map<String, Object> body = Json.asMap(Json.parse(ex.bodyString()));
+                    String jobId = Json.str(body, "id").trim();
+                    String newSource = Json.str(body, "source").trim().toLowerCase(Locale.ROOT);
+                    Map<String, Object> job = comicDownloads.getJobSnapshot(jobId);
+                    if (job == null) {
+                        HttpSupport.sendJson(ex, 404, Map.of("error", "Download job not found"));
+                        return;
+                    }
+                    String title = Json.str(job, "seriesTitle");
+                    String chNum = Json.str(job, "chapter");
+                    String type = Json.str(job, "mediaType");
+                    String newChId = findChapterIdOnSource(newSource, title, chNum, type);
+                    if (newChId.isEmpty()) {
+                        HttpSupport.sendJson(ex, 404, Map.of("error", "Chapter " + chNum + " was not found on " + newSource));
+                        return;
+                    }
+                    Map<String, Object> summary = comicDownloads.requeueWithNewSource(jobId, newSource, newChId);
+                    HttpSupport.sendJson(ex, 200, Map.of("switched", true, "source", newSource, "chapterId", newChId, "summary", summary));
                 }
                 case "/api/manga-downloads/delete" -> {
                     Map<String, Object> body = ex.bodyString().isBlank() ? Map.of() : Json.asMap(Json.parse(ex.bodyString()));
@@ -1576,6 +1686,56 @@ public final class AniCliWebServer {
             Thread.currentThread().interrupt();
             return null;
         }
+    }
+
+    private String findChapterIdOnSource(String src, String title, String chapterStr, String type) {
+        if (src == null || src.isEmpty() || title == null || title.isEmpty() || chapterStr == null || chapterStr.isEmpty()) {
+            return "";
+        }
+        String normWanted = normalizeTitle(title);
+        double targetChNum = -1.0;
+        try { targetChNum = Double.parseDouble(chapterStr.trim()); } catch (NumberFormatException ignored) {}
+        String fChStr = chapterStr.trim();
+        try {
+            Map<String, Object> br = switch (src) {
+                case "mgeko" -> mgeko.browse(type.isEmpty() ? "all" : type, title, "followedCount", 1, 8);
+                case "weebcentral" -> weebCentral.browse(type.isEmpty() ? "all" : type, title, "followedCount", 1, 8);
+                case "mangapill" -> mangaPill.browse(type.isEmpty() ? "all" : type, title, 1);
+                case "mangadex" -> mangaDex.browse(type.isEmpty() ? "all" : type, title, "followedCount", 1, 8);
+                default -> atsu.browse(type.isEmpty() ? "all" : type, title, "followedCount", 1, 8);
+            };
+            List<Object> items = Json.asList(br.get("items"));
+            Map<String, Object> match = null;
+            for (Object obj : items) {
+                Map<String, Object> it = Json.asMap(obj);
+                String itTitle = normalizeTitle(Json.str(it, "title"));
+                if (itTitle.equals(normWanted)) { match = it; break; }
+                if (match == null && !normWanted.isEmpty() && (itTitle.contains(normWanted) || normWanted.contains(itTitle))) {
+                    match = it;
+                }
+            }
+            if (match == null) return "";
+            String cid = Json.str(match, "mangadexId");
+            Map<String, Object> chRes = switch (src) {
+                case "mgeko" -> mgeko.chapters(cid, "asc");
+                case "weebcentral" -> weebCentral.chapters(cid, "asc");
+                case "mangapill" -> mangaPill.chapters(cid, "asc");
+                case "mangadex" -> mangaDex.chapters(cid, "en", "asc", 0, 250);
+                default -> atsu.chapters(cid, "asc");
+            };
+            for (Object cObj : Json.asList(chRes.get("chapters"))) {
+                Map<String, Object> ch = Json.asMap(cObj);
+                if (!Json.boolVal(ch.get("readable"), true)) continue;
+                String cs = Json.str(ch, "chapter").trim();
+                if (cs.equals(fChStr)) return Json.str(ch, "id");
+                if (targetChNum >= 0) {
+                    try {
+                        if (Math.abs(Double.parseDouble(cs) - targetChNum) < 1e-4) return Json.str(ch, "id");
+                    } catch (NumberFormatException ignored) {}
+                }
+            }
+        } catch (Exception ignored) {}
+        return "";
     }
 
     private Map<String, Object> fetchComicPagesFromSource(

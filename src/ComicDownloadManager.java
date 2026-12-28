@@ -9,6 +9,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 /**
@@ -49,6 +50,9 @@ public final class ComicDownloadManager {
     private final ExecutorService chapterPool;
     private final ExecutorService pagePool;
     private final Object persistLock = new Object();
+    private volatile Runnable onProgressListener;
+    private volatile Consumer<Map<String, Object>> onTerminalListener;
+    private final AtomicLong lastProgressEmitAt = new AtomicLong(0L);
     private final Map<String, Boolean> atomicMoveSupported = new ConcurrentHashMap<>();
     private volatile List<Map<String, Object>> cachedStorageInfo = null;
     private volatile long cachedStorageAt = 0L;
@@ -263,6 +267,114 @@ public final class ComicDownloadManager {
         for (StorageVolume v : storageProvider.getVolumes()) {
             persistRootIndex(v.id());
         }
+    }
+
+    public void setListeners(Runnable onProgress, Consumer<Map<String, Object>> onTerminal) {
+        this.onProgressListener = onProgress;
+        this.onTerminalListener = onTerminal;
+    }
+
+    private void emitProgress(boolean force) {
+        Runnable r = this.onProgressListener;
+        if (r == null) return;
+        long now = System.currentTimeMillis();
+        long prev = lastProgressEmitAt.get();
+        if (!force && (now - prev) < 600L) return;
+        if (force || lastProgressEmitAt.compareAndSet(prev, now)) {
+            if (force) lastProgressEmitAt.set(now);
+            try { r.run(); } catch (Throwable ignored) {}
+        }
+    }
+
+    private void emitTerminal(Map<String, Object> job, String status, String error) {
+        Consumer<Map<String, Object>> c = this.onTerminalListener;
+        if (c == null) return;
+        String sk = Json.str(job, "seriesKey");
+        Map<String, Object> sm = seriesMeta.get(sk);
+        String mediaType = sm != null ? Json.str(sm, "mediaType") : "";
+        if (mediaType.isEmpty() && sk.contains(":")) mediaType = sk.substring(0, sk.indexOf(':'));
+        if (mediaType.isEmpty()) mediaType = "manhwa";
+        Map<String, Object> ev = new LinkedHashMap<>();
+        ev.put("status", status);
+        ev.put("mediaType", mediaType);
+        ev.put("id", Json.str(job, "id"));
+        ev.put("seriesKey", sk);
+        ev.put("title", Json.str(job, "seriesTitle"));
+        ev.put("chapter", Json.str(job, "chapter"));
+        ev.put("chapterId", Json.str(job, "chapterId"));
+        ev.put("source", Json.str(job, "source"));
+        ev.put("label", "Ch. " + Json.str(job, "chapter"));
+        ev.put("error", error == null ? "" : error);
+        ev.put("canRestart", true);
+        try { c.accept(ev); } catch (Throwable ignored) {}
+    }
+
+    public int[] getActiveProgress() {
+        int active = 0;
+        int pctSum = 0;
+        for (Map<String, Object> cm : chapters.values()) {
+            String st = Json.str(cm, "status");
+            if ("downloading".equals(st) || "queued".equals(st)) {
+                active++;
+                pctSum += Json.numInt(cm.get("percent"), 0);
+            }
+        }
+        return new int[]{ active, active > 0 ? Math.min(100, pctSum / active) : 0 };
+    }
+
+    public String getFirstActiveLabel() {
+        for (Map<String, Object> cm : chapters.values()) {
+            if ("downloading".equals(Json.str(cm, "status"))) {
+                return Json.str(cm, "seriesTitle") + " · Ch. " + Json.str(cm, "chapter") + " (" + Json.numInt(cm.get("percent"), 0) + "%)";
+            }
+        }
+        for (Map<String, Object> cm : chapters.values()) {
+            if ("queued".equals(Json.str(cm, "status"))) {
+                return Json.str(cm, "seriesTitle") + " · Ch. " + Json.str(cm, "chapter") + " (queued)";
+            }
+        }
+        return "";
+    }
+
+    public Map<String, Object> getJobSnapshot(String jobId) {
+        Map<String, Object> cm = chapters.get(jobId);
+        if (cm == null) return null;
+        Map<String, Object> copy = new LinkedHashMap<>(cm);
+        copy.remove("pageFiles");
+        String sk = Json.str(cm, "seriesKey");
+        Map<String, Object> sm = seriesMeta.get(sk);
+        if (sm != null) {
+            copy.put("mediaType", Json.str(sm, "mediaType"));
+        }
+        return copy;
+    }
+
+    public Map<String, Object> requeueWithNewSource(String jobId, String newSource, String newChapterId) {
+        Map<String, Object> cm = chapters.get(jobId);
+        if (cm == null) {
+            throw new IllegalArgumentException("Comic download job not found");
+        }
+        String src = newSource == null ? "" : newSource.trim().toLowerCase(Locale.ROOT);
+        if (src.isEmpty() || newChapterId == null || newChapterId.trim().isEmpty()) {
+            throw new IllegalArgumentException("Missing source or chapter id");
+        }
+        cancelledIds.remove(jobId);
+        cm.put("source", src);
+        cm.put("chapterId", newChapterId.trim());
+        cm.put("status", (wifiOnly && !isWifiConnected()) ? "waiting_wifi" : "queued");
+        cm.put("error", "");
+        cm.put("donePages", 0);
+        cm.put("totalPages", 0);
+        cm.put("percent", 0);
+        cm.put("bytes", 0L);
+        cm.put("pageFiles", new ArrayList<>());
+        deleteChapterFiles(cm);
+        if (queuedOrActive.add(jobId)) queue.offer(jobId);
+        queuePaused = false;
+        persistRootIndex(Json.str(cm, "storageId"));
+        synchronized (this) { notifyAll(); }
+        emitProgress(true);
+        return getStatusSummary();
     }
 
     public boolean isWifiConnected() {
@@ -517,6 +629,7 @@ public final class ComicDownloadManager {
             queuePaused = false;
             persistRootIndex(vol.id());
             synchronized (this) { notifyAll(); }
+            emitProgress(true);
         }
 
         Map<String, Object> res = new LinkedHashMap<>();
@@ -633,6 +746,7 @@ public final class ComicDownloadManager {
             }
             default -> throw new IllegalArgumentException("Unknown download control action: " + action);
         }
+        emitProgress(true);
         return getStatusSummary();
     }
 
@@ -811,6 +925,7 @@ public final class ComicDownloadManager {
             Files.createDirectories(chDir);
             job.put("status", "downloading");
             job.put("error", "");
+            emitProgress(true);
 
             String chId = Json.str(job, "chapterId");
             String source = resolveSourceForChapter(chId, Json.str(job, "source"), "atsu");
@@ -925,6 +1040,7 @@ public final class ComicDownloadManager {
                                 job.put("donePages", d);
                                 job.put("bytes", bytes.get());
                                 job.put("percent", Math.min(99, (d * 100) / currentRawPages.size()));
+                                emitProgress(false);
                             } catch (Exception pageEx) {
                                 failedThisPass.add(idx);
                                 String pm = pageEx.getMessage() != null ? pageEx.getMessage() : pageEx.toString();
@@ -969,16 +1085,23 @@ public final class ComicDownloadManager {
             job.put("status", "completed");
             job.put("completedAt", System.currentTimeMillis());
             persistRootIndex(storageId);
+            emitProgress(true);
+            emitTerminal(job, "completed", "");
         } catch (Exception e) {
             if (!chapters.containsKey(jobId)) return;
             if (cancelledIds.contains(jobId)) {
                 job.put("status", "paused");
+                persistRootIndex(storageId);
+                emitProgress(true);
             } else {
-                job.put("status", "failed");
                 String msg = e.getCause() != null && e.getCause().getMessage() != null ? e.getCause().getMessage() : e.getMessage();
-                job.put("error", msg != null ? msg : e.toString());
+                String errText = msg != null ? msg : e.toString();
+                job.put("status", "failed");
+                job.put("error", errText);
+                persistRootIndex(storageId);
+                emitProgress(true);
+                emitTerminal(job, "failed", errText);
             }
-            persistRootIndex(storageId);
         }
     }
 

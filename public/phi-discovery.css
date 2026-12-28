@@ -4873,6 +4873,95 @@ html[data-pc-app-root] body.novel-immersive .app-root {
   color: #ffffff;
 }
 
+/* Download Failure Prompt (Restart / Switch Source) */
+.phi-dl-fail-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.phi-dl-fail-err {
+  background: rgba(214, 31, 44, 0.14);
+  border: 1px solid rgba(214, 31, 44, 0.35);
+  color: #ff9ea5;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.phi-dl-fail-status {
+  font-size: 12.5px;
+  color: #38d5ee;
+  padding: 4px 2px;
+}
+
+.phi-dl-fail-status.is-err {
+  color: #ff8089;
+}
+
+.phi-dl-fail-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.phi-dl-fail-lbl {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted, #a9a3ae);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 8px;
+}
+
+.phi-dl-fail-src-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.phi-dl-fail-src-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f4f1ea;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.phi-dl-fail-src-btn small {
+  font-size: 11px;
+  font-weight: 600;
+  color: #a9a3ae;
+}
+
+.phi-dl-fail-src-btn.is-current {
+  border-color: rgba(214, 31, 44, 0.55);
+  background: rgba(214, 31, 44, 0.12);
+}
+
+.phi-dl-fail-src-btn:disabled {
+  opacity: 0.45;
+}
+
+.phi-dl-fail-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
 /* Custom colorful vector icons in Mobile Bottom Nav */
 html body .mobile-bottom-nav .mb-nav-btn .mb-nav-svg-icon {
   width: 23px;
