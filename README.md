@@ -5,12 +5,20 @@
 
   <p>
     <a href="https://github.com/not-using-namespace/Phi/releases/latest">
-      <img src="https://img.shields.io/badge/Release-v2.1.2-d61f2c?style=for-the-badge&logo=android&logoColor=white" alt="Download Phi v2.1.2 APK" />
+      <img src="https://img.shields.io/badge/Release-v2.1.3-d61f2c?style=for-the-badge&logo=android&logoColor=white" alt="Download Phi v2.1.3 APK" />
     </a>
     <img src="https://img.shields.io/badge/Java-17%2B-orange?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 17+" />
     <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3ddc84?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0+" />
   </p>
 </div>
+
+---
+
+## Patch Notes — v2.1.3
+
+- **Reverted Anime FDM Download Queue** — Removed the fixed 3-episode pool cap, shared per-host semaphores, 15s cooldown freezes, MP4 multi-range chunking, and `/api/downloads/resume` so new downloads start immediately without waiting on previous ones. Restored the cached-pool architecture with `12`-way bounded HLS segment concurrency and direct `64 KB` buffered MP4 streaming to disk.
+- **Faster Manga &amp; Manhwa Downloads** — Raised concurrency (`4` chapters × `12` pages, `28` global threads at normal priority), replaced per-page `Files.isRegularFile()` stat calls with a single directory scan per chapter, cached SD card `ATOMIC_MOVE` support checks, decoupled `index.json` writes onto a dedicated lock with atomic rename, stripped unused `pageFiles` arrays from status polling, cached storage stats for `3s`, reused in-memory `HttpSupport` image cache entries, shortened retry backoffs, raised connect timeout cap (`3.5s` → `5s`), and aligned `http.maxConnections` to `48`.
+- **Novel Reader Immersive Fix** — Fixed the floating bottom activity bar appearing over the imported/online novel reader by boosting `novel-immersive` CSS hide selector specificity over `.mobile-bottom-nav.phi-nav-3` and closing open explore/collection overlays when entering reading mode.
 
 ---
 
