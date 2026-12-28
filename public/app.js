@@ -10715,4 +10715,1034 @@
             <div class="btn-row" style="justify-content:center;margin-top:12px">
               <button class="btn btn-sm btn-primary" id="phiOfflineRetryBtn" type="button">↻ Retry</button>
               <button class="btn btn-sm" id="phiOfflineLibraryBtn" type="button">Offline Library</button>
-... [truncated for diff preview]
+            </div>
+          </div>
+        `;
+      }
+      document.getElementById('phiOfflineRetryBtn')?.addEventListener('click', () => {
+        state.offlineActiveRoute = '';
+        safeRun(fn);
+      });
+      document.getElementById('phiOfflineLibraryBtn')?.addEventListener('click', () => navigate('downloaded'));
+      document.getElementById('phiOfflineDiagBtn')?.addEventListener('click', () => openFortiGuardModal());
+    }
+  }
+
+  function navigate(route, opts = {}) {
+    if (state.route === 'watch' || state.route === 'reader') {
+      flushActiveProgress(true);
+    }
+    clearDlPollTimer();
+    state.watch.playerGen = (state.watch.playerGen || 0) + 1;
+    state.watch.fallbackLocked = false;
+    state.routeSeq++;
+
+    if (ONLINE_ONLY_ROUTES.has(route) && isDeviceOffline()) {
+      if (opts.forceOnlineRetry) {
+        toast('Still offline — check Wi-Fi or mobile data');
+      }
+      renderOfflineActivity(route, {
+        title: "You're Offline",
+        description: 'Connection to the server is unavailable. Your downloaded episodes, offline chapters, and saved library are still accessible.',
+        onRetry: () => navigate(route, { forceOnlineRetry: true }),
+      });
+      return;
+    }
+
+    closeMediaModeArc();
+    closeCollectionMenu();
+    state.offlineActiveRoute = '';
+    if (route === 'home') safeRun(() => renderHome(Boolean(opts.forceOnlineRetry)));
+    else if (route === 'anime') safeRun(() => renderAnimeCatalog());
+    else if (route === 'manhwa') safeRun(() => renderMangaCatalog('manhwa'));
+    else if (route === 'manga') safeRun(() => renderMangaCatalog('manga'));
+    else if (route === 'novels') safeRun(() => renderNovelsCatalog());
+    else if (route === 'schedule') safeRun(() => renderScheduleView(''));
+    else if (route === 'downloaded') safeRun(() => renderDownloadedView());
+    else if (route === 'library') {
+      state.librarySyncOpen = false;
+      safeRun(() => renderLibraryView());
+    }
+  }
+
+  const sysColorSchemeMq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+
+  function getEffectiveThemeMode() {
+    if (state.themeMode === 'system') {
+      return sysColorSchemeMq?.matches ? 'light' : 'dark';
+    }
+    return state.themeMode === 'light' ? 'light' : 'dark';
+  }
+
+  function applyTheme(themeName = state.themeName, themeMode = state.themeMode, fluidAnim = state.fluidAnim) {
+    if (themeName === 'yotsuba-light') { themeName = 'yotsuba'; themeMode = 'light'; }
+    else if (themeName === 'yotsuba-dark') { themeName = 'yotsuba'; themeMode = 'dark'; }
+
+    const validTheme = PHI_THEMES.find((t) => t.id === themeName) || PHI_THEMES[0];
+    const validMode = ['system', 'light', 'dark'].includes(themeMode) ? themeMode : 'dark';
+    const anim = Boolean(fluidAnim);
+
+    state.themeName = validTheme.id;
+    state.themeMode = validMode;
+    state.fluidAnim = anim;
+    const effMode = getEffectiveThemeMode();
+    state.theme = `${validTheme.id}-${effMode}`;
+
+    const rootEl = document.documentElement;
+    rootEl.setAttribute('data-theme', validTheme.id);
+    rootEl.setAttribute('data-mode', effMode);
+    rootEl.setAttribute('data-fluid-anim', anim ? 'true' : 'false');
+    rootEl.removeAttribute('data-style');
+
+    try {
+      localStorage.setItem('phi_theme_name', validTheme.id);
+      localStorage.setItem('phi_theme_mode', validMode);
+      localStorage.setItem('phi_fluid_anim', anim ? 'true' : 'false');
+      localStorage.removeItem('phi_design_style');
+      localStorage.setItem('psi_theme', state.theme);
+    } catch (_) { }
+
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', (effMode === 'light' ? validTheme.light : validTheme.dark).bg);
+    }
+
+    const lbl = document.getElementById('themeToggleLabel');
+    const icon = document.getElementById('themeIcon');
+    if (icon) icon.innerHTML = effMode === 'light' ? PHI_MOON_SVG : PHI_SUN_SVG;
+    if (lbl) lbl.textContent = validTheme.name.split(' ')[0];
+  }
+
+  sysColorSchemeMq?.addEventListener?.('change', () => {
+    if (state.themeMode === 'system') applyTheme(state.themeName, 'system', state.fluidAnim);
+  });
+
+  document.getElementById('themeToggleBtn')?.addEventListener('click', () => {
+    const nextMode = getEffectiveThemeMode() === 'light' ? 'dark' : 'light';
+    applyTheme(state.themeName, nextMode, state.fluidAnim);
+  });
+
+  mainNav?.querySelectorAll('.nav-pill').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      if (btn.dataset.collectionTrigger) {
+        e.stopPropagation();
+        toggleCollectionMenu(btn);
+        return;
+      }
+      navigate(btn.dataset.route);
+    });
+  });
+  mobileNav?.querySelectorAll('.mb-nav-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      if (btn.dataset.collectionTrigger) {
+        e.stopPropagation();
+        toggleCollectionMenu(btn);
+        return;
+      }
+      if (btn.dataset.modeTrigger) {
+        e.stopPropagation();
+        toggleMediaModeArc();
+        return;
+      }
+      navigate(btn.dataset.route);
+    });
+  });
+  document.getElementById('collectionMenuBackdrop')?.addEventListener('click', closeCollectionMenu);
+  document.querySelectorAll('[data-collection-go]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.collectionGo;
+      closeCollectionMenu();
+      if (target) navigate(target);
+    });
+  });
+  document.getElementById('mediaModeBackdrop')?.addEventListener('click', closeMediaModeArc);
+  document.getElementById('mediaModeHubBtn')?.addEventListener('click', closeMediaModeArc);
+  document.querySelectorAll('[data-pick-mode]').forEach((el) => {
+    const pick = () => {
+      const mode = el.getAttribute('data-pick-mode');
+      closeMediaModeArc();
+      if (mode) navigate(mode);
+    };
+    el.addEventListener('click', pick);
+    el.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(); }
+    });
+  });
+  document.getElementById('mobileScheduleBtn')?.addEventListener('click', () => navigate('schedule'));
+  document.getElementById('brandBtn').addEventListener('click', () => navigate('home'));
+
+  // ---------- Live Search Suggestions ----------
+  const suggestClientCache = new Map();
+  let suggestDebounceTimer = null;
+  let suggestAbort = null;
+  let suggestFocusIdx = -1;
+  let lastSuggestItems = [];
+
+  function hideSuggestions() {
+    if (searchSuggestions) searchSuggestions.hidden = true;
+    suggestFocusIdx = -1;
+  }
+
+  function renderSuggestions(items, q, loading = false) {
+    if (!searchSuggestions) return;
+    if (loading) {
+      searchSuggestions.innerHTML = `<div class="suggest-status">Finding matches for "${esc(q)}"...</div>`;
+      searchSuggestions.hidden = false;
+      return;
+    }
+    lastSuggestItems = items || [];
+    suggestFocusIdx = -1;
+    if (!lastSuggestItems.length) {
+      searchSuggestions.innerHTML = `
+        <div class="suggest-status">No instant matches for "${esc(q)}". Press Enter to search all catalogs.</div>
+      `;
+      searchSuggestions.hidden = false;
+      return;
+    }
+    searchSuggestions.innerHTML = lastSuggestItems.map((it, idx) => {
+      const kind = (it.mediaType || (it.episodeCount || it.episodes ? 'anime' : 'manhwa')).toLowerCase();
+      const score = it.averageScore ? `★ ${(it.averageScore / 10).toFixed(1)}` : '';
+      const sub = kind === 'anime'
+        ? (it.episodeCount ? `${it.episodeCount} eps` : (it.format || 'Anime'))
+        : (it.lastChapter ? `Ch. ${it.lastChapter}` : (it.seasonYear ? `${it.seasonYear}` : 'Series'));
+      return `
+        <button class="suggest-item" type="button" data-suggest-idx="${idx}" role="option">
+          <img class="suggest-thumb" src="${esc(it.coverUrl || '/phi-card-placeholder.svg')}" alt="" loading="lazy" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+          <div class="suggest-info">
+            <div class="suggest-title">${esc(it.title)}</div>
+            <div class="suggest-meta">
+              <span class="suggest-badge ${esc(kind)}">${esc(kind)}</span>
+              ${sub ? `<span>${esc(sub)}</span>` : ''}
+              ${score ? `<span>${esc(score)}</span>` : ''}
+            </div>
+          </div>
+        </button>
+      `;
+    }).join('') + `
+      <button class="suggest-footer" type="button" id="suggestSeeAllBtn">
+        Search all results for "${esc(q)}" →
+      </button>
+    `;
+    searchSuggestions.hidden = false;
+
+    searchSuggestions.querySelectorAll('[data-suggest-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const picked = lastSuggestItems[Number(btn.dataset.suggestIdx)];
+        hideSuggestions();
+        if (!picked) return;
+        const kind = (picked.mediaType || 'manhwa').toLowerCase();
+        if (kind === 'anime') {
+          safeRun(() => openAnimeWatch({
+            miruroId: picked.miruroId || '',
+            anilistId: picked.anilistId || 0,
+            title: picked.title || '',
+            searchIndex: picked.searchIndex || 1,
+            coverUrl: picked.coverUrl || '',
+          }));
+        } else {
+          safeRun(() => openMangaDetail(picked.mangadexId || '', {
+            mangadexId: picked.mangadexId || '',
+            anilistId: picked.anilistId || 0,
+            title: picked.title || '',
+            coverUrl: picked.coverUrl || '',
+          }));
+        }
+      });
+    });
+    document.getElementById('suggestSeeAllBtn')?.addEventListener('click', () => {
+      hideSuggestions();
+      safeRun(() => runOmniSearch(q, searchScope.value));
+    });
+  }
+
+  async function fetchLiveSuggestions() {
+    const q = (omniInput.value || '').trim();
+    if (q.length < 2) {
+      hideSuggestions();
+      return;
+    }
+    const scope = searchScope.value || 'all';
+    const src = state.mangaSource || 'atsu';
+    const cKey = `${scope}|${src}|${q.toLowerCase()}`;
+    if (suggestClientCache.has(cKey)) {
+      renderSuggestions(suggestClientCache.get(cKey), q, false);
+      return;
+    }
+    if (suggestAbort) suggestAbort.abort();
+    suggestAbort = new AbortController();
+    renderSuggestions([], q, true);
+    try {
+      const res = await fetch(
+        `/api/search/suggest?q=${encodeURIComponent(q)}&scope=${encodeURIComponent(scope)}&source=${encodeURIComponent(src)}`,
+        { signal: suggestAbort.signal }
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      if ((omniInput.value || '').trim() !== q) return;
+      const items = data.items || [];
+      suggestClientCache.set(cKey, items);
+      renderSuggestions(items, q, false);
+    } catch (err) {
+      if (err?.name !== 'AbortError') hideSuggestions();
+    }
+  }
+
+  function scheduleSuggestions() {
+    clearTimeout(suggestDebounceTimer);
+    const q = (omniInput.value || '').trim();
+    if (q.length < 2) {
+      hideSuggestions();
+      return;
+    }
+    suggestDebounceTimer = setTimeout(fetchLiveSuggestions, 210);
+  }
+
+  omniInput.addEventListener('input', scheduleSuggestions);
+  const mobileSearchToggleBtn = document.getElementById('mobileSearchToggleBtn');
+  if (mobileSearchToggleBtn) {
+    const closeMobileSearch = () => {
+      topbar.classList.remove('is-search-open');
+      mobileSearchToggleBtn.setAttribute('aria-expanded', 'false');
+    };
+    mobileSearchToggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = !topbar.classList.contains('is-search-open');
+      topbar.classList.toggle('is-search-open', willOpen);
+      mobileSearchToggleBtn.setAttribute('aria-expanded', String(willOpen));
+      if (willOpen) {
+        setTimeout(() => omniInput.focus(), 80);
+      } else {
+        omniInput.blur();
+      }
+    });
+    document.getElementById('omniSearchForm')?.addEventListener('submit', () => {
+      if (window.innerWidth <= 768) closeMobileSearch();
+    });
+    document.addEventListener('click', (e) => {
+      if (window.innerWidth > 768) return;
+      if (!topbar.classList.contains('is-search-open')) return;
+      if (e.target.closest('#topbar')) return;
+      closeMobileSearch();
+    });
+    omniInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && window.innerWidth <= 768) closeMobileSearch();
+    });
+  }
+  omniInput.addEventListener('focus', () => {
+    if ((omniInput.value || '').trim().length >= 2) fetchLiveSuggestions();
+  });
+  omniInput.addEventListener('keydown', (e) => {
+    if (searchSuggestions.hidden) return;
+    const rows = [...searchSuggestions.querySelectorAll('.suggest-item')];
+    if (e.key === 'ArrowDown' && rows.length) {
+      e.preventDefault();
+      suggestFocusIdx = (suggestFocusIdx + 1) % rows.length;
+      rows.forEach((r, i) => r.classList.toggle('is-focused', i === suggestFocusIdx));
+    } else if (e.key === 'ArrowUp' && rows.length) {
+      e.preventDefault();
+      suggestFocusIdx = (suggestFocusIdx - 1 + rows.length) % rows.length;
+      rows.forEach((r, i) => r.classList.toggle('is-focused', i === suggestFocusIdx));
+    } else if (e.key === 'Enter' && suggestFocusIdx >= 0 && rows[suggestFocusIdx]) {
+      e.preventDefault();
+      rows[suggestFocusIdx].click();
+    } else if (e.key === 'Escape') {
+      hideSuggestions();
+    }
+  });
+  searchScope.addEventListener('change', () => {
+    if ((omniInput.value || '').trim().length >= 2) fetchLiveSuggestions();
+  });
+  document.addEventListener('click', (e) => {
+    if (searchWrap && !searchWrap.contains(e.target)) hideSuggestions();
+  });
+
+  omniForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    hideSuggestions();
+    safeRun(() => runOmniSearch(omniInput.value, searchScope.value));
+  });
+  document.getElementById('openSettingsBtn').addEventListener('click', openSettingsModal);
+  document.getElementById('closeSettingsBtn').addEventListener('click', () => {
+    settingsDialog.classList.remove('fg-wide', 'settings-wide');
+    settingsDialog.close();
+  });
+  document.getElementById('closeReaderChaptersBtn').addEventListener('click', () => readerChaptersDialog.close());
+  document.getElementById('closeReaderSettingsBtn').addEventListener('click', () => readerSettingsDialog.close());
+  document.getElementById('closeMangaDownloadBtn')?.addEventListener('click', () => mangaDownloadDialog?.close());
+  window.addEventListener('scroll', () => {
+    if (state.route === 'reader') {
+      updateReaderProgressBar();
+      if (!state.reader.restorePending && state.reader.mode === 'strip') {
+        clearTimeout(readerSaveTimer);
+        readerSaveTimer = setTimeout(() => {
+          if (state.route === 'reader' && Math.abs((window.scrollY || 0) - state.reader.lastSavedScrollY) >= 80) {
+            state.reader.lastSavedScrollY = window.scrollY || 0;
+            flushActiveProgress(false);
+          }
+        }, 1600);
+      }
+    } else if (state.route === 'novel-reader') {
+      clearTimeout(readerSaveTimer);
+      readerSaveTimer = setTimeout(() => {
+        if (state.route === 'novel-reader') flushActiveProgress(false);
+      }, 1200);
+    }
+  }, { passive: true });
+
+  window.__psiFlushProgress = () => flushActiveProgress(true);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      flushActiveProgress(true);
+    }
+  });
+  window.addEventListener('pagehide', () => flushActiveProgress(true));
+
+  document.addEventListener('keydown', (e) => {
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+    if (state.route === 'watch') {
+      const video = document.getElementById('animeVideo');
+      if (!video) return;
+      if (e.key === ' ') { e.preventDefault(); video.paused ? video.play() : video.pause(); }
+      else if (e.key === 'ArrowRight') video.currentTime += 10;
+      else if (e.key === 'ArrowLeft') video.currentTime = Math.max(0, video.currentTime - 10);
+      else if (e.key.toLowerCase() === 'n') stepEpisode(1);
+      else if (e.key.toLowerCase() === 'f') video.requestFullscreen?.().catch(() => { });
+    } else if (state.route === 'reader') {
+      if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'j') {
+        if (state.reader.mode === 'strip') stepChapter(1);
+        else stepReaderPage(1);
+      } else if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'k') {
+        if (state.reader.mode === 'strip') stepChapter(-1);
+        else stepReaderPage(-1);
+      } else if (e.key.toLowerCase() === 'h') {
+        state.reader.hudVisible = !state.reader.hudVisible;
+        document.getElementById('readerHud')?.classList.toggle('is-hidden', !state.reader.hudVisible);
+      } else if (e.key.toLowerCase() === 'p' || (e.key === ' ' && state.reader.mode === 'strip')) {
+        e.preventDefault();
+        toggleAutoScroll();
+      }
+    }
+  });
+
+  window.__psiHandleBack = () => {
+    const modeArc = document.getElementById('mediaModeArc');
+    if (modeArc && !modeArc.hidden) { closeMediaModeArc(); return true; }
+    const colMenu = document.getElementById('collectionMenu');
+    if (colMenu && !colMenu.hidden) { closeCollectionMenu(); return true; }
+    const anDlDlg = document.getElementById('animeDownloadDialog');
+    if (anDlDlg?.open) { anDlDlg.close(); return true; }
+    const dlDlg = document.getElementById('mangaDownloadDialog');
+    if (dlDlg?.open) { dlDlg.close(); return true; }
+    const chDlg = document.getElementById('readerChaptersDialog');
+    if (chDlg?.open) { chDlg.close(); return true; }
+    const rsDlg = document.getElementById('readerSettingsDialog');
+    if (rsDlg?.open) { rsDlg.close(); return true; }
+    if (settingsDialog?.open) { settingsDialog.close(); return true; }
+    if (searchSuggestions && !searchSuggestions.hidden) { hideSuggestions(); return true; }
+    if (state.route === 'novel-reader') {
+      stopNovelTts();
+      document.body.classList.remove('novel-immersive');
+      safeRun(() => renderNovelDetailView(state.novelDetail));
+      return true;
+    }
+    if (state.route === 'novel-detail') {
+      navigate('novels');
+      return true;
+    }
+    if (state.route === 'reader') {
+      flushActiveProgress(true);
+      safeRun(() => renderMangaDetailView({}));
+      return true;
+    }
+    if (state.route === 'watch') {
+      const shell = document.getElementById('playerShell');
+      if (document.body.classList.contains('is-pw-fullscreen') || shell?.classList.contains('is-pw-fullscreen')) {
+        exitPwFullscreen();
+        return true;
+      }
+      flushActiveProgress(true);
+      const target = (state.prevRoute && state.prevRoute !== 'watch' && state.prevRoute !== 'reader') ? state.prevRoute : 'home';
+      navigate(target);
+      return true;
+    }
+    if (state.route === 'library' && state.librarySyncOpen) {
+      state.librarySyncOpen = false;
+      renderLibraryView();
+      return true;
+    }
+    if (state.route !== 'home') {
+      navigate('home');
+      return true;
+    }
+    return false;
+  };
+
+  function handleDeviceOfflineDetected() {
+    state.isDeviceOffline = true;
+    try { suggestClientCache.clear(); } catch (_) { }
+    state.reader.prefetchedEntry = null;
+    if (ONLINE_ONLY_ROUTES.has(state.route)) {
+      renderOfflineActivity(state.route, {
+        title: "You're Offline",
+        description: 'Connection to the server is unavailable. Your downloaded episodes, offline chapters, and saved library are still accessible.',
+        onRetry: () => navigate(state.route, { forceOnlineRetry: true }),
+      });
+    } else if (state.route === 'watch' && state.watch.streamData?.streams?.[0]?.server !== 'offline-disk') {
+      toast('Connection lost — offline downloads remain available');
+    } else if (state.route === 'reader' && !state.reader.comic?.offline) {
+      toast('Connection lost — offline chapters remain available');
+    }
+  }
+
+  function handleDeviceOnlineRestored(transport = '') {
+    state.isDeviceOffline = false;
+    state.netCompatCacheGen = (state.netCompatCacheGen || 0) + 1;
+    state.reader.prefetchedEntry = null;
+    fetch('/api/netcompat/cache/invalidate', { method: 'POST' }).catch(() => { });
+    if (state.offlineActiveRoute && ONLINE_ONLY_ROUTES.has(state.offlineActiveRoute)) {
+      const target = state.offlineActiveRoute;
+      state.offlineActiveRoute = '';
+      navigate(target, { forceOnlineRetry: true });
+      return;
+    }
+    if (state.route === 'home' && state.homeData?.offline) {
+      renderHome(true).catch(() => { });
+    } else if (transport && transport !== 'Offline' && state.route === 'watch' && state.watch.streamData?.noPlayableSources) {
+      toast(`Network changed (${transport}) — tap Retry to retest sources`);
+    }
+  }
+
+  const DL_COMIC_PROVIDERS = [
+    { id: 'weebcentral', label: 'WeebCentral' },
+    { id: 'mgeko', label: 'Mgeko' },
+    { id: 'mangapill', label: 'MangaPill' },
+    { id: 'mangadex', label: 'MangaDex' },
+    { id: 'atsu', label: 'Atsu' },
+  ];
+
+  function ensureDownloadFailureDialog() {
+    let dlg = document.getElementById('downloadFailureDialog');
+    if (dlg) return dlg;
+    dlg = document.createElement('dialog');
+    dlg.id = 'downloadFailureDialog';
+    dlg.className = 'modal-dialog phi-dl-fail-dialog';
+    dlg.innerHTML = `
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow" id="dlFailEyebrow">Download Failed</span>
+          <h2 id="dlFailTitle">Download Error</h2>
+        </div>
+        <button class="icon-close" id="closeDlFailBtn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" id="dlFailBody"></div>
+    `;
+    document.body.appendChild(dlg);
+    dlg.querySelector('#closeDlFailBtn')?.addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg) dlg.close();
+    });
+    return dlg;
+  }
+
+  function openDownloadFailurePrompt(ev) {
+    if (!ev) return;
+    const dlg = ensureDownloadFailureDialog();
+    const eyebrow = dlg.querySelector('#dlFailEyebrow');
+    const titleEl = dlg.querySelector('#dlFailTitle');
+    const bodyEl = dlg.querySelector('#dlFailBody');
+    const isAnime = String(ev.mediaType || '').toLowerCase() === 'anime';
+    const curSrc = String(ev.source || '').toLowerCase();
+    const label = ev.label || (isAnime ? `EP ${ev.episode || '?'}` : `Ch. ${ev.chapter || '?'}`);
+
+    if (eyebrow) eyebrow.textContent = `${String(ev.mediaType || 'Media').toUpperCase()} · DOWNLOAD FAILED`;
+    if (titleEl) titleEl.textContent = `${ev.title || 'Untitled'} — ${label}`;
+
+    const srcButtons = isAnime ? '' : `
+      <div class="phi-dl-fail-sec">
+        <div class="phi-dl-fail-lbl">Or switch to another source</div>
+        <div class="phi-dl-fail-src-grid">
+          ${DL_COMIC_PROVIDERS.map((p) => {
+      const isCur = p.id === curSrc;
+      return `<button type="button" class="phi-dl-fail-src-btn ${isCur ? 'is-current' : ''}" data-fail-switch="${p.id}">
+              <span>${esc(p.label)}</span>
+              ${isCur ? '<small>Current</small>' : '<small>Switch</small>'}
+            </button>`;
+    }).join('')}
+        </div>
+      </div>`;
+
+    bodyEl.innerHTML = `
+      <div class="phi-dl-fail-wrap">
+        ${ev.error ? `<div class="phi-dl-fail-err">${esc(ev.error)}</div>` : ''}
+        <div class="phi-dl-fail-status" id="dlFailStatus" hidden></div>
+        <div class="phi-dl-fail-actions">
+          ${(!isAnime || ev.canRestart) ? `<button type="button" class="btn btn-primary" id="dlFailRestartBtn">${PHI_RESET_SVG}<span>Restart Download</span></button>` : ''}
+          ${isAnime && ev.miruroId ? `<button type="button" class="btn" id="dlFailPickServerBtn">${PHI_PLAY_SVG}<span>Open Episode to Pick Server</span></button>` : ''}
+        </div>
+        ${srcButtons}
+        <div class="phi-dl-fail-foot">
+          <button type="button" class="btn btn-sm" id="dlFailDeleteBtn">${PHI_TRASH_SVG}<span>Delete</span></button>
+          <button type="button" class="btn btn-sm" id="dlFailDismissBtn">Dismiss</button>
+        </div>
+      </div>
+    `;
+
+    const setStatus = (msg, isErr = false) => {
+      const el = bodyEl.querySelector('#dlFailStatus');
+      if (!el) return;
+      el.hidden = !msg;
+      el.textContent = msg || '';
+      el.classList.toggle('is-err', isErr);
+    };
+
+    bodyEl.querySelector('#dlFailDismissBtn')?.addEventListener('click', () => dlg.close());
+
+    bodyEl.querySelector('#dlFailRestartBtn')?.addEventListener('click', async (e) => {
+      const b = e.currentTarget;
+      b.disabled = true;
+      setStatus('Restarting download…');
+      try {
+        if (isAnime) {
+          await api('/api/downloads/restart', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: ev.id }),
+          });
+        } else {
+          await api('/api/manga-downloads/control', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'resume', id: ev.id }),
+          });
+        }
+        toast(`Restarting ${ev.title || ''} ${label}`);
+        dlg.close();
+        if (state.route === 'downloaded') renderDownloadedView();
+      } catch (err) {
+        b.disabled = false;
+        setStatus(err.message || 'Could not restart download', true);
+      }
+    });
+
+    bodyEl.querySelector('#dlFailPickServerBtn')?.addEventListener('click', () => {
+      dlg.close();
+      openWatchPage({
+        miruroId: ev.miruroId,
+        anilistId: ev.anilistId ? Number(ev.anilistId) : 0,
+        title: ev.title,
+        episode: ev.episode,
+        mode: ev.mode || 'sub',
+      });
+    });
+
+    bodyEl.querySelectorAll('[data-fail-switch]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const targetSrc = b.dataset.failSwitch;
+        bodyEl.querySelectorAll('[data-fail-switch]').forEach((x) => { x.disabled = true; });
+        setStatus(`Searching ${targetSrc} for ${label}…`);
+        try {
+          const res = await api('/api/manga-downloads/switch-source', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: ev.id, source: targetSrc }),
+          });
+          if (res.summary) state.comicDownloads = res.summary;
+          toast(`Switched ${label} to ${targetSrc} and restarted download`);
+          dlg.close();
+          if (state.route === 'downloaded') renderDownloadedView();
+        } catch (err) {
+          bodyEl.querySelectorAll('[data-fail-switch]').forEach((x) => { x.disabled = false; });
+          setStatus(err.message || `Not found on ${targetSrc}`, true);
+        }
+      });
+    });
+
+    bodyEl.querySelector('#dlFailDeleteBtn')?.addEventListener('click', async () => {
+      try {
+        if (isAnime) {
+          await api(`/api/downloads/delete?id=${encodeURIComponent(ev.id)}`, { method: 'DELETE' });
+        } else {
+          await api(`/api/manga-downloads/delete?chapterId=${encodeURIComponent(ev.id)}`, { method: 'DELETE' });
+        }
+        toast('Removed failed download');
+        dlg.close();
+        if (state.route === 'downloaded') renderDownloadedView();
+      } catch (err) {
+        setStatus(err.message || 'Delete failed', true);
+      }
+    });
+
+    if (!dlg.open) dlg.showModal();
+  }
+
+  window.__psiOnDownloadEvent = (ev) => {
+    if (!ev || typeof ev !== 'object') return;
+    if (ev.status === 'completed') {
+      toast(`Downloaded: ${ev.title || ''} ${ev.label || ''}`.trim());
+      if (state.route === 'downloaded') renderDownloadedView(true);
+    } else if (ev.status === 'failed') {
+      toast(`Failed: ${ev.title || ''} ${ev.label || ''}`.trim());
+      if (state.route === 'downloaded') renderDownloadedView(true);
+      const existingDlg = document.getElementById('downloadFailureDialog');
+      if (!existingDlg || !existingDlg.open) {
+        openDownloadFailurePrompt(ev);
+      }
+    }
+  };
+
+  window.__psiOnDownloadNotificationTap = (payload) => {
+    if (!payload || typeof payload !== 'object') return;
+    const go = () => {
+      if (payload.route === 'downloaded' && state.route !== 'downloaded') {
+        navigate('downloaded');
+      }
+      if (payload.action === 'switch_source' && payload.event) {
+        setTimeout(() => openDownloadFailurePrompt(payload.event), 160);
+      }
+    };
+    setTimeout(go, 60);
+  };
+
+  window.__psiOnAppResume = () => {
+    if (isDeviceOffline()) {
+      handleDeviceOfflineDetected();
+    } else if (state.offlineActiveRoute && ONLINE_ONLY_ROUTES.has(state.offlineActiveRoute)) {
+      handleDeviceOnlineRestored('');
+    } else if (state.route === 'home' && state.homeData?.offline) {
+      renderHome(true).catch(() => { });
+    }
+  };
+  window.__psiOnNetworkChanged = (transport) => {
+    try { suggestClientCache.clear(); } catch (_) { }
+    state.netCompatCacheGen = (state.netCompatCacheGen || 0) + 1;
+    state.reader.prefetchedEntry = null;
+    if (transport === 'Offline') {
+      handleDeviceOfflineDetected();
+    } else {
+      handleDeviceOnlineRestored(transport);
+    }
+  };
+  window.addEventListener('offline', () => {
+    handleDeviceOfflineDetected();
+  });
+  window.addEventListener('online', () => {
+    handleDeviceOnlineRestored('');
+  });
+
+  // Global fallback: any broken card/cover/poster image swaps to phi-card-placeholder.svg
+  document.addEventListener('error', (e) => {
+    const img = e.target;
+    if (!img || img.tagName !== 'IMG') return;
+    if (img.dataset.phiPhApplied === '1') return;
+    if (img.closest('.reader-page-slot') || img.closest('#pagedCanvas')) return;
+    const src = String(img.getAttribute('src') || '');
+    if (src.includes('phi-card-placeholder.svg') || src.includes('phi-connection-lost.svg') || src.includes('loading.gif') || src.includes('logo-nav.png')) return;
+    img.dataset.phiPhApplied = '1';
+    img.src = '/phi-card-placeholder.svg';
+  }, true);
+
+  // ---------- In-App OTA Updater (Android) ----------
+  const PHI_UPDATE_CHECK_KEY = 'phi_last_update_check';
+  const phiUpdate = {
+    manual: false,
+    checking: false,
+    downloading: false,
+    installedVersion: '1.0.0',
+    installedCode: 1,
+    available: false,
+    latestVersion: '',
+    latestCode: 0,
+    apkUrl: '',
+    sha256: '',
+    notes: '',
+    progressPct: 0,
+    doneBytes: 0,
+    totalBytes: 0,
+    status: 'idle',
+    message: '',
+  };
+
+  function isPhiAndroidUpdaterAvailable() {
+    return Boolean(window.PsiAndroid && typeof window.PsiAndroid.checkForAppUpdate === 'function');
+  }
+
+  function syncInstalledVersionFromBridge() {
+    if (!window.PsiAndroid || typeof window.PsiAndroid.getAppVersion !== 'function') return;
+    try {
+      const info = JSON.parse(window.PsiAndroid.getAppVersion() || '{}');
+      if (info.versionName) phiUpdate.installedVersion = String(info.versionName);
+      if (info.versionCode) phiUpdate.installedCode = Number(info.versionCode) || 1;
+    } catch (_) { }
+  }
+
+  function formatUpdateBytes(bytes) {
+    const b = Number(bytes) || 0;
+    if (b <= 0) return '0 B';
+    if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`;
+    return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function getUpdateStatusLine() {
+    if (phiUpdate.status === 'checking') return 'Checking GitHub Releases...';
+    if (phiUpdate.status === 'downloading') {
+      const sizeTxt = phiUpdate.totalBytes > 0
+        ? `${formatUpdateBytes(phiUpdate.doneBytes)} / ${formatUpdateBytes(phiUpdate.totalBytes)} (${phiUpdate.progressPct}%)`
+        : `${formatUpdateBytes(phiUpdate.doneBytes)}`;
+      return `Downloading v${phiUpdate.latestVersion || ''} — ${sizeTxt}`;
+    }
+    if (phiUpdate.status === 'verifying') return 'Verifying SHA-256 checksum...';
+    if (phiUpdate.status === 'permission_required') {
+      return phiUpdate.message || "Allow 'Install unknown apps' for Phi, then tap Install Update.";
+    }
+    if (phiUpdate.status === 'installing') return 'Opening Android installer...';
+    if (phiUpdate.status === 'available') {
+      return `Update available: v${phiUpdate.latestVersion} (installed v${phiUpdate.installedVersion})`;
+    }
+    if (phiUpdate.status === 'latest') {
+      return phiUpdate.message || `You're on the latest version (v${phiUpdate.installedVersion})`;
+    }
+    if (phiUpdate.status === 'error') {
+      return phiUpdate.message || 'Unable to check for updates.';
+    }
+    return `Installed version: v${phiUpdate.installedVersion}`;
+  }
+
+  function renderUpdateCardHtml() {
+    syncInstalledVersionFromBridge();
+    const supported = isPhiAndroidUpdaterAvailable();
+    const badgeCls = phiUpdate.available ? 'warn' : (phiUpdate.status === 'latest' ? 'ok' : '');
+    const badgeTxt = phiUpdate.available
+      ? `v${phiUpdate.latestVersion} ready`
+      : (phiUpdate.status === 'latest' ? 'Up to date' : `v${phiUpdate.installedVersion}`);
+    const showBar = phiUpdate.status === 'downloading' || phiUpdate.status === 'verifying';
+    const barPct = phiUpdate.status === 'verifying' ? 100 : Math.max(0, Math.min(100, phiUpdate.progressPct || 0));
+    const showInstallBtn = supported && (phiUpdate.status === 'permission_required');
+    const showUpdateBtn = supported && phiUpdate.available && !phiUpdate.downloading && !showInstallBtn;
+    const checkLabel = phiUpdate.checking ? 'Checking...' : 'Check for Updates';
+    return `
+      <div class="phi-update-card" id="phiUpdateCard">
+        <div class="phi-update-head">
+          <div>
+            <strong>App Updates</strong>
+            <small id="phiUpdateStatusText">${esc(supported ? getUpdateStatusLine() : 'Automatic OTA updates run inside the Phi Android app.')}</small>
+          </div>
+          <span class="fg-badge ${badgeCls}" id="phiUpdateBadge">${esc(badgeTxt)}</span>
+        </div>
+        ${showBar ? `
+          <div class="phi-update-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${barPct}">
+            <div class="phi-update-progress-fill" style="width:${barPct}%"></div>
+          </div>
+        ` : ''}
+        ${supported ? `
+          <div class="phi-update-actions">
+            <button class="btn btn-sm" id="phiCheckUpdateBtn" type="button" ${phiUpdate.checking || phiUpdate.downloading ? 'disabled' : ''}>${esc(checkLabel)}</button>
+            ${showUpdateBtn ? `<button class="btn btn-sm btn-primary" id="phiDownloadUpdateBtn" type="button">Update Now</button>` : ''}
+            ${showInstallBtn ? `<button class="btn btn-sm btn-primary" id="phiInstallUpdateBtn" type="button">Install Update</button>` : ''}
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }
+
+  function syncUpdateCardUi() {
+    const existing = document.getElementById('phiUpdateCard');
+    if (!existing) return;
+    const wrap = document.createElement('div');
+    wrap.innerHTML = renderUpdateCardHtml().trim();
+    const next = wrap.firstElementChild;
+    if (next) {
+      existing.replaceWith(next);
+      bindUpdateCardEvents();
+    }
+  }
+
+  function triggerPhiUpdateCheck(manual) {
+    if (!isPhiAndroidUpdaterAvailable() || phiUpdate.checking || phiUpdate.downloading) return;
+    phiUpdate.manual = Boolean(manual);
+    phiUpdate.checking = true;
+    phiUpdate.status = 'checking';
+    phiUpdate.message = '';
+    syncUpdateCardUi();
+    try {
+      localStorage.setItem(PHI_UPDATE_CHECK_KEY, String(Date.now()));
+    } catch (_) { }
+    try {
+      window.PsiAndroid.checkForAppUpdate();
+    } catch (e) {
+      phiUpdate.checking = false;
+      phiUpdate.status = 'error';
+      phiUpdate.message = e?.message || String(e);
+      syncUpdateCardUi();
+    }
+  }
+
+  function bindUpdateCardEvents() {
+    document.getElementById('phiCheckUpdateBtn')?.addEventListener('click', () => triggerPhiUpdateCheck(true));
+    document.getElementById('phiDownloadUpdateBtn')?.addEventListener('click', () => {
+      if (!isPhiAndroidUpdaterAvailable() || !phiUpdate.apkUrl || phiUpdate.downloading) return;
+      phiUpdate.downloading = true;
+      phiUpdate.status = 'downloading';
+      phiUpdate.progressPct = 0;
+      phiUpdate.doneBytes = 0;
+      phiUpdate.totalBytes = 0;
+      phiUpdate.message = 'Connecting to GitHub Releases...';
+      syncUpdateCardUi();
+      try {
+        window.PsiAndroid.downloadAndInstallUpdate(phiUpdate.apkUrl, phiUpdate.sha256 || '');
+      } catch (e) {
+        phiUpdate.downloading = false;
+        phiUpdate.status = 'error';
+        phiUpdate.message = e?.message || String(e);
+        syncUpdateCardUi();
+      }
+    });
+    document.getElementById('phiInstallUpdateBtn')?.addEventListener('click', () => {
+      if (!window.PsiAndroid || typeof window.PsiAndroid.installDownloadedUpdate !== 'function') return;
+      try {
+        window.PsiAndroid.installDownloadedUpdate();
+      } catch (e) {
+        phiUpdate.status = 'error';
+        phiUpdate.message = e?.message || String(e);
+        syncUpdateCardUi();
+      }
+    });
+  }
+
+  window.__onPhiUpdateCheck = (payload) => {
+    const p = payload || {};
+    phiUpdate.checking = false;
+    if (p.installedVersion) phiUpdate.installedVersion = String(p.installedVersion);
+    if (p.installedCode) phiUpdate.installedCode = Number(p.installedCode) || phiUpdate.installedCode;
+    if (p.ok) {
+      if (p.updateAvailable) {
+        phiUpdate.available = true;
+        phiUpdate.latestVersion = String(p.latestVersion || '');
+        phiUpdate.latestCode = Number(p.latestCode) || 0;
+        phiUpdate.apkUrl = String(p.apkUrl || '');
+        phiUpdate.sha256 = String(p.sha256 || '');
+        phiUpdate.notes = String(p.notes || '');
+        phiUpdate.status = 'available';
+        phiUpdate.message = '';
+        toast(`Phi v${phiUpdate.latestVersion} is available — open Settings to update`);
+      } else {
+        phiUpdate.available = false;
+        phiUpdate.status = 'latest';
+        phiUpdate.message = p.message || `You're on the latest version (v${phiUpdate.installedVersion})`;
+        if (phiUpdate.manual) toast(phiUpdate.message);
+      }
+    } else {
+      phiUpdate.available = false;
+      phiUpdate.status = 'error';
+      phiUpdate.message = p.error || 'Could not check for updates.';
+      if (phiUpdate.manual) toast(phiUpdate.message);
+    }
+    phiUpdate.manual = false;
+    syncUpdateCardUi();
+  };
+
+  window.__onPhiUpdateProgress = (pct, done, total, status, message) => {
+    phiUpdate.progressPct = Number(pct) || 0;
+    phiUpdate.doneBytes = Number(done) || 0;
+    phiUpdate.totalBytes = Number(total) || 0;
+    phiUpdate.status = String(status || 'downloading');
+    phiUpdate.message = String(message || '');
+    if (phiUpdate.status === 'error' || phiUpdate.status === 'permission_required' || phiUpdate.status === 'installing') {
+      phiUpdate.downloading = false;
+      if (phiUpdate.status === 'error' || phiUpdate.status === 'permission_required') {
+        toast(phiUpdate.message || 'Update interrupted');
+      }
+    }
+    syncUpdateCardUi();
+  };
+
+  // ---------- Adaptive Performance Mode (Auto-optimizes Android 12 or lower) ----------
+  const PHI_PERF_MODE_KEY = 'phi_perf_mode';
+
+  function detectAndroidSdkInt() {
+    if (window.PsiAndroid && typeof window.PsiAndroid.getAndroidSdkInt === 'function') {
+      try {
+        const sdk = Number(window.PsiAndroid.getAndroidSdkInt());
+        if (sdk > 0) return sdk;
+      } catch (_) { }
+    }
+    return 0;
+  }
+
+  function isAndroid12OrLower() {
+    const sdk = detectAndroidSdkInt();
+    if (sdk > 0) return sdk <= 32;
+    const ua = navigator.userAgent || '';
+    const m = ua.match(/Android\s+(\d+)/i);
+    if (m) return Number(m[1]) <= 12;
+    return false;
+  }
+
+  function getStoredPerfMode() {
+    try {
+      const m = localStorage.getItem(PHI_PERF_MODE_KEY) || 'auto';
+      return ['auto', 'lite', 'full'].includes(m) ? m : 'auto';
+    } catch (_) {
+      return 'auto';
+    }
+  }
+
+  function getEffectivePerfMode(mode = getStoredPerfMode()) {
+    if (mode === 'lite') return 'lite';
+    if (mode === 'full') return 'full';
+    return isAndroid12OrLower() ? 'lite' : 'full';
+  }
+
+  function getPerfModeHintText() {
+    const mode = getStoredPerfMode();
+    const sdk = detectAndroidSdkInt();
+    if (mode === 'lite') return 'Optimized — disables heavy blurs for smoother scrolling.';
+    if (mode === 'full') return 'Full visuals — frosted glass blur & backdrops enabled.';
+    if (sdk > 0 && sdk <= 32) return `Auto (Android 12 or lower detected, API ${sdk}): Optimized for smoothness.`;
+    if (sdk >= 33) return `Auto (Android 13+ detected, API ${sdk}): Full visuals enabled.`;
+    return isAndroid12OrLower()
+      ? 'Auto (Android 12 or lower detected): Optimized for smoothness.'
+      : 'Auto: Full visuals enabled.';
+  }
+
+  function applyPerfMode(mode = getStoredPerfMode()) {
+    const safeMode = ['auto', 'lite', 'full'].includes(mode) ? mode : 'auto';
+    const eff = getEffectivePerfMode(safeMode);
+    document.documentElement.setAttribute('data-perf-mode', eff);
+    try {
+      localStorage.setItem(PHI_PERF_MODE_KEY, safeMode);
+    } catch (_) { }
+    return eff;
+  }
+
+  (async function init() {
+    applyPerfMode();
+    applyTheme(state.themeName, state.themeMode, state.fluidAnim);
+    try {
+      const hash = window.location.hash || '';
+      if (hash.includes('access_token=')) {
+        const hp = new URLSearchParams(hash.replace(/^#/, ''));
+        const alTok = hp.get('access_token');
+        if (alTok) {
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+          api('/api/trackers/connect', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ service: 'anilist', token: alTok }),
+          }).then((st) => {
+            state.trackers = st;
+            toast(`Connected AniList: ${st.anilist?.username || 'OK'}`);
+          }).catch(() => { });
+        }
+      }
+      refreshSystemAndLibrary().catch(() => { });
+      await renderHome();
+      if (isPhiAndroidUpdaterAvailable()) {
+        syncInstalledVersionFromBridge();
+        const lastCheck = Number(localStorage.getItem(PHI_UPDATE_CHECK_KEY) || 0);
+        if (!lastCheck || (Date.now() - lastCheck > 24 * 60 * 60 * 1000)) {
+          setTimeout(() => triggerPhiUpdateCheck(false), 3500);
+        }
+      }
+    } catch (err) {
+      root.innerHTML = `<div class="empty-state"><h3>Startup Error</h3><p>${esc(err.message)}</p></div>`;
+    }
+  })();
+})();
