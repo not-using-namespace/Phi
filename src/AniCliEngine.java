@@ -450,6 +450,7 @@ public final class AniCliEngine {
         }
 
         List<Map<String, Object>> subtitleTracks = new ArrayList<>();
+        Map<String, String[]> subtitleHeaders = new HashMap<>();
         Set<String> seenSubs = new HashSet<>();
         Set<String> seenStreamUrls = new HashSet<>();
         record Candidate(String track, String provider, String server, String rawUrl, String format, String rawQ, String ref, String orig) {}
@@ -474,7 +475,7 @@ public final class AniCliEngine {
                             provOrigin = provReferer.replaceAll("^(https?://[^/]+).*", "$1");
                         }
                     }
-                    collectSubtitles(prov.get("subtitles"), hoistedArrays, provReferer, provOrigin, subtitleTracks, seenSubs);
+                    collectSubtitles(prov.get("subtitles"), hoistedArrays, provReferer, provOrigin, subtitleTracks, subtitleHeaders, seenSubs);
 
                     for (Object sObj : servers) {
                         Map<String, Object> srv = Json.asMap(sObj);
@@ -569,7 +570,10 @@ public final class AniCliEngine {
             Map<String, Object> topSub = subtitleTracks.get(0);
             String sUrl = Json.str(topSub, "directUrl");
             if (!sUrl.isEmpty()) {
-                subCheckFut = pool.submit(() -> HttpSupport.httpProbeSubtitle(sUrl, HttpSupport.BROWSER_UA, MIRURO_BASE + "/", MIRURO_BASE, Duration.ofMillis(1800)));
+                String[] hdrs = subtitleHeaders.get(sUrl);
+                String sRef = (hdrs != null && !hdrs[0].isEmpty()) ? hdrs[0] : (MIRURO_BASE + "/");
+                String sOrig = (hdrs != null && !hdrs[1].isEmpty()) ? hdrs[1] : MIRURO_BASE;
+                subCheckFut = pool.submit(() -> HttpSupport.httpProbeSubtitle(sUrl, HttpSupport.BROWSER_UA, sRef, sOrig, Duration.ofMillis(2200)));
             }
         }
 
@@ -1212,6 +1216,7 @@ public final class AniCliEngine {
             String referer,
             String origin,
             List<Map<String, Object>> out,
+            Map<String, String[]> headerMap,
             Set<String> seenUrls
     ) {
         List<Object> items = new ArrayList<>();
@@ -1242,6 +1247,9 @@ public final class AniCliEngine {
             if (!seenUrls.add(dedupKey) || !seenUrls.add(file)) continue;
             boolean isDefault = Json.boolVal(sub.get("default"), false) || "en".equalsIgnoreCase(lang) || label.toLowerCase(Locale.ROOT).contains("english");
             String tok = HttpSupport.registerProxyTarget(file, referer, origin, false, true);
+            if (headerMap != null) {
+                headerMap.put(file, new String[]{referer == null ? "" : referer, origin == null ? "" : origin});
+            }
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("language", lang.isEmpty() ? "en" : lang);
             entry.put("label", label.isEmpty() ? lang : label);

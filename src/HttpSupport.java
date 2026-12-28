@@ -683,13 +683,20 @@ public final class HttpSupport {
                 conn = openFollowingRedirects(target.url(), "GET", ua, target.referer(), target.origin(), range, Duration.ofSeconds(18));
                 int status = conn.getResponseCode();
                 addCors(ctx);
-                if (target.vtt() && status < 400) {
-                    try (InputStream in = conn.getInputStream()) {
-                        String rawVtt = in != null ? new String(readAll(in), StandardCharsets.UTF_8) : "";
-                        String cleanVtt = normalizeVttPositions(rawVtt);
-                        ctx.setHeader("Cache-Control", "no-store");
+                if (target.vtt()) {
+                    if (status < 400) {
+                        try (InputStream in = conn.getInputStream()) {
+                            String rawVtt = in != null ? new String(readAll(in), StandardCharsets.UTF_8) : "";
+                            String cleanVtt = normalizeVttPositions(rawVtt);
+                            ctx.setHeader("Cache-Control", "no-store");
+                            streamingStarted = true;
+                            ctx.sendBytes(200, "text/vtt; charset=utf-8", cleanVtt.getBytes(StandardCharsets.UTF_8));
+                            return;
+                        }
+                    } else {
+                        closeUpstream = true;
                         streamingStarted = true;
-                        ctx.sendBytes(200, "text/vtt; charset=utf-8", cleanVtt.getBytes(StandardCharsets.UTF_8));
+                        sendJson(ctx, status, Map.of("error", "Subtitle upstream returned HTTP " + status));
                         return;
                     }
                 }
@@ -990,16 +997,48 @@ public final class HttpSupport {
     }
 
     public static String normalizeVttPositions(String vtt) {
-        if (vtt == null || vtt.isEmpty()) return "";
-        String[] lines = vtt.replace("\r\n", "\n").split("\n", -1);
-        StringBuilder out = new StringBuilder(vtt.length());
-        for (String line : lines) {
-            if (line.contains("-->")) {
-                String cleaned = line.replaceAll("\\s+(?:line|position|align|vertical):\\S+", "");
-                out.append(cleaned).append('\n');
-            } else {
-                out.append(line).append('\n');
+        if (vtt == null || vtt.isEmpty()) return "WEBVTT\n\n";
+        String text = vtt.replace("\r\n", "\n").replace('\r', '\n');
+        if (text.startsWith("\uFEFF")) text = text.substring(1);
+        text = text.replaceFirst("^\\s+", "");
+        boolean hasWebVttHeader = text.startsWith("WEBVTT");
+        String[] blocks = text.split("\n{2,}");
+        StringBuilder out = new StringBuilder(text.length() + 16);
+        if (!hasWebVttHeader) {
+            out.append("WEBVTT\n\n");
+        }
+        for (int bi = 0; bi < blocks.length; bi++) {
+            String block = blocks[bi];
+            if (bi == 0 && hasWebVttHeader) {
+                out.append(block.trim()).append("\n\n");
+                continue;
             }
+            if (block.trim().isEmpty()) continue;
+            String[] lines = block.split("\n", -1);
+            boolean hasTiming = false;
+            StringBuilder bodyCheck = new StringBuilder();
+            StringBuilder rebuilt = new StringBuilder();
+            for (String line : lines) {
+                if (line.contains("-->")) {
+                    hasTiming = true;
+                    String cleaned = line
+                        .replaceAll("(\\d{2}:\\d{2}),(\\d{3})", "$1.$2")
+                        .replaceAll("\\s+(?:line|position|align|vertical|size):\\S+", "");
+                    rebuilt.append(cleaned).append('\n');
+                } else {
+                    rebuilt.append(line).append('\n');
+                    if (hasTiming) bodyCheck.append(line).append(' ');
+                }
+            }
+            if (hasTiming) {
+                String bodyLower = bodyCheck.toString().toLowerCase(Locale.ROOT);
+                // Drop injected site watermark cues such as <ruby><rt>kaa.lt</rt></ruby>
+                if (bodyLower.contains("<ruby>") && bodyLower.contains("<rt>")
+                        && bodyLower.replaceAll("<[^>]+>", "").trim().matches("(?i)[a-z0-9.-]+\\.[a-z]{2,}")) {
+                    continue;
+                }
+            }
+            out.append(rebuilt).append('\n');
         }
         return out.toString();
     }

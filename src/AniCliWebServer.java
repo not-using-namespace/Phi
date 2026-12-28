@@ -349,6 +349,7 @@ public final class AniCliWebServer {
                     HttpSupport.sendJson(ex, 200, Map.of("items", aniCli.search(query)));
                 }
                 case "/api/anime/detail" -> handleAnimeDetail(ex, q);
+                case "/api/anime/cover" -> handleAnimeCover(ex, q);
                 case "/api/anime/episodes" -> {
                     String miruroId = q.getOrDefault("id", "").trim();
                     if (miruroId.isEmpty()) {
@@ -798,6 +799,155 @@ public final class AniCliWebServer {
             homeCacheExpiresAt = 0L;
         }
         return fresh;
+    }
+
+    private static final java.util.Map<String, String> ANIME_COVER_URL_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<String, Long> ANIME_COVER_MISS_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<String, Object> ANIME_COVER_LOCKS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.regex.Pattern MAL_OG_IMAGE_RE = java.util.regex.Pattern.compile(
+        "property=\"og:image\"\\s+content=\"(https://cdn\\.myanimelist\\.net/[^\"]+)\""
+    );
+    private static final java.util.regex.Pattern MAL_ANIME_SEARCH_ID_RE = java.util.regex.Pattern.compile(
+        "https://myanimelist\\.net/anime/(\\d+)/"
+    );
+    private static final java.util.regex.Pattern MAL_MANGA_SEARCH_ID_RE = java.util.regex.Pattern.compile(
+        "https://myanimelist\\.net/manga/(\\d+)/"
+    );
+
+    private Path getCoverCacheDir() {
+        return projectRoot.resolve("data").resolve("cover_cache");
+    }
+
+    private static String safeCoverCacheName(String key) {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-1");
+            byte[] dig = md.digest(key.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(dig.length * 2);
+            for (byte b : dig) sb.append(String.format("%02x", b & 0xff));
+            return sb + ".jpg";
+        } catch (Exception e) {
+            return Integer.toHexString(key.hashCode()) + ".jpg";
+        }
+    }
+
+    private void handleAnimeCover(MiniHttpServer.HttpContext ctx, Map<String, String> q) throws IOException {
+        int malId = parseInt(q.get("malId"), 0);
+        int anilistId = parseInt(q.get("anilistId"), 0);
+        String title = q.getOrDefault("title", "").trim();
+        String kindRaw = q.getOrDefault("kind", "anime").trim().toLowerCase(Locale.ROOT);
+        boolean isManga = kindRaw.contains("manga") || kindRaw.contains("manhwa") || kindRaw.contains("manhua") || kindRaw.contains("novel");
+        String section = isManga ? "manga" : "anime";
+
+        // Try resolving malId from cached home catalog when only anilistId/title is given
+        if (malId <= 0 && !isManga) {
+            try {
+                Map<String, Object> disk = readHomeDiskCache();
+                if (disk != null) {
+                    for (String listKey : new String[]{"trendingAnime", "topAnime", "popularAnime", "recentlyUpdatedAnime"}) {
+                        for (Object o : Json.asList(disk.get(listKey))) {
+                            Map<String, Object> a = Json.asMap(o);
+                            int aId = Json.numInt(a.get("anilistId"), 0);
+                            String aTitle = Json.str(a, "title");
+                            if ((anilistId > 0 && aId == anilistId)
+                                    || (!title.isEmpty() && aTitle.equalsIgnoreCase(title))) {
+                                malId = Json.numInt(a.get("malId"), 0);
+                                if (malId > 0) break;
+                            }
+                        }
+                        if (malId > 0) break;
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        if (malId <= 0 && title.isEmpty()) {
+            ctx.setHeader("Location", "/phi-card-placeholder.svg");
+            ctx.setHeader("Cache-Control", "no-store");
+            ctx.sendEmpty(302);
+            return;
+        }
+
+        String cacheKey = section + "|" + (malId > 0 ? ("mal:" + malId) : ("t:" + title.toLowerCase(Locale.ROOT)));
+        Path diskFile = getCoverCacheDir().resolve(safeCoverCacheName(cacheKey));
+        try {
+            if (Files.isRegularFile(diskFile) && Files.size(diskFile) > 512) {
+                HttpSupport.addCors(ctx);
+                ctx.setHeader("Cache-Control", "public, max-age=86400");
+                ctx.sendBytes(200, "image/jpeg", Files.readAllBytes(diskFile));
+                return;
+            }
+        } catch (Exception ignored) {}
+
+        Long missedAt = ANIME_COVER_MISS_CACHE.get(cacheKey);
+        if (missedAt != null && (System.currentTimeMillis() - missedAt) < 5 * 60_000L) {
+            ctx.setHeader("Location", "/phi-card-placeholder.svg");
+            ctx.setHeader("Cache-Control", "no-store");
+            ctx.sendEmpty(302);
+            return;
+        }
+
+        Object lock = ANIME_COVER_LOCKS.computeIfAbsent(cacheKey, k -> new Object());
+        String resolvedUrl;
+        synchronized (lock) {
+            try {
+                if (Files.isRegularFile(diskFile) && Files.size(diskFile) > 512) {
+                    HttpSupport.addCors(ctx);
+                    ctx.setHeader("Cache-Control", "public, max-age=86400");
+                    ctx.sendBytes(200, "image/jpeg", Files.readAllBytes(diskFile));
+                    return;
+                }
+            } catch (Exception ignored) {}
+
+            resolvedUrl = ANIME_COVER_URL_CACHE.get(cacheKey);
+            if (resolvedUrl == null || resolvedUrl.isEmpty()) {
+                try {
+                    int lookupId = malId;
+                    if (lookupId <= 0 && !title.isEmpty()) {
+                        String sUrl = "https://myanimelist.net/" + section + ".php?q="
+                            + java.net.URLEncoder.encode(title, java.nio.charset.StandardCharsets.UTF_8);
+                        String sHtml = HttpSupport.httpGetText(sUrl, HttpSupport.BROWSER_UA, "https://myanimelist.net/", "https://myanimelist.net", java.time.Duration.ofSeconds(6));
+                        java.util.regex.Matcher sm = (isManga ? MAL_MANGA_SEARCH_ID_RE : MAL_ANIME_SEARCH_ID_RE).matcher(sHtml);
+                        if (sm.find()) {
+                            lookupId = Integer.parseInt(sm.group(1));
+                        }
+                    }
+                    if (lookupId > 0) {
+                        String pUrl = "https://myanimelist.net/" + section + "/" + lookupId;
+                        String pHtml = HttpSupport.httpGetText(pUrl, HttpSupport.BROWSER_UA, "https://myanimelist.net/", "https://myanimelist.net", java.time.Duration.ofSeconds(6));
+                        java.util.regex.Matcher om = MAL_OG_IMAGE_RE.matcher(pHtml);
+                        if (om.find()) {
+                            resolvedUrl = om.group(1).trim();
+                            ANIME_COVER_URL_CACHE.put(cacheKey, resolvedUrl);
+                            ANIME_COVER_URL_CACHE.put(section + "|mal:" + lookupId, resolvedUrl);
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+
+            if (resolvedUrl == null || resolvedUrl.isEmpty()) {
+                ANIME_COVER_MISS_CACHE.put(cacheKey, System.currentTimeMillis());
+                ctx.setHeader("Location", "/phi-card-placeholder.svg");
+                ctx.setHeader("Cache-Control", "no-store");
+                ctx.sendEmpty(302);
+                return;
+            }
+            try {
+                byte[] imgBytes = HttpSupport.httpGetBytes(resolvedUrl, HttpSupport.BROWSER_UA, "https://myanimelist.net/", "https://myanimelist.net", java.time.Duration.ofSeconds(8));
+                if (imgBytes != null && imgBytes.length > 512) {
+                    try {
+                        Files.createDirectories(diskFile.getParent());
+                        Files.write(diskFile, imgBytes);
+                    } catch (Exception ignored) {}
+                    HttpSupport.addCors(ctx);
+                    ctx.setHeader("Cache-Control", "public, max-age=86400");
+                    ctx.sendBytes(200, "image/jpeg", imgBytes);
+                    return;
+                }
+            } catch (Exception ignored) {}
+        }
+        ctx.setHeader("Location", resolvedUrl);
+        ctx.setHeader("Cache-Control", "public, max-age=3600");
+        ctx.sendEmpty(302);
     }
 
     private List<Map<String, Object>> fetchJikanTrendingAnime() {

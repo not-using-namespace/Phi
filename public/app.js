@@ -342,7 +342,31 @@
       loadingPct: 0,
       loadingLabel: '',
       theater: false,
-      autoNext: true,
+      autoNext: (typeof localStorage === 'undefined' || localStorage.getItem('phi_auto_next') !== '0'),
+      videoFit: (typeof localStorage !== 'undefined' && ['contain', 'cover', 'fill', 'zoom'].includes(localStorage.getItem('phi_video_fit'))) ? localStorage.getItem('phi_video_fit') : 'contain',
+      playbackSpeed: (() => {
+        try {
+          const v = Number(localStorage.getItem('phi_video_speed') || 1);
+          return Number.isFinite(v) && v >= 0.5 && v <= 2 ? v : 1;
+        } catch (_) { return 1; }
+      })(),
+      volume: (() => {
+        try {
+          const raw = localStorage.getItem('phi_video_vol');
+          const v = raw === null ? 1 : Number(raw);
+          return Number.isFinite(v) && v >= 0 && v <= 1 ? v : 1;
+        } catch (_) { return 1; }
+      })(),
+      muted: (typeof localStorage !== 'undefined' && localStorage.getItem('phi_video_muted') === '1'),
+      subSize: (typeof localStorage !== 'undefined' && ['sm', 'md', 'lg'].includes(localStorage.getItem('phi_sub_size'))) ? localStorage.getItem('phi_sub_size') : 'md',
+      subDelay: 0,
+      subCues: [],
+      subLoadSeq: 0,
+      subLastIdx: -1,
+      upNextDismissedForEp: '',
+      upNextTimer: null,
+      upNextCountdown: 0,
+      hudToastTimer: null,
       resumeTime: 0,
       duration: 0,
       lastSavedAt: 0,
@@ -444,6 +468,42 @@
     }
   }
 
+  function phiCoverFallbackUrl(kind, malId, anilistId, title) {
+    const k = String(kind || 'anime').toLowerCase();
+    const normKind = (k.includes('manga') || k.includes('manhwa') || k.includes('manhua') || k.includes('novel')) ? 'manga' : 'anime';
+    const enc = (v) => encodeURIComponent(String(v || '')).replace(/'/g, '%27');
+    return `/api/anime/cover?kind=${enc(normKind)}&malId=${enc(malId)}&anilistId=${enc(anilistId)}&title=${enc(title)}`;
+  }
+
+  function phiCoverSrc(rawUrl, kind, malId, anilistId, title) {
+    const u = String(rawUrl || '').trim();
+    const hasMeta = Boolean(malId || anilistId || title);
+    if (!u) return hasMeta ? phiCoverFallbackUrl(kind, malId, anilistId, title) : '/phi-card-placeholder.svg';
+    if (state.__anilistCdnBlocked && /anilist\.co/i.test(u) && hasMeta) {
+      return phiCoverFallbackUrl(kind, malId, anilistId, title);
+    }
+    return u;
+  }
+
+  function phiImgErrAttr(kind, malId, anilistId, title) {
+    const fb = phiCoverFallbackUrl(kind, malId, anilistId, title);
+    return `window.__phiCoverFallback(this,'${esc(fb)}')`;
+  }
+
+  window.__phiCoverFallback = (img, fbUrl) => {
+    if (!img) return;
+    if (/anilist\.co/i.test(img.getAttribute('src') || '')) {
+      state.__anilistCdnBlocked = true;
+    }
+    if (!img.dataset.phiFbTried && fbUrl && img.getAttribute('src') !== fbUrl) {
+      img.dataset.phiFbTried = '1';
+      img.src = fbUrl;
+      return;
+    }
+    img.onerror = null;
+    img.src = '/phi-card-placeholder.svg';
+  };
+
   function exitPwFullscreen() {
     const shell = document.getElementById('playerShell');
     document.body.classList.remove('is-pw-fullscreen');
@@ -464,6 +524,12 @@
   }
 
   function clearVideoSubtitles(video) {
+    state.watch.subLoadSeq = (state.watch.subLoadSeq || 0) + 1;
+    state.watch.subCues = [];
+    const ov = document.getElementById('pwSubtitleOverlay');
+    const bub = document.getElementById('pwSubtitleBubble');
+    if (bub) bub.innerHTML = '';
+    if (ov) ov.hidden = true;
     if (!video) return;
     try {
       if (video.textTracks) {
@@ -483,6 +549,97 @@
         t.remove();
       });
     } catch (_) { }
+  }
+
+  function clearUpNextState() {
+    if (state.watch.upNextTimer) {
+      clearInterval(state.watch.upNextTimer);
+      state.watch.upNextTimer = null;
+    }
+    state.watch.upNextCountdown = 0;
+    const card = document.getElementById('pwUpNextCard');
+    if (card) card.hidden = true;
+  }
+
+  const VIDEO_FIT_MODES = [
+    { id: 'contain', label: 'Fit' },
+    { id: 'cover', label: 'Crop' },
+    { id: 'fill', label: 'Stretch' },
+    { id: 'zoom', label: 'Zoom' },
+  ];
+
+  function getVideoFitLabel(id) {
+    return (VIDEO_FIT_MODES.find((m) => m.id === id) || VIDEO_FIT_MODES[0]).label;
+  }
+
+  function showPwHudToast(msg) {
+    const el = document.getElementById('pwHudToast');
+    if (!el || !msg) return;
+    el.textContent = msg;
+    el.hidden = false;
+    el.classList.remove('is-show');
+    void el.offsetWidth;
+    el.classList.add('is-show');
+    if (state.watch.hudToastTimer) clearTimeout(state.watch.hudToastTimer);
+    state.watch.hudToastTimer = setTimeout(() => {
+      el.classList.remove('is-show');
+      el.hidden = true;
+    }, 1150);
+  }
+
+  function applyVideoFit(modeId, announce = false) {
+    const valid = VIDEO_FIT_MODES.some((m) => m.id === modeId) ? modeId : 'contain';
+    state.watch.videoFit = valid;
+    try { localStorage.setItem('phi_video_fit', valid); } catch (_) { }
+    const shell = document.getElementById('playerShell');
+    if (shell) shell.setAttribute('data-fit', valid);
+    const label = getVideoFitLabel(valid);
+    const btn = document.getElementById('pwFitBtn');
+    if (btn) {
+      const lblEl = btn.querySelector('.pw-fit-lbl');
+      if (lblEl) lblEl.textContent = label;
+      btn.setAttribute('title', `Screen size: ${label} (Z)`);
+      btn.classList.toggle('is-active', valid !== 'contain');
+    }
+    document.querySelectorAll('[data-pw-fit]').forEach((chip) => {
+      chip.classList.toggle('active', chip.getAttribute('data-pw-fit') === valid);
+    });
+    if (announce) showPwHudToast(`Screen: ${label}`);
+  }
+
+  function cycleVideoFit() {
+    const curIdx = VIDEO_FIT_MODES.findIndex((m) => m.id === state.watch.videoFit);
+    const next = VIDEO_FIT_MODES[(curIdx + 1) % VIDEO_FIT_MODES.length];
+    applyVideoFit(next.id, true);
+  }
+
+  function togglePwFullscreen() {
+    const shell = document.getElementById('playerShell');
+    if (!shell) return;
+    const currentlyFs = shell.classList.contains('is-pw-fullscreen')
+      || document.fullscreenElement === shell
+      || document.webkitFullscreenElement === shell;
+    if (currentlyFs) {
+      exitPwFullscreen();
+      return;
+    }
+    document.body.classList.add('is-pw-fullscreen');
+    shell.classList.add('is-pw-fullscreen');
+    const fsBtn = document.getElementById('pwFsBtn');
+    if (fsBtn) {
+      fsBtn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v4a1 1 0 0 1-1 1H4M15 4v4a1 1 0 0 0 1 1h4M9 20v-4a1 1 0 0 0-1-1H4M15 20v-4a1 1 0 0 1 1-1h4"/></svg>';
+      fsBtn.setAttribute('aria-label', 'Exit fullscreen');
+    }
+    updateTrackCueLinesForHud();
+    if (window.PsiAndroid && typeof window.PsiAndroid.setFullscreenMode === 'function') {
+      try { window.PsiAndroid.setFullscreenMode(true); } catch (_) { }
+    } else {
+      try {
+        if (shell.requestFullscreen) shell.requestFullscreen().catch?.(() => { });
+        else if (shell.webkitRequestFullscreen) shell.webkitRequestFullscreen();
+        try { screen.orientation?.lock?.('landscape')?.catch?.(() => { }); } catch (_) { }
+      } catch (_) { }
+    }
   }
 
   function destroyPlayer(keepImmersive = false) {
@@ -515,6 +672,7 @@
       clearTimeout(state.watch.hudTimer);
       state.watch.hudTimer = null;
     }
+    clearUpNextState();
     if (state.watch.loadingTimer) {
       clearInterval(state.watch.loadingTimer);
       state.watch.loadingTimer = null;
@@ -995,8 +1153,14 @@
     if (isContinue) {
       let thumbImg = item.bannerUrl || '';
       let matchedCatalog = null;
-      if (isAnime && state.homeData?.trendingAnime) {
-        matchedCatalog = state.homeData.trendingAnime.find((a) =>
+      if (isAnime && state.homeData) {
+        const animePools = [
+          ...(state.homeData.trendingAnime || []),
+          ...(state.homeData.topAnime || []),
+          ...(state.homeData.popularAnime || []),
+          ...(state.homeData.recentlyUpdatedAnime || []),
+        ];
+        matchedCatalog = animePools.find((a) =>
           (item.anilistId && String(a.anilistId) === String(item.anilistId))
           || (item.title && a.title && String(a.title).toLowerCase() === String(item.title).toLowerCase())
         );
@@ -1057,11 +1221,15 @@
         }
       }
 
+      const resolvedMalId = Number(item.malId || matchedCatalog?.malId || 0);
+      const cwFbKind = isAnime ? 'anime' : 'manga';
+      const initialCwSrc = phiCoverSrc(thumbImg, cwFbKind, resolvedMalId, item.anilistId || '', item.title || '');
+      const cwOnError = phiImgErrAttr(cwFbKind, resolvedMalId, item.anilistId || '', item.title || '');
       const wrapCls = isAnime ? 'cw-anime-wrap' : 'cw-anime-wrap cw-comic-wrap';
       const cwCard = `
         <button class="cw-anime-card ${isAnime ? '' : 'cw-comic-card'}" type="button" data-open-media="${payload}">
           <div class="cw-anime-thumb">
-            <img src="${esc(thumbImg || '/phi-card-placeholder.svg')}" alt="${esc(item.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+            <img src="${esc(initialCwSrc)}" alt="${esc(item.title)}" loading="lazy" decoding="async" onerror="${cwOnError}">
             <span class="cw-play-overlay" aria-hidden="true">
               <span class="cw-play-circle">${isAnime ? PHI_PLAY_SVG : PHI_BOOK_SVG}</span>
             </span>
@@ -1088,10 +1256,13 @@
       return cwCard;
     }
 
+    const cardFbKind = isAnime ? 'anime' : 'manga';
+    const cardInitialSrc = phiCoverSrc(item.coverUrl, cardFbKind, item.malId || '', item.anilistId || '', item.title || '');
+    const cardOnError = phiImgErrAttr(cardFbKind, item.malId || '', item.anilistId || '', item.title || '');
     const cardHtml = `
       <button class="media-card" type="button" data-open-media="${payload}">
         <div class="media-thumb">
-          <img src="${esc(item.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(item.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+          <img src="${esc(cardInitialSrc)}" alt="${esc(item.title)}" loading="lazy" decoding="async" onerror="${cardOnError}">
           <span class="badge-tl ${badgeClass}">${esc(label)}</span>
           ${score ? `<span class="badge-tr">${esc(score)}</span>` : ''}
           ${badgeLabel ? `<span class="badge-bl">${esc(badgeLabel)}</span>` : ''}
@@ -1272,9 +1443,13 @@
       const primaryLabel = isAnimeSlide
         ? (contMatch ? 'Continue Watching' : 'Watch Episode 1')
         : (contMatch ? 'Continue Reading' : 'Read Chapter 1');
+      const spotKind = isAnimeSlide ? 'anime' : 'manga';
+      const spotBgSrc = phiCoverSrc(bgImg, spotKind, s.malId || '', s.anilistId || '', s.title || '');
+      const spotPosterSrc = phiCoverSrc(s.coverUrl, spotKind, s.malId || '', s.anilistId || '', s.title || '');
+      const spotErr = phiImgErrAttr(spotKind, s.malId || '', s.anilistId || '', s.title || '');
       return `
               <section class="hero" data-spot-idx="${idx}">
-                <img class="hero-backdrop" src="${esc(bgImg || '/phi-card-placeholder.svg')}" alt="" ${idx > 0 ? 'loading="lazy" decoding="async"' : 'decoding="async"'} onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+                <img class="hero-backdrop" src="${esc(spotBgSrc)}" alt="" ${idx > 0 ? 'loading="lazy" decoding="async"' : 'decoding="async"'} onerror="${spotErr}">
                 <div class="hero-scrim"></div>
                 <div class="hero-content">
                   <h1 title="${esc(rawSpotTitle)}">${esc(shortSpotTitle)}</h1>
@@ -1284,7 +1459,7 @@
                     <button class="btn btn-primary" type="button" data-spot-primary="${idx}">${isAnimeSlide ? PHI_PLAY_SVG : PHI_BOOK_SVG}<span>${primaryLabel}</span></button>
                   </div>
                 </div>
-                <div class="hero-poster"><img src="${esc(s.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(s.title)}" ${idx > 0 ? 'loading="lazy" decoding="async"' : 'decoding="async"'} onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'"></div>
+                <div class="hero-poster"><img src="${esc(spotPosterSrc)}" alt="${esc(s.title)}" ${idx > 0 ? 'loading="lazy" decoding="async"' : 'decoding="async"'} onerror="${spotErr}"></div>
               </section>
             `;
     }).join('')}
@@ -1671,7 +1846,7 @@
         return `
                 <article class="phi-rec-card" data-rec-open="${idx}">
                   <div class="phi-rec-poster">
-                    <img src="${esc(it.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(it.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+                    <img src="${esc(phiCoverSrc(it.coverUrl, isAnime ? 'anime' : 'manga', it.malId || '', it.anilistId || '', it.title || ''))}" alt="${esc(it.title)}" loading="lazy" decoding="async" onerror="${phiImgErrAttr(isAnime ? 'anime' : 'manga', it.malId || '', it.anilistId || '', it.title || '')}">
                     <button class="phi-rec-dismiss" type="button" data-rec-dismiss="${idx}" title="Not interested" aria-label="Dismiss ${esc(it.title)}">${PHI_CLOSE_SVG}</button>
                   </div>
                   ${meta ? `<div class="phi-rec-meta">${esc(meta)}</div>` : ''}
@@ -2736,6 +2911,7 @@
     const qualVal = document.getElementById('pwQualityVal');
     if (serverVal) serverVal.textContent = `${map.get(activeKey) || 'α'} · ${serverSubBadgeText(activeInfo)}`;
     if (qualVal) qualVal.textContent = activeIsAuto ? 'Adaptive' : formatQualityOnly(active?.quality);
+    syncPwPopoverState();
   }
 
   function syncPwSelectorLabels() {
@@ -2830,6 +3006,7 @@
     if (metaEl) {
       metaEl.textContent = formatPwMetaText();
     }
+    syncPwPopoverState();
   }
 
   function updatePreloadBadge(text = '') {
@@ -2881,21 +3058,15 @@
   }
 
   function updateTrackCueLinesForHud() {
-    const video = document.getElementById('animeVideo');
     const shell = document.getElementById('playerShell');
-    if (!video || !video.textTracks || !shell) return;
+    const ov = document.getElementById('pwSubtitleOverlay');
+    if (!shell) return;
     const hudOpen = shell.classList.contains('has-hud-open') && !shell.classList.contains('hud-hidden');
     const inFs = document.body.classList.contains('is-pw-fullscreen') || shell.classList.contains('is-pw-fullscreen');
-    const targetLine = hudOpen ? (inFs ? -4 : -3) : -2;
-    for (let i = 0; i < video.textTracks.length; i++) {
-      const tr = video.textTracks[i];
-      if (!tr || !tr.cues) continue;
-      for (let c = 0; c < tr.cues.length; c++) {
-        try {
-          tr.cues[c].snapToLines = true;
-          tr.cues[c].line = targetLine;
-        } catch (_) { }
-      }
+    if (ov) {
+      ov.classList.toggle('is-hud-up', hudOpen);
+      ov.classList.toggle('is-fs', inFs);
+      ov.setAttribute('data-sub-size', state.watch.subSize || 'md');
     }
   }
 
@@ -2923,6 +3094,357 @@
     return Math.min(100, Math.round((ahead / 10) * 100));
   }
 
+  function setVideoSpeed(rate, announce = false) {
+    const speeds = [0.5, 0.75, 1, 1.25, 1.5, 2];
+    const r = Number(rate);
+    const chosen = speeds.includes(r) ? r : 1;
+    state.watch.playbackSpeed = chosen;
+    try { localStorage.setItem('phi_video_speed', String(chosen)); } catch (_) { }
+    const video = document.getElementById('animeVideo');
+    if (video) {
+      try { video.playbackRate = chosen; } catch (_) { }
+    }
+    const btn = document.getElementById('pwSpeedBtn');
+    if (btn) btn.textContent = chosen === 1 ? '1×' : `${chosen}×`;
+    const popSel = document.getElementById('pwPopSpeedSel');
+    if (popSel) popSel.value = String(chosen);
+    const topBadge = document.getElementById('pwSpeedBadgeTop');
+    if (topBadge) {
+      topBadge.textContent = `${chosen}×`;
+      topBadge.hidden = chosen === 1;
+    }
+    if (announce) showPwHudToast(`Speed: ${chosen}×`);
+  }
+
+  function setVideoVolume(vol, muted, announce = false) {
+    const v = Math.min(1, Math.max(0, Number.isFinite(Number(vol)) ? Number(vol) : 1));
+    const m = Boolean(muted) || v === 0;
+    state.watch.volume = v;
+    state.watch.muted = m;
+    try {
+      localStorage.setItem('phi_video_vol', String(v));
+      localStorage.setItem('phi_video_muted', m ? '1' : '0');
+    } catch (_) { }
+    const video = document.getElementById('animeVideo');
+    if (video) {
+      try {
+        video.volume = v > 0 ? v : 1;
+        video.muted = m;
+      } catch (_) { }
+    }
+    const slider = document.getElementById('pwVolSlider');
+    if (slider) slider.value = String(Math.round((m ? 0 : v) * 100));
+    const muteBtn = document.getElementById('pwMuteBtn');
+    if (muteBtn) {
+      muteBtn.innerHTML = m
+        ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'
+        : (v < 0.5
+          ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>'
+          : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>');
+      muteBtn.setAttribute('aria-label', m ? 'Unmute' : 'Mute');
+    }
+    if (announce) showPwHudToast(m ? 'Muted' : `Volume: ${Math.round(v * 100)}%`);
+  }
+
+  function applySubSize(sizeId) {
+    const valid = ['sm', 'md', 'lg'].includes(sizeId) ? sizeId : 'md';
+    state.watch.subSize = valid;
+    try { localStorage.setItem('phi_sub_size', valid); } catch (_) { }
+    const ov = document.getElementById('pwSubtitleOverlay');
+    if (ov) ov.setAttribute('data-sub-size', valid);
+    document.querySelectorAll('[data-pw-sub-size]').forEach((chip) => {
+      chip.classList.toggle('active', chip.getAttribute('data-pw-sub-size') === valid);
+    });
+  }
+
+  function syncPwPopoverState() {
+    const w = state.watch;
+    const epIdx = w.episodes.indexOf(w.currentEp);
+    const hasPrev = epIdx > 0;
+    const hasNext = epIdx >= 0 && epIdx < w.episodes.length - 1;
+    const prevEp = hasPrev ? w.episodes[epIdx - 1] : '';
+    const nextEp = hasNext ? w.episodes[epIdx + 1] : '';
+
+    const hudPrev = document.getElementById('pwHudPrevBtn');
+    const hudNext = document.getElementById('pwHudNextBtn');
+    const botNext = document.getElementById('pwBottomNextBtn');
+    if (hudPrev) {
+      hudPrev.disabled = !hasPrev;
+      hudPrev.title = hasPrev ? `Previous episode: EP ${prevEp} (P)` : 'First episode';
+    }
+    if (hudNext) {
+      hudNext.disabled = !hasNext;
+      hudNext.title = hasNext ? `Next episode: EP ${nextEp} (N)` : 'Last available episode';
+    }
+    if (botNext) {
+      botNext.disabled = !hasNext;
+      botNext.title = hasNext ? `Next episode: EP ${nextEp} (N)` : 'Last available episode';
+    }
+
+    const hudTitle = document.getElementById('pwHudTitle');
+    const hudMeta = document.getElementById('pwHudMeta');
+    if (hudTitle) hudTitle.textContent = w.title || '';
+    if (hudMeta) {
+      const total = w.episodes.length || 0;
+      const streams = w.streamData?.streams || [];
+      const curStream = streams[w.selectedStreamIdx];
+      const qTxt = curStream ? (isAutoStreamQuality(curStream.quality, curStream) ? 'Auto' : formatQualityOnly(curStream.quality)) : '';
+      const modeTxt = w.mode === 'dub' ? 'Dub' : (curStream ? (curStream.isSoftSub ? 'Soft Sub' : 'Hard Sub') : 'Sub');
+      hudMeta.textContent = `EP ${w.currentEp}${total ? ` / ${total}` : ''} · ${modeTxt}${qTxt ? ` · ${qTxt}` : ''}`;
+    }
+
+    const streams = w.streamData?.streams || [];
+    const curStream = streams[w.selectedStreamIdx];
+    const popSrvBtn = document.getElementById('pwServerBtn');
+    const popSrvBtnLbl = document.getElementById('pwServerBtnLbl');
+    const srvMenu = document.getElementById('pwServerMenu');
+    const srvMenuBody = document.getElementById('pwServerMenuBody');
+    const { map: srvMap, list: srvList } = getServerSymbolMap(streams);
+    const activeSrvKey = curStream ? getStreamServerKey(curStream) : '';
+    const activeSym = activeSrvKey ? (srvMap.get(activeSrvKey) || 'α') : 'α';
+
+    if (popSrvBtnLbl) popSrvBtnLbl.textContent = streams.length ? activeSym : '—';
+    if (popSrvBtn) {
+      popSrvBtn.disabled = !streams.length;
+      const curBadge = curStream ? (w.mode === 'dub' ? 'Dub' : (curStream.isSoftSub ? 'Soft Sub' : 'Hard Sub')) : '';
+      popSrvBtn.title = streams.length ? `Server ${activeSym}${curBadge ? ` · ${curBadge}` : ''} (click to switch)` : 'No servers available';
+    }
+
+    const switchToServerKey = (srvKey) => {
+      const info = srvList.find((sv) => sv.key === srvKey);
+      if (!info || !info.entries.length) return;
+      const curQ = formatQualityOnly(curStream?.quality || '');
+      const exactQ = info.entries.find((x) => !isAutoStreamQuality(x.s?.quality, x.s) && formatQualityOnly(x.s?.quality || '') === curQ);
+      const pick = exactQ || pickPreferredFixedEntry(info.entries);
+      if (!pick) return;
+      const chosen = streams[pick.idx];
+      const subSel = document.getElementById('subtitleSelect');
+      if (subSel && w.mode !== 'dub') {
+        if (!chosen.isSoftSub) subSel.value = '-1';
+        else if (subSel.value === '-1') {
+          const prefIdx = pickPreferredSubtitleIndex(w.streamData?.subtitles || []);
+          if (prefIdx >= 0) subSel.value = String(prefIdx);
+        }
+        state.watch.subType = chosen.isSoftSub ? 'soft' : 'hard';
+      }
+      state.watch.selectedStreamIdx = pick.idx;
+      state.watch.preferredServer = srvKey;
+      populateServerAndQualitySelects(streams, pick.idx);
+      playSelectedStreamIndex(pick.idx);
+      syncPwSelectorLabels();
+      if (srvMenu) srvMenu.hidden = true;
+      showPwHudToast(`Server ${info.symbol} · ${serverSubBadgeText(info)}`);
+    };
+
+    const switchToStreamIdx = (idx) => {
+      if (Number.isNaN(idx) || !streams[idx]) return;
+      const chosen = streams[idx];
+      const subSel = document.getElementById('subtitleSelect');
+      if (subSel && w.mode !== 'dub') {
+        if (!chosen.isSoftSub) subSel.value = '-1';
+        else if (subSel.value === '-1') {
+          const prefIdx = pickPreferredSubtitleIndex(w.streamData?.subtitles || []);
+          if (prefIdx >= 0) subSel.value = String(prefIdx);
+        }
+        state.watch.subType = chosen.isSoftSub ? 'soft' : 'hard';
+      }
+      state.watch.selectedStreamIdx = idx;
+      state.watch.preferredServer = getStreamServerKey(chosen);
+      populateServerAndQualitySelects(streams, idx);
+      playSelectedStreamIndex(idx);
+      syncPwSelectorLabels();
+      if (srvMenu) srvMenu.hidden = true;
+      const qLbl = isAutoStreamQuality(chosen.quality, chosen) ? 'Auto' : formatQualityOnly(chosen.quality);
+      showPwHudToast(`Server ${srvMap.get(getStreamServerKey(chosen)) || 'α'} · ${qLbl}`);
+    };
+
+    if (srvMenuBody) {
+      if (srvList.length) {
+        srvMenuBody.innerHTML = srvList.map((sv) => {
+          const isAct = sv.key === activeSrvKey;
+          const subCls = w.mode === 'dub' ? 'is-dub' : (sv.hasSoft && sv.hasHard ? 'is-both' : (sv.hasSoft ? 'is-soft' : 'is-hard'));
+          const fixedSorted = sv.entries
+            .filter((x) => !isAutoStreamQuality(x.s?.quality, x.s))
+            .sort((a, b) => qualityNumericValue(b.s?.quality) - qualityNumericValue(a.s?.quality));
+          const pills = fixedSorted.map((x) => {
+            const ql = formatQualityOnly(x.s?.quality);
+            const tag = (sv.hasSoft && sv.hasHard && w.mode !== 'dub') ? ` ${x.s?.isSoftSub ? 'Soft' : 'Hard'}` : '';
+            return `<button type="button" class="pw-pop-chip ${x.idx === w.selectedStreamIdx ? 'active' : ''}" data-pw-menu-idx="${x.idx}">${esc(ql + tag)}</button>`;
+          }).join('') + sv.autoItems.map((x) => `<button type="button" class="pw-pop-chip ${x.idx === w.selectedStreamIdx ? 'active' : ''}" data-pw-menu-idx="${x.idx}">Auto</button>`).join('');
+          return `
+            <div class="pw-smenu-item ${isAct ? 'active' : ''}" data-pw-menu-srv="${esc(sv.key)}">
+              <div class="pw-smenu-head">
+                <span class="pw-smenu-sym">${esc(sv.symbol)}</span>
+                <span class="pw-smenu-badge ${subCls}">${esc(serverSubBadgeText(sv))}</span>
+              </div>
+              <div class="pw-smenu-quals">${pills}</div>
+            </div>`;
+        }).join('');
+        srvMenuBody.querySelectorAll('[data-pw-menu-srv]').forEach((card) => {
+          card.addEventListener('click', (e) => {
+            if (e.target.closest('[data-pw-menu-idx]')) return;
+            const key = card.getAttribute('data-pw-menu-srv');
+            if (key) switchToServerKey(key);
+          });
+        });
+        srvMenuBody.querySelectorAll('[data-pw-menu-idx]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            switchToStreamIdx(Number(btn.getAttribute('data-pw-menu-idx')));
+          });
+        });
+      } else {
+        srvMenuBody.innerHTML = '<div class="pw-smenu-empty">No servers available</div>';
+      }
+    }
+
+    const qWrap = document.getElementById('pwPopQualChips');
+    if (qWrap) {
+      if (streams.length && curStream) {
+        const onSrvFixed = streams
+          .map((s, idx) => ({ s, idx }))
+          .filter((x) => getStreamServerKey(x.s) === activeSrvKey && !isAutoStreamQuality(x.s?.quality, x.s))
+          .sort((a, b) => qualityNumericValue(b.s?.quality) - qualityNumericValue(a.s?.quality));
+        const onSrvAuto = streams
+          .map((s, idx) => ({ s, idx }))
+          .filter((x) => getStreamServerKey(x.s) === activeSrvKey && isAutoStreamQuality(x.s?.quality, x.s));
+        const items = onSrvFixed.length ? onSrvFixed : [{ s: curStream, idx: w.selectedStreamIdx }];
+        let html = items.map((x) => `<button type="button" class="pw-pop-chip ${x.idx === w.selectedStreamIdx ? 'active' : ''}" data-pw-pop-q="${x.idx}">${esc(formatQualityOnly(x.s?.quality))}</button>`).join('');
+        if (onSrvAuto.length) {
+          html += `<button type="button" class="pw-pop-chip ${onSrvAuto.some((a) => a.idx === w.selectedStreamIdx) ? 'active' : ''}" data-pw-pop-q="${onSrvAuto[0].idx}">Auto</button>`;
+        }
+        qWrap.innerHTML = html;
+        qWrap.querySelectorAll('[data-pw-pop-q]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-pw-pop-q'));
+            if (idx !== w.selectedStreamIdx) switchToStreamIdx(idx);
+          });
+        });
+      } else {
+        qWrap.innerHTML = '<span class="pw-pop-muted">—</span>';
+      }
+    }
+
+    const popAudio = document.getElementById('pwPopAudioSel');
+    const mainAudio = document.getElementById('audioModeSelect');
+    if (popAudio && mainAudio) {
+      popAudio.innerHTML = mainAudio.innerHTML;
+      popAudio.value = mainAudio.value;
+      popAudio.disabled = mainAudio.options.length <= 1;
+    }
+
+    const popSubTypeRow = document.getElementById('pwPopSubTypeRow');
+    const popSubTypeSel = document.getElementById('pwPopSubTypeSel');
+    const mainSubTypeSel = document.getElementById('subTypeSelect');
+    if (popSubTypeRow) popSubTypeRow.hidden = w.mode === 'dub';
+    if (popSubTypeSel && mainSubTypeSel) {
+      popSubTypeSel.value = mainSubTypeSel.value;
+      popSubTypeSel.disabled = mainSubTypeSel.disabled;
+    }
+
+    // Popover subtitle select
+    const popSub = document.getElementById('pwPopSubSel');
+    const mainSub = document.getElementById('subtitleSelect');
+    if (popSub && mainSub) {
+      popSub.innerHTML = mainSub.innerHTML;
+      popSub.value = mainSub.value;
+      popSub.disabled = mainSub.disabled;
+    }
+
+    // CC button & Subtitle menu toggle state (available in both Sub and Dub when subtitle tracks exist)
+    const ccBtn = document.getElementById('pwCcBtn');
+    const subOn = Boolean(mainSub && Number(mainSub.value) >= 0 && !mainSub.disabled);
+    const hasSubs = Boolean((w.streamData?.subtitles || []).length);
+    if (ccBtn) {
+      ccBtn.classList.toggle('is-active', subOn);
+      ccBtn.disabled = !hasSubs;
+      ccBtn.title = !hasSubs
+        ? 'No subtitles available'
+        : (mainSub?.disabled ? 'Burned-in subtitles active' : 'Subtitle settings (C to toggle)');
+    }
+    const subMenuTog = document.getElementById('pwSubMenuToggle');
+    if (subMenuTog) {
+      subMenuTog.classList.toggle('is-on', subOn);
+      subMenuTog.disabled = !hasSubs || Boolean(mainSub?.disabled);
+      subMenuTog.setAttribute('aria-pressed', subOn ? 'true' : 'false');
+    }
+
+    const delayEl = document.getElementById('pwSubDelayVal');
+    if (delayEl) {
+      const d = Number(w.subDelay || 0);
+      delayEl.textContent = `${d > 0 ? '+' : ''}${d.toFixed(1)}s`;
+    }
+
+    const autoBtn = document.getElementById('pwAutoNextToggle');
+    if (autoBtn) {
+      autoBtn.classList.toggle('is-on', Boolean(w.autoNext));
+      autoBtn.setAttribute('aria-pressed', w.autoNext ? 'true' : 'false');
+    }
+
+    const speedSel = document.getElementById('pwPopSpeedSel');
+    if (speedSel) speedSel.value = String(w.playbackSpeed || 1);
+
+    document.querySelectorAll('[data-pw-fit]').forEach((chip) => {
+      chip.classList.toggle('active', chip.getAttribute('data-pw-fit') === (w.videoFit || 'contain'));
+    });
+    document.querySelectorAll('[data-pw-sub-size]').forEach((chip) => {
+      chip.classList.toggle('active', chip.getAttribute('data-pw-sub-size') === (w.subSize || 'md'));
+    });
+  }
+
+  function showUpNextCard(fromEnded = false) {
+    const w = state.watch;
+    const epIdx = w.episodes.indexOf(w.currentEp);
+    if (epIdx < 0 || epIdx >= w.episodes.length - 1) return;
+    const nextEp = w.episodes[epIdx + 1];
+    if (!nextEp) return;
+    if (!fromEnded && w.upNextDismissedForEp === w.currentEp) return;
+
+    const card = document.getElementById('pwUpNextCard');
+    if (!card) return;
+    const titleEl = document.getElementById('pwUpNextTitle');
+    const epEl = document.getElementById('pwUpNextEp');
+    const headEl = document.getElementById('pwUpNextHead');
+    const barEl = document.getElementById('pwUpNextBar');
+    if (titleEl) titleEl.textContent = w.title || 'Next Episode';
+    if (epEl) epEl.textContent = `Episode ${nextEp}${w.mode === 'dub' ? ' · Dub' : ' · Sub'}`;
+
+    const alreadyOpen = !card.hidden;
+    card.hidden = false;
+
+    if (fromEnded && w.autoNext && !w.upNextTimer) {
+      let left = 8;
+      w.upNextCountdown = left;
+      if (headEl) headEl.textContent = `Up Next · ${left}s`;
+      if (barEl) barEl.style.width = '100%';
+      w.upNextTimer = setInterval(() => {
+        if (state.route !== 'watch') { clearUpNextState(); return; }
+        left--;
+        w.upNextCountdown = left;
+        if (headEl) headEl.textContent = `Up Next · ${Math.max(0, left)}s`;
+        if (barEl) barEl.style.width = `${Math.max(0, (left / 8) * 100)}%`;
+        if (left <= 0) {
+          clearUpNextState();
+          stepEpisode(1);
+        }
+      }, 1000);
+    } else if (!alreadyOpen && !w.upNextTimer) {
+      if (headEl) headEl.textContent = 'Up Next';
+      if (barEl) barEl.style.width = '0%';
+    }
+  }
+
+  function flashSeekOverlay(side) {
+    const el = document.getElementById(side === 'back' ? 'pwSeekBackFlash' : 'pwSeekFwdFlash');
+    if (!el) return;
+    el.hidden = false;
+    el.classList.remove('is-flash');
+    void el.offsetWidth;
+    el.classList.add('is-flash');
+    clearTimeout(el.__t);
+    el.__t = setTimeout(() => { el.hidden = true; el.classList.remove('is-flash'); }, 650);
+  }
+
   function bindPwPlayerHud() {
     const shell = document.getElementById('playerShell');
     const video = document.getElementById('animeVideo');
@@ -2930,10 +3452,12 @@
     const playBtn = document.getElementById('pwPlayBtn');
     const timeLabel = document.getElementById('pwTimeLabel');
     const scrubWrap = document.getElementById('pwScrubWrap');
+    const scrubTooltip = document.getElementById('pwScrubTooltip');
     const scrubBuf = document.getElementById('pwScrubBuffered');
     const scrubFill = document.getElementById('pwScrubFill');
     const scrubThumb = document.getElementById('pwScrubThumb');
     const fsBtn = document.getElementById('pwFsBtn');
+    const popover = document.getElementById('pwSettingsPopover');
     if (!shell || !video || !hud) return;
 
     const PLAY_BIG_SVG = '<svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>';
@@ -2942,6 +3466,9 @@
     const FS_EXIT_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v4a1 1 0 0 1-1 1H4M15 4v4a1 1 0 0 0 1 1h4M9 20v-4a1 1 0 0 0-1-1H4M15 20v-4a1 1 0 0 1 1-1h4"/></svg>';
 
     let isDragging = false;
+    let lastTapAt = 0;
+    let lastTapSide = '';
+    let tapSingleTimer = null;
 
     const clearHudTimer = () => {
       if (state.watch.hudTimer) {
@@ -2958,9 +3485,13 @@
     const scheduleHudHide = () => {
       clearHudTimer();
       syncHudVisibilityClass();
-      if (video.paused || video.ended || isDragging) return;
+      const sMenu = document.getElementById('pwServerMenu');
+      const subMenu = document.getElementById('pwSubMenu');
+      if (video.paused || video.ended || isDragging || (popover && !popover.hidden) || (sMenu && !sMenu.hidden) || (subMenu && !subMenu.hidden)) return;
       state.watch.hudTimer = setTimeout(() => {
-        if (!video.paused && !video.ended && !isDragging) {
+        const sm = document.getElementById('pwServerMenu');
+        const ccm = document.getElementById('pwSubMenu');
+        if (!video.paused && !video.ended && !isDragging && (!popover || popover.hidden) && (!sm || sm.hidden) && (!ccm || ccm.hidden)) {
           shell.classList.add('hud-hidden');
           syncHudVisibilityClass();
         }
@@ -3011,6 +3542,12 @@
       if (scrubBuf) scrubBuf.style.width = `${bufPct.toFixed(2)}%`;
       if (scrubFill) scrubFill.style.width = `${pct.toFixed(2)}%`;
       if (scrubThumb) scrubThumb.style.left = `${pct.toFixed(2)}%`;
+      if (dur > 120 && dur - cur <= 30 && cur > 10) {
+        showUpNextCard(false);
+      } else if (dur > 0 && dur - cur > 35 && !state.watch.upNextTimer) {
+        const card = document.getElementById('pwUpNextCard');
+        if (card) card.hidden = true;
+      }
     };
 
     const seekByClientX = (clientX) => {
@@ -3024,51 +3561,334 @@
       if (scrubFill) scrubFill.style.width = `${(ratio * 100).toFixed(2)}%`;
       if (scrubThumb) scrubThumb.style.left = `${(ratio * 100).toFixed(2)}%`;
       if (timeLabel) timeLabel.textContent = `${formatClock(target)} / ${formatClock(dur)}`;
+      if (scrubTooltip) {
+        scrubTooltip.style.left = `${(ratio * 100).toFixed(2)}%`;
+        scrubTooltip.textContent = formatClock(target);
+        scrubTooltip.hidden = false;
+      }
     };
 
+    applyVideoFit(state.watch.videoFit || 'contain', false);
+    setVideoSpeed(state.watch.playbackSpeed || 1, false);
+    setVideoVolume(state.watch.volume, state.watch.muted, false);
+    applySubSize(state.watch.subSize || 'md');
     syncPlayIcon();
     syncProgress();
+    syncPwPopoverState();
 
-    video.addEventListener('play', () => { syncPlayIcon(); scheduleHudHide(); });
+    video.addEventListener('play', () => { clearUpNextState(); syncPlayIcon(); scheduleHudHide(); });
     video.addEventListener('pause', () => { syncPlayIcon(); clearHudTimer(); shell.classList.remove('hud-hidden'); syncHudVisibilityClass(); });
-    video.addEventListener('ended', () => { syncPlayIcon(); clearHudTimer(); shell.classList.remove('hud-hidden'); syncHudVisibilityClass(); });
-    video.addEventListener('timeupdate', () => { if (!isDragging) syncProgress(); });
+    video.addEventListener('ended', () => { syncPlayIcon(); clearHudTimer(); shell.classList.remove('hud-hidden'); syncHudVisibilityClass(); showUpNextCard(true); });
+    video.addEventListener('timeupdate', () => {
+      if (!isDragging) syncProgress();
+      renderCustomSubtitleCue(video);
+    });
+    video.addEventListener('seeked', () => renderCustomSubtitleCue(video));
     video.addEventListener('progress', syncProgress);
-    video.addEventListener('loadedmetadata', syncProgress);
+    video.addEventListener('loadedmetadata', () => {
+      try { video.playbackRate = state.watch.playbackSpeed || 1; } catch (_) { }
+      syncProgress();
+      renderCustomSubtitleCue(video);
+    });
     video.addEventListener('durationchange', syncProgress);
 
     hud.addEventListener('click', (e) => {
-      if (e.target.closest('button') || e.target.closest('#pwScrubWrap')) return;
-      if (shell.classList.contains('hud-hidden')) {
-        showHud();
-      } else if (!video.paused && !video.ended) {
-        clearHudTimer();
-        shell.classList.add('hud-hidden');
-        syncHudVisibilityClass();
+      if (e.target.closest('button') || e.target.closest('#pwScrubWrap') || e.target.closest('input') || e.target.closest('#pwSettingsPopover') || e.target.closest('#pwServerMenu') || e.target.closest('#pwSubMenu') || e.target.closest('#pwUpNextCard')) return;
+      const sMenu = document.getElementById('pwServerMenu');
+      const subMenu = document.getElementById('pwSubMenu');
+      if ((popover && !popover.hidden) || (sMenu && !sMenu.hidden) || (subMenu && !subMenu.hidden)) {
+        if (popover) popover.hidden = true;
+        if (sMenu) sMenu.hidden = true;
+        if (subMenu) subMenu.hidden = true;
+        scheduleHudHide();
+        return;
       }
+      const rect = shell.getBoundingClientRect();
+      const side = (e.clientX - rect.left) < rect.width * 0.42 ? 'back' : ((e.clientX - rect.left) > rect.width * 0.58 ? 'fwd' : 'mid');
+      const now = Date.now();
+      if (side !== 'mid' && side === lastTapSide && (now - lastTapAt) < 280) {
+        if (tapSingleTimer) { clearTimeout(tapSingleTimer); tapSingleTimer = null; }
+        lastTapAt = 0;
+        lastTapSide = '';
+        state.watch.resumeTime = 0;
+        if (side === 'back') {
+          video.currentTime = Math.max(0, (video.currentTime || 0) - 10);
+          flashSeekOverlay('back');
+        } else {
+          const maxT = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : (video.currentTime || 0) + 10;
+          video.currentTime = Math.min(maxT, (video.currentTime || 0) + 10);
+          flashSeekOverlay('fwd');
+        }
+        syncProgress();
+        renderCustomSubtitleCue(video);
+        showHud();
+        return;
+      }
+      lastTapAt = now;
+      lastTapSide = side;
+      if (tapSingleTimer) clearTimeout(tapSingleTimer);
+      tapSingleTimer = setTimeout(() => {
+        tapSingleTimer = null;
+        if (shell.classList.contains('hud-hidden')) {
+          showHud();
+        } else if (!video.paused && !video.ended) {
+          clearHudTimer();
+          shell.classList.add('hud-hidden');
+          syncHudVisibilityClass();
+        }
+      }, side === 'mid' ? 0 : 190);
     });
 
     document.getElementById('pwBackBtn')?.addEventListener('click', () => {
+      if (document.body.classList.contains('is-pw-fullscreen') || shell.classList.contains('is-pw-fullscreen')) {
+        exitPwFullscreen();
+        return;
+      }
       const target = (state.prevRoute && state.prevRoute !== 'watch' && state.prevRoute !== 'reader') ? state.prevRoute : 'home';
       navigate(target);
     });
 
-    document.getElementById('pwSettingsBtn')?.addEventListener('click', () => {
-      showHud();
-      const card = document.getElementById('pwSettingsCard');
-      if (card) {
-        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        card.classList.remove('pw-flash');
-        void card.offsetWidth;
-        card.classList.add('pw-flash');
+    document.getElementById('pwSettingsBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!popover) return;
+      const sMenu = document.getElementById('pwServerMenu');
+      const subMenu = document.getElementById('pwSubMenu');
+      if (sMenu) sMenu.hidden = true;
+      if (subMenu) subMenu.hidden = true;
+      const willOpen = popover.hidden;
+      popover.hidden = !willOpen;
+      if (willOpen) {
+        syncPwPopoverState();
+        shell.classList.remove('hud-hidden');
+        clearHudTimer();
+        syncHudVisibilityClass();
+      } else {
+        scheduleHudHide();
       }
     });
+
+    document.getElementById('pwServerBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const sMenu = document.getElementById('pwServerMenu');
+      const subMenu = document.getElementById('pwSubMenu');
+      if (!sMenu) return;
+      if (popover) popover.hidden = true;
+      if (subMenu) subMenu.hidden = true;
+      const willOpen = sMenu.hidden;
+      sMenu.hidden = !willOpen;
+      if (willOpen) {
+        syncPwPopoverState();
+        shell.classList.remove('hud-hidden');
+        clearHudTimer();
+        syncHudVisibilityClass();
+      } else {
+        scheduleHudHide();
+      }
+    });
+
+    document.getElementById('pwSubMenuCloseBtn')?.addEventListener('click', () => {
+      const subMenu = document.getElementById('pwSubMenu');
+      if (subMenu) subMenu.hidden = true;
+      scheduleHudHide();
+    });
+
+    document.getElementById('pwServerMenuCloseBtn')?.addEventListener('click', () => {
+      const sMenu = document.getElementById('pwServerMenu');
+      if (sMenu) sMenu.hidden = true;
+      scheduleHudHide();
+    });
+
+    document.getElementById('pwPopCloseBtn')?.addEventListener('click', () => {
+      if (popover) popover.hidden = true;
+      scheduleHudHide();
+    });
+
+    document.getElementById('pwPopAudioSel')?.addEventListener('change', (e) => {
+      const mainAudio = document.getElementById('audioModeSelect');
+      if (mainAudio) {
+        mainAudio.value = e.target.value;
+        mainAudio.dispatchEvent(new Event('change'));
+      }
+    });
+
+    document.getElementById('pwPopSubTypeSel')?.addEventListener('change', (e) => {
+      const mainSubType = document.getElementById('subTypeSelect');
+      if (mainSubType) {
+        mainSubType.value = e.target.value;
+        mainSubType.dispatchEvent(new Event('change'));
+      }
+    });
+
+    document.getElementById('pwPopSubSel')?.addEventListener('change', (e) => {
+      const mainSub = document.getElementById('subtitleSelect');
+      if (mainSub) {
+        mainSub.value = e.target.value;
+        mainSub.dispatchEvent(new Event('change'));
+      } else {
+        applySubtitleSelection(e.target.value);
+      }
+      syncPwPopoverState();
+    });
+
+    document.getElementById('pwPopSpeedSel')?.addEventListener('change', (e) => {
+      setVideoSpeed(e.target.value, true);
+    });
+
+    document.getElementById('pwSubDelayMinus')?.addEventListener('click', () => {
+      state.watch.subDelay = Math.max(-15, Math.round(((state.watch.subDelay || 0) - 0.5) * 10) / 10);
+      renderCustomSubtitleCue(video);
+      syncPwPopoverState();
+      showPwHudToast(`Sub sync: ${state.watch.subDelay > 0 ? '+' : ''}${state.watch.subDelay.toFixed(1)}s`);
+    });
+
+    document.getElementById('pwSubDelayPlus')?.addEventListener('click', () => {
+      state.watch.subDelay = Math.min(15, Math.round(((state.watch.subDelay || 0) + 0.5) * 10) / 10);
+      renderCustomSubtitleCue(video);
+      syncPwPopoverState();
+      showPwHudToast(`Sub sync: ${state.watch.subDelay > 0 ? '+' : ''}${state.watch.subDelay.toFixed(1)}s`);
+    });
+
+    document.querySelectorAll('[data-pw-sub-size]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        applySubSize(chip.getAttribute('data-pw-sub-size'));
+        showPwHudToast(`Subtitle size: ${chip.textContent.trim()}`);
+      });
+    });
+
+    document.querySelectorAll('[data-pw-fit]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        applyVideoFit(chip.getAttribute('data-pw-fit'), true);
+      });
+    });
+
+    document.getElementById('pwAutoNextToggle')?.addEventListener('click', () => {
+      state.watch.autoNext = !state.watch.autoNext;
+      try { localStorage.setItem('phi_auto_next', state.watch.autoNext ? '1' : '0'); } catch (_) { }
+      syncPwPopoverState();
+      showPwHudToast(state.watch.autoNext ? 'Auto-next: On' : 'Auto-next: Off');
+    });
+
+    document.getElementById('pwHudPrevBtn')?.addEventListener('click', () => stepEpisode(-1));
+    document.getElementById('pwHudNextBtn')?.addEventListener('click', () => stepEpisode(1));
+    document.getElementById('pwBottomNextBtn')?.addEventListener('click', () => stepEpisode(1));
+
+    document.getElementById('pwUpNextWatchBtn')?.addEventListener('click', () => {
+      clearUpNextState();
+      stepEpisode(1);
+    });
+    const dismissUpNext = () => {
+      state.watch.upNextDismissedForEp = state.watch.currentEp;
+      clearUpNextState();
+    };
+    document.getElementById('pwUpNextCancelBtn')?.addEventListener('click', dismissUpNext);
+    document.getElementById('pwUpNextCloseBtn')?.addEventListener('click', dismissUpNext);
+
+    const toggleCaptionsQuick = () => {
+      const mainSub = document.getElementById('subtitleSelect');
+      const subs = state.watch.streamData?.subtitles || [];
+      if (!subs.length) {
+        toast('No subtitles available for this episode');
+        return;
+      }
+      if (mainSub?.disabled) {
+        toast('Burned-in (hard) subtitles are active on this server');
+        return;
+      }
+      const curVal = Number(mainSub?.value ?? -1);
+      if (curVal >= 0) {
+        state.watch.subLastIdx = curVal;
+        if (mainSub) mainSub.value = '-1';
+        applySubtitleSelection('-1');
+        showPwHudToast('Captions: Off');
+      } else {
+        const target = (state.watch.subLastIdx >= 0 && subs[state.watch.subLastIdx])
+          ? state.watch.subLastIdx
+          : pickPreferredSubtitleIndex(subs);
+        if (target >= 0) {
+          if (mainSub) {
+            mainSub.disabled = false;
+            mainSub.value = String(target);
+          }
+          applySubtitleSelection(String(target));
+          showPwHudToast(`Captions: ${shortSubLabel(subs[target]?.label || subs[target]?.language || 'On')}`);
+        }
+      }
+      syncPwSelectorLabels();
+    };
+    window.__phiToggleCaptions = toggleCaptionsQuick;
+
+    document.getElementById('pwSubMenuToggle')?.addEventListener('click', () => {
+      showHud();
+      toggleCaptionsQuick();
+    });
+
+    document.getElementById('pwCcBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const subMenu = document.getElementById('pwSubMenu');
+      const sMenu = document.getElementById('pwServerMenu');
+      if (!subMenu) { toggleCaptionsQuick(); return; }
+      if (popover) popover.hidden = true;
+      if (sMenu) sMenu.hidden = true;
+      const willOpen = subMenu.hidden;
+      subMenu.hidden = !willOpen;
+      if (willOpen) {
+        syncPwPopoverState();
+        shell.classList.remove('hud-hidden');
+        clearHudTimer();
+        syncHudVisibilityClass();
+      } else {
+        scheduleHudHide();
+      }
+    });
+
+    document.getElementById('pwFitBtn')?.addEventListener('click', () => {
+      showHud();
+      cycleVideoFit();
+    });
+
+    document.getElementById('pwSpeedBtn')?.addEventListener('click', () => {
+      showHud();
+      const speeds = [0.5, 0.75, 1, 1.25, 1.5, 2];
+      const cur = speeds.indexOf(Number(state.watch.playbackSpeed || 1));
+      setVideoSpeed(speeds[(cur + 1) % speeds.length], true);
+    });
+
+    document.getElementById('pwMuteBtn')?.addEventListener('click', () => {
+      showHud();
+      const nowMuted = !(state.watch.muted || video.muted);
+      setVideoVolume(nowMuted ? state.watch.volume : (state.watch.volume > 0 ? state.watch.volume : 1), nowMuted, true);
+    });
+
+    document.getElementById('pwVolSlider')?.addEventListener('input', (e) => {
+      showHud();
+      const val = Number(e.target.value) / 100;
+      setVideoVolume(val, val === 0, false);
+    });
+
+    const pipBtn = document.getElementById('pwPipBtn');
+    if (pipBtn) {
+      if (!document.pictureInPictureEnabled || typeof video.requestPictureInPicture !== 'function') {
+        pipBtn.hidden = true;
+      } else {
+        pipBtn.addEventListener('click', async () => {
+          showHud();
+          try {
+            if (document.pictureInPictureElement) await document.exitPictureInPicture();
+            else await video.requestPictureInPicture();
+          } catch (_) {
+            toast('Picture-in-Picture unavailable');
+          }
+        });
+      }
+    }
 
     document.getElementById('pwSeekBackBtn')?.addEventListener('click', () => {
       showHud();
       state.watch.resumeTime = 0;
       video.currentTime = Math.max(0, (video.currentTime || 0) - 10);
+      flashSeekOverlay('back');
       syncProgress();
+      renderCustomSubtitleCue(video);
     });
 
     document.getElementById('pwSeekFwdBtn')?.addEventListener('click', () => {
@@ -3076,7 +3896,9 @@
       state.watch.resumeTime = 0;
       const maxT = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : (video.currentTime || 0) + 10;
       video.currentTime = Math.min(maxT, (video.currentTime || 0) + 10);
+      flashSeekOverlay('fwd');
       syncProgress();
+      renderCustomSubtitleCue(video);
     });
 
     playBtn?.addEventListener('click', () => {
@@ -3097,12 +3919,26 @@
       const onPointerEnd = () => {
         if (!isDragging) return;
         isDragging = false;
+        if (scrubTooltip) scrubTooltip.hidden = true;
         window.removeEventListener('pointermove', onPointerMove);
         window.removeEventListener('pointerup', onPointerEnd);
         window.removeEventListener('touchmove', onPointerMove);
         window.removeEventListener('touchend', onPointerEnd);
         scheduleHudHide();
       };
+      scrubWrap.addEventListener('pointermove', (ev) => {
+        if (isDragging) return;
+        const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+        if (!dur || !scrubTooltip) return;
+        const rect = scrubWrap.getBoundingClientRect();
+        const ratio = Math.min(1, Math.max(0, (ev.clientX - rect.left) / Math.max(1, rect.width)));
+        scrubTooltip.style.left = `${(ratio * 100).toFixed(2)}%`;
+        scrubTooltip.textContent = formatClock(ratio * dur);
+        scrubTooltip.hidden = false;
+      });
+      scrubWrap.addEventListener('pointerleave', () => {
+        if (!isDragging && scrubTooltip) scrubTooltip.hidden = true;
+      });
       scrubWrap.addEventListener('pointerdown', (ev) => {
         isDragging = true;
         showHud();
@@ -3127,6 +3963,7 @@
         || document.webkitFullscreenElement === shell;
       fsBtn.innerHTML = inFs ? FS_EXIT_SVG : FS_ENTER_SVG;
       fsBtn.setAttribute('aria-label', inFs ? 'Exit fullscreen' : 'Enter fullscreen');
+      updateTrackCueLinesForHud();
     };
     if (window.__pwFsChangeHandler) {
       document.removeEventListener('fullscreenchange', window.__pwFsChangeHandler);
@@ -3142,30 +3979,11 @@
     document.addEventListener('fullscreenchange', window.__pwFsChangeHandler);
     document.addEventListener('webkitfullscreenchange', window.__pwFsChangeHandler);
 
-    fsBtn?.addEventListener('click', async () => {
+    fsBtn?.addEventListener('click', () => {
       showHud();
-      const currentlyFs = shell.classList.contains('is-pw-fullscreen')
-        || document.fullscreenElement === shell
-        || document.webkitFullscreenElement === shell;
-      if (currentlyFs) {
-        exitPwFullscreen();
-        syncFsIcon();
-        return;
-      }
-      // Always activate instant CSS fullscreen (keeps custom HUD, subtitles & scrubber!)
-      document.body.classList.add('is-pw-fullscreen');
-      shell.classList.add('is-pw-fullscreen');
+      togglePwFullscreen();
       syncFsIcon();
       setTimeout(syncProgress, 180);
-      if (window.PsiAndroid && typeof window.PsiAndroid.setFullscreenMode === 'function') {
-        try { window.PsiAndroid.setFullscreenMode(true); } catch (_) { }
-      } else {
-        try {
-          if (shell.requestFullscreen) await shell.requestFullscreen();
-          else if (shell.webkitRequestFullscreen) shell.webkitRequestFullscreen();
-          try { await screen.orientation?.lock?.('landscape'); } catch (_) { }
-        } catch (_) { }
-      }
       setTimeout(syncProgress, 400);
     });
   }
@@ -3196,31 +4014,175 @@
     root.innerHTML = `
       <div class="watch-layout pw-watch-surface ${w.theater ? 'theater' : ''}" id="watchLayout">
         <div class="pw-main-col">
-          <div class="player-shell pw-player-shell is-loading" id="playerShell">
-            <video id="animeVideo" poster="/phi-card-placeholder.svg" preload="auto" playsinline crossorigin="anonymous"></video>
+          <div class="player-shell pw-player-shell is-loading" id="playerShell" data-fit="${esc(w.videoFit || 'contain')}">
+            <video id="animeVideo" poster="${esc(phiCoverSrc(d.bannerUrl || d.coverUrl, 'anime', d.malId || '', w.anilistId || '', w.title || ''))}" preload="auto" playsinline crossorigin="anonymous"></video>
+
+            <div class="pw-seek-flash pw-seek-flash-back" id="pwSeekBackFlash" hidden>↺ −10s</div>
+            <div class="pw-seek-flash pw-seek-flash-fwd" id="pwSeekFwdFlash" hidden>+10s ↻</div>
+            <div class="pw-hud-toast" id="pwHudToast" hidden></div>
+
+            <div class="pw-subtitle-overlay is-hud-up" id="pwSubtitleOverlay" data-sub-size="${esc(w.subSize || 'md')}" hidden>
+              <div class="pw-subtitle-bubble" id="pwSubtitleBubble"></div>
+            </div>
+
+            <div class="pw-upnext-card" id="pwUpNextCard" hidden>
+              <div class="pw-upnext-top">
+                <div class="pw-upnext-meta">
+                  <div class="pw-upnext-head" id="pwUpNextHead">Up Next</div>
+                  <div class="pw-upnext-title" id="pwUpNextTitle">${esc(w.title)}</div>
+                  <div class="pw-upnext-ep" id="pwUpNextEp">Episode</div>
+                </div>
+                <button class="pw-upnext-x" id="pwUpNextCloseBtn" type="button" aria-label="Dismiss">✕</button>
+              </div>
+              <div class="pw-upnext-track"><div class="pw-upnext-bar" id="pwUpNextBar"></div></div>
+              <div class="pw-upnext-actions">
+                <button class="pw-upnext-watch" id="pwUpNextWatchBtn" type="button">Watch Next ›</button>
+                <button class="pw-upnext-cancel" id="pwUpNextCancelBtn" type="button">Cancel</button>
+              </div>
+            </div>
 
             <div class="pw-hud" id="pwHud">
               <div class="pw-hud-top">
-                <button class="pw-hud-circle" id="pwBackBtn" type="button" aria-label="Back">${PW_BACK_SVG}</button>
-                <button class="pw-hud-circle" id="pwSettingsBtn" type="button" aria-label="Player settings">${PW_SLIDERS_SVG}</button>
+                <div class="pw-hud-top-left">
+                  <button class="pw-hud-circle" id="pwBackBtn" type="button" aria-label="Back">${PW_BACK_SVG}</button>
+                  <div class="pw-hud-title-wrap">
+                    <div class="pw-hud-title" id="pwHudTitle">${esc(w.title)}</div>
+                    <div class="pw-hud-meta" id="pwHudMeta">EP ${esc(w.currentEp)}</div>
+                  </div>
+                </div>
+                <div class="pw-hud-top-right">
+                  <span class="pw-speed-badge-top" id="pwSpeedBadgeTop" hidden>1×</span>
+                  <button class="pw-hud-circle" id="pwSettingsBtn" type="button" aria-label="Player settings" title="Quick settings">${PW_SLIDERS_SVG}</button>
+                </div>
               </div>
 
               <div class="pw-hud-center">
+                <button class="pw-hud-circle pw-hud-ep" id="pwHudPrevBtn" type="button" aria-label="Previous episode" title="Previous episode (P)">${PW_PREV_SVG}</button>
                 <button class="pw-hud-circle pw-hud-seek" id="pwSeekBackBtn" type="button" aria-label="Back 10 seconds">−10</button>
                 <button class="pw-hud-circle pw-hud-play" id="pwPlayBtn" type="button" aria-label="Play">${PW_PLAY_SVG}</button>
                 <button class="pw-hud-circle pw-hud-seek" id="pwSeekFwdBtn" type="button" aria-label="Forward 10 seconds">+10</button>
+                <button class="pw-hud-circle pw-hud-ep" id="pwHudNextBtn" type="button" aria-label="Next episode" title="Next episode (N)">${PW_NEXT_SVG}</button>
               </div>
 
               <div class="pw-hud-bottom">
-                <div class="pw-time-row">
-                  <span class="pw-time-label" id="pwTimeLabel">0:00 / 0:00</span>
-                  <button class="pw-hud-circle pw-hud-fs" id="pwFsBtn" type="button" aria-label="Enter fullscreen">${PW_FS_SVG}</button>
-                </div>
                 <div class="pw-scrub-wrap" id="pwScrubWrap" role="slider" aria-label="Seek timeline">
+                  <div class="pw-scrub-tooltip" id="pwScrubTooltip" hidden>0:00</div>
                   <div class="pw-scrub-track" id="pwScrubTrack">
                     <div class="pw-scrub-buffered" id="pwScrubBuffered"></div>
                     <div class="pw-scrub-fill" id="pwScrubFill"></div>
                     <div class="pw-scrub-thumb" id="pwScrubThumb"></div>
+                  </div>
+                </div>
+                <div class="pw-time-row">
+                  <div class="pw-ctrl-left">
+                    <button class="pw-hud-mini" id="pwMuteBtn" type="button" aria-label="Mute" title="Mute (M)">
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                    </button>
+                    <input class="pw-vol-slider" id="pwVolSlider" type="range" min="0" max="100" value="${Math.round((w.muted ? 0 : w.volume) * 100)}" aria-label="Volume">
+                    <span class="pw-time-label" id="pwTimeLabel">0:00 / 0:00</span>
+                  </div>
+                  <div class="pw-ctrl-right">
+                    <button class="pw-hud-pill-btn pw-server-btn" id="pwServerBtn" type="button" title="Switch server">
+                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><circle cx="7" cy="7" r="0.8" fill="currentColor"/><circle cx="7" cy="17" r="0.8" fill="currentColor"/></svg>
+                      <span class="pw-greek-mini" id="pwServerBtnLbl">α</span>
+                    </button>
+                    <button class="pw-hud-pill-btn" id="pwCcBtn" type="button" title="Toggle subtitles (C)">CC</button>
+                    <button class="pw-hud-pill-btn pw-fit-btn" id="pwFitBtn" type="button" title="Screen size: Fit (Z)">
+                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M21 16v3a2 2 0 0 1-2 2h-3"/></svg>
+                      <span class="pw-fit-lbl">${esc(getVideoFitLabel(w.videoFit || 'contain'))}</span>
+                    </button>
+                    <button class="pw-hud-pill-btn pw-speed-btn" id="pwSpeedBtn" type="button" title="Playback speed ([ / ])">${(w.playbackSpeed || 1) === 1 ? '1×' : `${w.playbackSpeed}×`}</button>
+                    <button class="pw-hud-next-btn" id="pwBottomNextBtn" type="button" title="Next episode (N)"><span>Next</span><span class="pw-next-ep-txt">EP</span>${PW_NEXT_SVG}</button>
+                    <button class="pw-hud-mini pw-pip-btn" id="pwPipBtn" type="button" aria-label="Picture in Picture" title="Picture-in-Picture">
+                      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="6" height="4" rx="0.8" fill="currentColor"/></svg>
+                    </button>
+                    <button class="pw-hud-circle pw-hud-fs" id="pwFsBtn" type="button" aria-label="Enter fullscreen" title="Fullscreen (F)">${PW_FS_SVG}</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pw-server-menu" id="pwServerMenu" hidden>
+                <div class="pw-pop-head">
+                  <span>Select Server</span>
+                  <button type="button" id="pwServerMenuCloseBtn">Close</button>
+                </div>
+                <div class="pw-smenu-body" id="pwServerMenuBody">
+                  <div class="pw-smenu-empty">Loading servers…</div>
+                </div>
+              </div>
+
+              <div class="pw-sub-menu" id="pwSubMenu" hidden>
+                <div class="pw-pop-head">
+                  <span>Subtitles &amp; Captions</span>
+                  <button type="button" id="pwSubMenuCloseBtn">Close</button>
+                </div>
+                <div class="pw-pop-body">
+                  <div class="pw-pop-row">
+                    <span>Captions</span>
+                    <button type="button" class="pw-pop-toggle" id="pwSubMenuToggle" aria-pressed="false"><span></span></button>
+                  </div>
+                  <div class="pw-pop-row" id="pwPopSubTypeRow" ${w.mode === 'dub' ? 'hidden' : ''}>
+                    <span>Sub type</span>
+                    <select class="pw-pop-select" id="pwPopSubTypeSel" aria-label="Sub type">
+                      <option value="auto" ${(w.subType || 'auto') === 'auto' ? 'selected' : ''}>Auto</option>
+                      <option value="soft" ${w.subType === 'soft' ? 'selected' : ''}>Soft Sub</option>
+                      <option value="hard" ${w.subType === 'hard' ? 'selected' : ''}>Hard Sub</option>
+                    </select>
+                  </div>
+                  <div class="pw-pop-row">
+                    <span>Language</span>
+                    <select class="pw-pop-select" id="pwPopSubSel" aria-label="Subtitles"><option value="-1">Off</option></select>
+                  </div>
+                  <div class="pw-pop-row">
+                    <span>Size</span>
+                    <div class="pw-pop-chips">
+                      <button type="button" class="pw-pop-chip ${(w.subSize || 'md') === 'sm' ? 'active' : ''}" data-pw-sub-size="sm">S</button>
+                      <button type="button" class="pw-pop-chip ${(w.subSize || 'md') === 'md' ? 'active' : ''}" data-pw-sub-size="md">M</button>
+                      <button type="button" class="pw-pop-chip ${(w.subSize || 'md') === 'lg' ? 'active' : ''}" data-pw-sub-size="lg">L</button>
+                    </div>
+                  </div>
+                  <div class="pw-pop-row">
+                    <span>Sync</span>
+                    <div class="pw-pop-sync">
+                      <button type="button" id="pwSubDelayMinus">−0.5s</button>
+                      <span id="pwSubDelayVal">0.0s</span>
+                      <button type="button" id="pwSubDelayPlus">+0.5s</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pw-settings-popover" id="pwSettingsPopover" hidden>
+                <div class="pw-pop-head">
+                  <span>Player Settings</span>
+                  <button type="button" id="pwPopCloseBtn">Close</button>
+                </div>
+                <div class="pw-pop-body">
+                  <div class="pw-pop-row">
+                    <span>Audio</span>
+                    <select class="pw-pop-select" id="pwPopAudioSel" aria-label="Audio mode">
+                      <option value="sub" ${w.mode === 'sub' ? 'selected' : ''}>Subtitled</option>
+                      ${d.hasDub ? `<option value="dub" ${w.mode === 'dub' ? 'selected' : ''}>Dubbed</option>` : ''}
+                    </select>
+                  </div>
+                  <div class="pw-pop-row">
+                    <span>Quality</span>
+                    <div class="pw-pop-chips" id="pwPopQualChips"><span class="pw-pop-muted">—</span></div>
+                  </div>
+                  <div class="pw-pop-row">
+                    <span>Speed</span>
+                    <select class="pw-pop-select" id="pwPopSpeedSel" aria-label="Playback speed">
+                      <option value="0.5">0.5×</option>
+                      <option value="0.75">0.75×</option>
+                      <option value="1">1× (Normal)</option>
+                      <option value="1.25">1.25×</option>
+                      <option value="1.5">1.5×</option>
+                      <option value="2">2×</option>
+                    </select>
+                  </div>
+                  <div class="pw-pop-row">
+                    <span>Auto-play next</span>
+                    <button type="button" class="pw-pop-toggle ${w.autoNext ? 'is-on' : ''}" id="pwAutoNextToggle" aria-pressed="${w.autoNext ? 'true' : 'false'}"><span></span></button>
                   </div>
                 </div>
               </div>
@@ -3278,53 +4240,20 @@
               </button>
             </div>
 
-            <div class="pw-settings-card" id="pwSettingsCard">
-              <div class="pw-setting-row">
-                <span class="pw-setting-key">Audio</span>
-                <span class="pw-setting-val"><span id="pwAudioVal">${w.mode === 'dub' ? 'Dubbed' : 'Subtitled'}</span>${PW_CHEV_R_SVG}</span>
-                <select class="pw-setting-select" id="audioModeSelect" aria-label="Sub or Dub">
-                  <option value="sub" ${w.mode === 'sub' ? 'selected' : ''}>Subtitled</option>
-                  ${d.hasDub ? `<option value="dub" ${w.mode === 'dub' ? 'selected' : ''}>Dubbed</option>` : ''}
-                </select>
-              </div>
-              <div class="pw-setting-row">
-                <span class="pw-setting-key">Server</span>
-                <span class="pw-setting-val"><span id="pwServerVal" class="pw-greek-sym">—</span>${PW_CHEV_R_SVG}</span>
-                <select class="pw-setting-select" id="streamServerSelect" aria-label="Server">
-                  <option>α</option>
-                </select>
-              </div>
-              <div class="pw-srv-list-wrap" id="pwServerListWrap" aria-label="Available servers and qualities"></div>
-              <div class="pw-setting-row" id="pwSubTypeRow" ${w.mode === 'dub' ? 'style="display:none"' : ''}>
-                <span class="pw-setting-key">Sub type</span>
-                <span class="pw-setting-val"><span id="pwSubTypeVal">${w.subType === 'soft' ? 'Soft Sub' : (w.subType === 'hard' ? 'Hard Sub' : 'Auto')}</span>${PW_CHEV_R_SVG}</span>
-                <select class="pw-setting-select" id="subTypeSelect" aria-label="Soft sub or Hard sub">
-                  <option value="auto" ${(w.subType || 'auto') === 'auto' ? 'selected' : ''}>Auto</option>
-                  <option value="soft" ${w.subType === 'soft' ? 'selected' : ''}>Soft Sub (selectable text)</option>
-                  <option value="hard" ${w.subType === 'hard' ? 'selected' : ''}>Hard Sub (burned-in)</option>
-                </select>
-              </div>
-              <div class="pw-setting-row" id="pwQualityRow">
-                <span class="pw-setting-key">Quality</span>
-                <span class="pw-setting-val"><span id="pwQualityVal">Loading...</span>${PW_CHEV_R_SVG}</span>
-                <select class="pw-setting-select" id="streamQualitySelect" aria-label="Quality">
-                  <option>Loading...</option>
-                </select>
-              </div>
-              <div class="pw-setting-row" id="pwAutoRow" style="display:none">
-                <span class="pw-setting-key">Auto <small class="pw-auto-tag">Adaptive</small></span>
-                <span class="pw-setting-val"><span id="pwAutoVal">Off</span>${PW_CHEV_R_SVG}</span>
-                <select class="pw-setting-select" id="autoQualitySelect" aria-label="Auto adaptive quality">
-                  <option value="off" selected>Off (use selected quality)</option>
-                </select>
-              </div>
-              <div class="pw-setting-row" id="pwSubtitlesRow">
-                <span class="pw-setting-key">Subtitles</span>
-                <span class="pw-setting-val"><span id="pwSubVal">Off</span>${PW_CHEV_R_SVG}</span>
-                <select class="pw-setting-select" id="subtitleSelect" aria-label="Subtitles">
-                  <option value="-1">Subtitles: Off</option>
-                </select>
-              </div>
+            <div hidden aria-hidden="true" id="pwBackingSelects">
+              <select id="audioModeSelect" aria-label="Sub or Dub">
+                <option value="sub" ${w.mode === 'sub' ? 'selected' : ''}>Subtitled</option>
+                ${d.hasDub ? `<option value="dub" ${w.mode === 'dub' ? 'selected' : ''}>Dubbed</option>` : ''}
+              </select>
+              <select id="streamServerSelect" aria-label="Server"><option>α</option></select>
+              <select id="subTypeSelect" aria-label="Soft sub or Hard sub">
+                <option value="auto" ${(w.subType || 'auto') === 'auto' ? 'selected' : ''}>Auto</option>
+                <option value="soft" ${w.subType === 'soft' ? 'selected' : ''}>Soft Sub</option>
+                <option value="hard" ${w.subType === 'hard' ? 'selected' : ''}>Hard Sub</option>
+              </select>
+              <select id="streamQualitySelect" aria-label="Quality"><option>Loading...</option></select>
+              <select id="autoQualitySelect" aria-label="Auto adaptive quality"><option value="off" selected>Off</option></select>
+              <select id="subtitleSelect" aria-label="Subtitles"><option value="-1">Subtitles: Off</option></select>
             </div>
 
             <section class="pw-ep-strip-section" id="pwEpStripSection" aria-label="Episodes">
@@ -3359,7 +4288,7 @@
           </div>
 
           <div class="detail-panel pw-detail-panel">
-            <img src="${esc(d.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(w.title)}" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+            <img src="${esc(phiCoverSrc(d.coverUrl, 'anime', d.malId || '', w.anilistId || '', w.title || ''))}" alt="${esc(w.title)}" onerror="${phiImgErrAttr('anime', d.malId || '', w.anilistId || '', w.title || '')}">
             <div>
               <span class="eyebrow">${esc(d.format || 'TV')} • ${esc(d.status || '')} ${d.averageScore ? `• ★ ${(d.averageScore / 10).toFixed(1)}` : ''}</span>
               <h2 style="margin:6px 0 8px;font-family:var(--font-display)">${esc(w.title)}</h2>
@@ -3716,7 +4645,7 @@
         data-rel-format="${esc(r.format || '')}"
         data-rel-country="${esc(r.countryOfOrigin || '')}"
         data-rel-title="${esc(r.title)}">
-        <img class="phi-season-bg" src="${esc(bg)}" alt="${esc(r.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+        <img class="phi-season-bg" src="${esc(phiCoverSrc(bg, (r.type || 'ANIME').toUpperCase() === 'ANIME' ? 'anime' : 'manga', r.malId || '', r.id || '', r.title || ''))}" alt="${esc(r.title)}" loading="lazy" decoding="async" onerror="${phiImgErrAttr((r.type || 'ANIME').toUpperCase() === 'ANIME' ? 'anime' : 'manga', r.malId || '', r.id || '', r.title || '')}">
         <span class="phi-season-scrim" aria-hidden="true"></span>
         <span class="phi-season-body">
           <span class="phi-season-badge">${esc(badge)}</span>
@@ -4031,8 +4960,13 @@
 
     const subs = data.subtitles || [];
     const activeStream = verifiedStreams[state.watch.selectedStreamIdx];
+    const hasHardInStreams = verifiedStreams.some((s) => !s.isSoftSub);
+    if (state.watch.mode !== 'dub' && state.watch.subType === 'hard' && !hasHardInStreams && subs.length > 0) {
+      state.watch.subType = 'soft';
+      try { localStorage.setItem('phi_sub_type', 'soft'); } catch (_) { }
+    }
     const isHardActive = state.watch.mode !== 'dub' && Boolean(
-      state.watch.subType === 'hard' || (activeStream && !activeStream.isSoftSub)
+      hasHardInStreams && (state.watch.subType === 'hard' || (activeStream && !activeStream.isSoftSub))
     );
     if (subSelect) {
       subSelect.innerHTML = `<option value="-1">Subtitles: Off</option>` +
@@ -4286,40 +5220,32 @@
     clearVideoSubtitles(video);
     const subs = data.subtitles || [];
     const isDubMode = state.watch.mode === 'dub';
-    const isSoftActive = !isDubMode && Boolean(stream.isSoftSub) && state.watch.subType !== 'hard';
+    const hasHardAvail = (data.streams || []).some((s) => !s.isSoftSub);
+    const isSoftActive = !isDubMode && subs.length > 0 && (Boolean(stream.isSoftSub) || !hasHardAvail) && !(hasHardAvail && state.watch.subType === 'hard');
     const preferredSubIdx = pickPreferredSubtitleIndex(subs);
     const subSel = document.getElementById('subtitleSelect');
     const wantedIdx = subSel ? Number(subSel.value) : preferredSubIdx;
     if (isSoftActive) {
-      subs.forEach((s, i) => {
-        const tr = document.createElement('track');
-        tr.kind = 'subtitles';
-        tr.label = s.label || s.language;
-        tr.srclang = (s.language || 'en').slice(0, 2);
-        tr.src = s.proxyUrl;
-        if (i === (wantedIdx >= 0 ? wantedIdx : preferredSubIdx)) tr.default = true;
-        tr.addEventListener('load', () => {
-          normalizeTrackCues(tr.track);
-          if (subSel && Number(subSel.value) === i && tr.track) {
-            applySubtitleSelection(subSel.value);
-          }
-        });
-        if (tr.track) {
-          tr.track.addEventListener('cuechange', () => normalizeTrackCues(tr.track));
-        }
-        video.appendChild(tr);
-      });
-      if (subSel) {
-        applySubtitleSelection(subSel.value);
+      const targetIdx = wantedIdx >= 0 && subs[wantedIdx] ? wantedIdx : preferredSubIdx;
+      if (subSel && targetIdx >= 0) {
+        subSel.disabled = false;
+        subSel.value = String(targetIdx);
+      }
+      if (targetIdx >= 0) {
+        loadCustomSubtitleTrack(targetIdx, { allowFallback: true });
+      } else {
+        applySubtitleSelection('-1');
       }
     } else {
       applySubtitleSelection('-1');
     }
 
-    // Ensure video element is never stuck muted or at zero volume across source switches / downloads
+    // Apply persisted volume/mute/playback speed instead of resetting them on every switch
     try {
-      video.muted = false;
-      if (!Number.isFinite(video.volume) || video.volume <= 0) video.volume = 1;
+      const savedVol = Number.isFinite(Number(state.watch.volume)) ? Number(state.watch.volume) : 1;
+      video.volume = savedVol > 0 ? savedVol : 1;
+      video.muted = Boolean(state.watch.muted) || savedVol === 0;
+      video.playbackRate = Number(state.watch.playbackSpeed || 1);
     } catch (_) { }
 
     const selectPreferredHlsAudio = (hls) => {
@@ -4648,21 +5574,176 @@
     video.onended = () => {
       if (isStalePlayer()) return;
       flushActiveProgress(false);
-      if (state.watch.autoNext) stepEpisode(1);
+      showUpNextCard(true);
     };
+  }
+
+  function parseVttTimestamp(ts) {
+    const clean = String(ts || '').trim().replace(',', '.');
+    const parts = clean.split(':');
+    if (parts.length === 3) {
+      return Number(parts[0]) * 3600 + Number(parts[1]) * 60 + Number(parts[2]);
+    }
+    if (parts.length === 2) {
+      return Number(parts[0]) * 60 + Number(parts[1]);
+    }
+    return NaN;
+  }
+
+  function sanitizeSubHtml(raw) {
+    const text = String(raw || '').replace(/\r/g, '').trim();
+    if (!text) return '';
+    // Drop standalone ruby domain watermarks like <ruby><rt>kaa.lt</rt></ruby>
+    const lower = text.toLowerCase();
+    if (lower.includes('<ruby>') && lower.includes('<rt>') && /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(text.replace(/<[^>]+>/g, '').trim())) {
+      return '';
+    }
+    const stripped = text
+      .replace(/<ruby>[\s\S]*?<\/ruby>/gi, '')
+      .replace(/<v[^>]*>/gi, '')
+      .replace(/<\/v>/gi, '')
+      .replace(/<c[^>]*>/gi, '')
+      .replace(/<\/c>/gi, '')
+      .replace(/<\d{2}:\d{2}[:.]\d{2,3}>/g, '')
+      .replace(/\{\\[^}]*\}/g, '');
+    const tokens = [];
+    const safe = stripped
+      .replace(/<(\/?)(i|b|u)>/gi, (_, sl, tag) => {
+        const idx = tokens.length;
+        tokens.push(`<${sl ? '/' : ''}${tag.toLowerCase()}>`);
+        return `__PHITOK${idx}__`;
+      });
+    let escaped = esc(safe).replace(/\n/g, '<br>');
+    tokens.forEach((tok, idx) => {
+      escaped = escaped.replace(`__PHITOK${idx}__`, tok);
+    });
+    return escaped.replace(/^(<br>)+|(<br>)+$/g, '').trim();
+  }
+
+  function parseWebVttCues(rawText) {
+    const cues = [];
+    if (!rawText) return cues;
+    let text = String(rawText).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    if (text.startsWith('\uFEFF')) text = text.slice(1);
+    const blocks = text.split(/\n{2,}/);
+    const seen = [];
+    for (const block of blocks) {
+      const trimmed = block.trim();
+      if (!trimmed || trimmed.startsWith('WEBVTT') || trimmed.startsWith('NOTE') || trimmed.startsWith('STYLE')) continue;
+      const lines = trimmed.split('\n');
+      const timeIdx = lines.findIndex((l) => l.includes('-->'));
+      if (timeIdx < 0) continue;
+      const timeLine = lines[timeIdx];
+      const m = timeLine.match(/(\d{1,2}:\d{2}(?::\d{2})?[.,]\d{1,3})\s*-->\s*(\d{1,2}:\d{2}(?::\d{2})?[.,]\d{1,3})/);
+      if (!m) continue;
+      const start = parseVttTimestamp(m[1]);
+      const end = parseVttTimestamp(m[2]);
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
+      const rawBody = lines.slice(timeIdx + 1).join('\n');
+      const html = sanitizeSubHtml(rawBody);
+      if (!html) continue;
+      const normKey = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+      if (!normKey) continue;
+      const isDup = seen.some((p) => p.k === normKey && start <= p.e + 0.15 && end >= p.s - 0.15);
+      if (isDup) continue;
+      seen.push({ k: normKey, s: start, e: end });
+      cues.push({ start, end, html });
+    }
+    cues.sort((a, b) => a.start - b.start);
+    return cues;
+  }
+
+  function renderCustomSubtitleCue(videoEl) {
+    const ov = document.getElementById('pwSubtitleOverlay');
+    const bub = document.getElementById('pwSubtitleBubble');
+    if (!ov || !bub) return;
+    const cues = state.watch.subCues || [];
+    const mainSub = document.getElementById('subtitleSelect');
+    if (!cues.length || !videoEl || (mainSub && (Number(mainSub.value) < 0 || mainSub.disabled))) {
+      ov.hidden = true;
+      bub.innerHTML = '';
+      return;
+    }
+    const t = Number(videoEl.currentTime || 0) - Number(state.watch.subDelay || 0);
+    const active = [];
+    for (let i = 0; i < cues.length; i++) {
+      const c = cues[i];
+      if (c.start > t + 0.01) break;
+      if (c.end >= t) active.push(c.html);
+    }
+    if (!active.length) {
+      ov.hidden = true;
+      bub.innerHTML = '';
+      return;
+    }
+    const nextHtml = active.join('<br>');
+    if (bub.innerHTML !== nextHtml) bub.innerHTML = nextHtml;
+    updateTrackCueLinesForHud();
+    ov.hidden = false;
+  }
+
+  async function loadCustomSubtitleTrack(idx, opts = {}) {
+    const subs = state.watch.streamData?.subtitles || [];
+    const target = subs[idx];
+    const video = document.getElementById('animeVideo');
+    const ov = document.getElementById('pwSubtitleOverlay');
+    if (!target || !target.proxyUrl) {
+      state.watch.subCues = [];
+      if (ov) ov.hidden = true;
+      return;
+    }
+    const seq = ++state.watch.subLoadSeq;
+    const tried = opts.tried || new Set();
+    tried.add(idx);
+    try {
+      const res = await fetch(target.proxyUrl, { cache: 'no-store' });
+      if (seq !== state.watch.subLoadSeq) return;
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      if (seq !== state.watch.subLoadSeq) return;
+      const cues = parseWebVttCues(text);
+      if (!cues.length) throw new Error('Empty subtitle track');
+      state.watch.subCues = cues;
+      state.watch.subLastIdx = idx;
+      const subSel = document.getElementById('subtitleSelect');
+      if (subSel && Number(subSel.value) !== idx) subSel.value = String(idx);
+      renderCustomSubtitleCue(video);
+      syncPwPopoverState();
+    } catch (_) {
+      if (seq !== state.watch.subLoadSeq) return;
+      if (opts.allowFallback !== false) {
+        const nextEng = subs.findIndex((s, i) => !tried.has(i) && /\b(en|eng|english)\b/i.test(`${s?.language || ''} ${s?.label || ''}`));
+        if (nextEng >= 0) {
+          loadCustomSubtitleTrack(nextEng, { allowFallback: true, tried });
+          return;
+        }
+      }
+      state.watch.subCues = [];
+      if (ov) ov.hidden = true;
+      syncPwPopoverState();
+    }
   }
 
   function applySubtitleSelection(val) {
     const video = document.getElementById('animeVideo');
-    if (!video || !video.textTracks) return;
     const chosen = Number(val);
-    const trackEls = Array.from(video.querySelectorAll('track'));
-    const chosenTrackObj = (chosen >= 0 && trackEls[chosen]) ? trackEls[chosen].track : null;
-    for (let i = 0; i < video.textTracks.length; i++) {
-      const tt = video.textTracks[i];
-      if (!tt) continue;
-      tt.mode = (chosenTrackObj && tt === chosenTrackObj) ? 'showing' : 'disabled';
+    if (video && video.textTracks) {
+      for (let i = 0; i < video.textTracks.length; i++) {
+        try { video.textTracks[i].mode = 'disabled'; } catch (_) { }
+      }
     }
+    if (Number.isNaN(chosen) || chosen < 0) {
+      state.watch.subLoadSeq = (state.watch.subLoadSeq || 0) + 1;
+      state.watch.subCues = [];
+      const ov = document.getElementById('pwSubtitleOverlay');
+      const bub = document.getElementById('pwSubtitleBubble');
+      if (bub) bub.innerHTML = '';
+      if (ov) ov.hidden = true;
+      syncPwPopoverState();
+      return;
+    }
+    loadCustomSubtitleTrack(chosen, { allowFallback: true });
+    syncPwPopoverState();
   }
 
   function stepEpisode(delta) {
@@ -5690,7 +6771,7 @@
         ${d.coverUrl ? `<div class="detail-blur-bg" style="background-image:url('${esc(d.coverUrl)}')"></div>` : ''}
         <section class="manga-header manga-sample-header">
           <div class="manga-hero-row">
-            <img class="manga-cover-img" src="${esc(d.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(d.title)}" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+            <img class="manga-cover-img" src="${esc(phiCoverSrc(d.coverUrl, 'manga', d.malId || '', d.anilistId || '', d.title || ''))}" alt="${esc(d.title)}" onerror="${phiImgErrAttr('manga', d.malId || '', d.anilistId || '', d.title || '')}">
             <div class="manga-hero-info">
               <h1>${esc(d.title)}</h1>
               <div class="manga-hero-actions">
@@ -7225,7 +8306,7 @@
         data-sched-title="${esc(item.title || '')}"
         data-sched-ep="${esc(openEp)}"
         data-sched-cover="${esc(item.imageUrl || item.coverUrl || '')}">
-        <img src="${esc(item.imageUrl || item.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(item.title)}" loading="lazy" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+        <img src="${esc(phiCoverSrc(item.imageUrl || item.coverUrl, 'anime', item.malId || '', item.anilistId || '', item.title || ''))}" alt="${esc(item.title)}" loading="lazy" onerror="${phiImgErrAttr('anime', item.malId || '', item.anilistId || '', item.title || '')}">
         <div style="min-width:0;flex:1">
           <div style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(item.title)}</div>
           <div style="font-size:12px;color:var(--text-muted);margin:4px 0">
@@ -7912,7 +8993,7 @@
       const resumePct = resumeSec > 2 && durSec > 10 ? Math.min(100, Math.max(3, Math.round((resumeSec / durSec) * 100))) : 0;
       return `
       <article class="phi-dl-card download-card">
-        <img class="phi-dl-cover" src="${esc(dl.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(dl.title)}" loading="lazy" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+        <img class="phi-dl-cover" src="${esc(phiCoverSrc(dl.coverUrl, 'anime', dl.malId || '', dl.anilistId || '', dl.title || ''))}" alt="${esc(dl.title)}" loading="lazy" onerror="${phiImgErrAttr('anime', dl.malId || '', dl.anilistId || '', dl.title || '')}">
         <div class="phi-dl-body">
           <div class="phi-dl-title" title="${esc(dl.title)}">${esc(dl.title)}</div>
           <div class="phi-dl-meta">${metaLine}</div>
@@ -8142,7 +9223,7 @@
           return `
                 <article class="phi-dl-card-wrap comic-dl-card">
                   <div class="phi-dl-card-inner">
-                    <img class="phi-dl-cover" src="${esc(s.localCoverUrl || s.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(s.title)}" loading="lazy" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+                    <img class="phi-dl-cover" src="${esc(phiCoverSrc(s.localCoverUrl || s.coverUrl, 'manga', s.malId || '', s.anilistId || '', s.title || ''))}" alt="${esc(s.title)}" loading="lazy" onerror="${phiImgErrAttr('manga', s.malId || '', s.anilistId || '', s.title || '')}">
                     <div class="phi-dl-body">
                       <div class="phi-dl-title" title="${esc(s.title)}">${esc(s.title)}</div>
                       <div class="phi-dl-meta">${metaLine}</div>
@@ -8193,7 +9274,7 @@
           const nvPct = nvCont ? Math.min(100, Math.round(Number(nvCont.scrollRatio || 0) * 100)) : 0;
           return `
                 <article class="phi-dl-card">
-                  <img class="phi-dl-cover" src="${esc(nv.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(nv.title)}" loading="lazy" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+                  <img class="phi-dl-cover" src="${esc(phiCoverSrc(nv.coverUrl, 'novel', nv.malId || '', nv.anilistId || '', nv.title || ''))}" alt="${esc(nv.title)}" loading="lazy" onerror="${phiImgErrAttr('novel', nv.malId || '', nv.anilistId || '', nv.title || '')}">
                   <div class="phi-dl-body">
                     <div class="phi-dl-title" title="${esc(nv.title)}">${esc(nv.title)}</div>
                     <div class="phi-dl-meta">${metaLine}</div>
@@ -8617,7 +9698,7 @@
           return `
                 <button class="phi-nv-card" type="button" data-open-novel="${buildNovelCardPayload(it)}">
                   <div class="phi-nv-cover-wrap">
-                    <img src="${esc(it.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(it.title)}" loading="lazy" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+                    <img src="${esc(phiCoverSrc(it.coverUrl, 'novel', it.malId || '', it.anilistId || '', it.title || ''))}" alt="${esc(it.title)}" loading="lazy" onerror="${phiImgErrAttr('novel', it.malId || '', it.anilistId || '', it.title || '')}">
                     <span class="phi-nv-badge">${esc(badge)}</span>
                     ${subRight ? `<span class="phi-nv-subbadge">${esc(subRight)}</span>` : ''}
                   </div>
@@ -8729,7 +9810,7 @@
         </div>
 
         <div class="phi-nv-hero">
-          <img class="phi-nv-hero-cover" src="${esc(d.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(d.title)}" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+          <img class="phi-nv-hero-cover" src="${esc(phiCoverSrc(d.coverUrl, 'novel', d.malId || '', d.anilistId || '', d.title || ''))}" alt="${esc(d.title)}" onerror="${phiImgErrAttr('novel', d.malId || '', d.anilistId || '', d.title || '')}">
           <div class="phi-nv-hero-meta">
             <h2>${esc(d.title)}</h2>
             ${d.author ? `<div class="phi-nv-author">${esc(d.author)}</div>` : ''}
@@ -9377,7 +10458,7 @@
             : `<button class="phi-lib-action-btn" data-card-trk-inc="${esc(t.key)}" type="button" ${atMax ? 'disabled' : ''}>${atMax ? 'Max' : `+1 ${unit}`}</button>`;
         return `
                 <article class="phi-lib-card" data-tracked-key="${esc(t.key)}">
-                  <img class="phi-lib-cover" src="${esc(t.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(t.title)}" data-trk-open="${esc(t.key)}" loading="lazy" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+                  <img class="phi-lib-cover" src="${esc(phiCoverSrc(t.coverUrl, (t.mediaType || 'anime').toLowerCase() === 'anime' ? 'anime' : 'manga', t.malId || '', t.anilistId || '', t.title || ''))}" alt="${esc(t.title)}" data-trk-open="${esc(t.key)}" loading="lazy" onerror="${phiImgErrAttr((t.mediaType || 'anime').toLowerCase() === 'anime' ? 'anime' : 'manga', t.malId || '', t.anilistId || '', t.title || '')}">
                   <div class="phi-lib-body">
                     <div class="phi-lib-title-row">
                       <div class="phi-lib-title" title="${esc(t.title || t.key)}" data-trk-open="${esc(t.key)}">${esc(t.title || t.key)}</div>
@@ -10513,7 +11594,7 @@
           ${animeItems.map((dl, idx) => `
             <article class="phi-rec-card" data-off-anime="${idx}">
               <div class="phi-rec-poster">
-                <img src="${esc(dl.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(dl.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+                <img src="${esc(phiCoverSrc(dl.coverUrl, 'anime', dl.malId || '', dl.anilistId || '', dl.title || ''))}" alt="${esc(dl.title)}" loading="lazy" decoding="async" onerror="${phiImgErrAttr('anime', dl.malId || '', dl.anilistId || '', dl.title || '')}">
                 <span class="phi-off-badge">EP ${esc(dl.episode)}</span>
               </div>
               <div class="phi-rec-meta">${esc(String(dl.mode || 'sub').toUpperCase())}${dl.quality ? ` · ${esc(dl.quality)}` : ''}</div>
@@ -10536,7 +11617,7 @@
           ${novelItems.map((nv, idx) => `
             <article class="phi-rec-card" data-off-novel="${idx}">
               <div class="phi-rec-poster">
-                <img src="${esc(nv.coverUrl || '/phi-card-placeholder.svg')}" alt="${esc(nv.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+                <img src="${esc(phiCoverSrc(nv.coverUrl, 'novel', nv.malId || '', nv.anilistId || '', nv.title || ''))}" alt="${esc(nv.title)}" loading="lazy" decoding="async" onerror="${phiImgErrAttr('novel', nv.malId || '', nv.anilistId || '', nv.title || '')}">
                 <span class="phi-off-badge">${Number(nv.completedCount || nv.chapterCount || 0)} ch</span>
               </div>
               <div class="phi-rec-card-title">${esc(nv.title)}</div>
@@ -10856,7 +11937,7 @@
         : (it.lastChapter ? `Ch. ${it.lastChapter}` : (it.seasonYear ? `${it.seasonYear}` : 'Series'));
       return `
         <button class="suggest-item" type="button" data-suggest-idx="${idx}" role="option">
-          <img class="suggest-thumb" src="${esc(it.coverUrl || '/phi-card-placeholder.svg')}" alt="" loading="lazy" onerror="this.onerror=null;this.src='/phi-card-placeholder.svg'">
+          <img class="suggest-thumb" src="${esc(phiCoverSrc(it.coverUrl, (it.kind || it.mediaType || 'anime').toLowerCase() === 'anime' ? 'anime' : 'manga', it.malId || '', it.anilistId || '', it.title || ''))}" alt="" loading="lazy" onerror="${phiImgErrAttr((it.kind || it.mediaType || 'anime').toLowerCase() === 'anime' ? 'anime' : 'manga', it.malId || '', it.anilistId || '', it.title || '')}">
           <div class="suggest-info">
             <div class="suggest-title">${esc(it.title)}</div>
             <div class="suggest-meta">
@@ -11053,11 +12134,65 @@
     if (state.route === 'watch') {
       const video = document.getElementById('animeVideo');
       if (!video) return;
-      if (e.key === ' ') { e.preventDefault(); video.paused ? video.play() : video.pause(); }
-      else if (e.key === 'ArrowRight') video.currentTime += 10;
-      else if (e.key === 'ArrowLeft') video.currentTime = Math.max(0, video.currentTime - 10);
-      else if (e.key.toLowerCase() === 'n') stepEpisode(1);
-      else if (e.key.toLowerCase() === 'f') video.requestFullscreen?.().catch(() => { });
+      const k = e.key.toLowerCase();
+      if (e.key === ' ' || k === 'k') { e.preventDefault(); video.paused ? video.play().catch(() => { }) : video.pause(); }
+      else if (e.key === 'ArrowRight' || k === 'l') {
+        e.preventDefault();
+        state.watch.resumeTime = 0;
+        video.currentTime = Math.min(Number.isFinite(video.duration) && video.duration > 0 ? video.duration : video.currentTime + 10, video.currentTime + 10);
+        flashSeekOverlay('fwd');
+        renderCustomSubtitleCue(video);
+      } else if (e.key === 'ArrowLeft' || k === 'j') {
+        e.preventDefault();
+        state.watch.resumeTime = 0;
+        video.currentTime = Math.max(0, video.currentTime - 10);
+        flashSeekOverlay('back');
+        renderCustomSubtitleCue(video);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setVideoVolume(Math.min(1, Number(state.watch.volume || 0) + 0.1), false, true);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        const nv = Math.max(0, Number(state.watch.volume || 0) - 0.1);
+        setVideoVolume(nv, nv === 0, true);
+      } else if (k === 'm') {
+        const nowMuted = !(state.watch.muted || video.muted);
+        setVideoVolume(state.watch.volume > 0 ? state.watch.volume : 1, nowMuted, true);
+      } else if (k === 'c') {
+        if (typeof window.__phiToggleCaptions === 'function') window.__phiToggleCaptions();
+      } else if (k === 'z') {
+        cycleVideoFit();
+      } else if (e.key === '[') {
+        const speeds = [0.5, 0.75, 1, 1.25, 1.5, 2];
+        const idx = Math.max(0, speeds.indexOf(Number(state.watch.playbackSpeed || 1)) - 1);
+        setVideoSpeed(speeds[idx], true);
+      } else if (e.key === ']') {
+        const speeds = [0.5, 0.75, 1, 1.25, 1.5, 2];
+        const cur = speeds.indexOf(Number(state.watch.playbackSpeed || 1));
+        const idx = Math.min(speeds.length - 1, (cur < 0 ? 2 : cur) + 1);
+        setVideoSpeed(speeds[idx], true);
+      } else if (k === 'n') {
+        stepEpisode(1);
+      } else if (k === 'p') {
+        stepEpisode(-1);
+      } else if (k === 'f') {
+        e.preventDefault();
+        togglePwFullscreen();
+      } else if (e.key === 'Escape') {
+        const pop = document.getElementById('pwSettingsPopover');
+        const sm = document.getElementById('pwServerMenu');
+        const subM = document.getElementById('pwSubMenu');
+        if ((pop && !pop.hidden) || (sm && !sm.hidden) || (subM && !subM.hidden)) {
+          if (pop) pop.hidden = true;
+          if (sm) sm.hidden = true;
+          if (subM) subM.hidden = true;
+          return;
+        }
+        const shell = document.getElementById('playerShell');
+        if (document.body.classList.contains('is-pw-fullscreen') || shell?.classList.contains('is-pw-fullscreen')) {
+          exitPwFullscreen();
+        }
+      }
     } else if (state.route === 'reader') {
       if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'j') {
         if (state.reader.mode === 'strip') stepChapter(1);
