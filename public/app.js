@@ -10569,6 +10569,22 @@
 
   async function openSettingsModal() {
     settingsDialog.classList.remove('fg-wide', 'settings-wide');
+    settingsDialog.classList.add('settings-wide');
+    const hdr = settingsDialog.querySelector('.modal-header');
+    if (hdr) {
+      const eb = hdr.querySelector('.eyebrow');
+      const h2 = hdr.querySelector('h2');
+      if (eb) eb.textContent = 'Appearance & Playback';
+      if (h2) h2.textContent = 'Phi Settings';
+    }
+    try { await refreshSystemAndLibrary(); } catch (_) { }
+    const s = state.system || {};
+    const c = s.config || {};
+    const nc = s.netCompat || {};
+    const linked = getConnectedTrackerNames();
+    const fgLabel = nc.gatewayActive ? 'Gateway Active' : (nc.diagnosticsEnabled ? 'Diagnostics On' : 'Off');
+    const fgCls = nc.gatewayActive ? 'warn' : (nc.diagnosticsEnabled ? 'ok' : '');
+    const effMode = getEffectiveThemeMode();
     const themeCardsHtml = PHI_THEMES.map((t) => {
       const p = effMode === 'light' ? t.light : t.dark;
       const isActive = t.id === state.themeName;

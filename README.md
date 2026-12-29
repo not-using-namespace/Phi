@@ -5,12 +5,19 @@
 
   <p>
     <a href="https://github.com/not-using-namespace/Phi/releases/latest">
-      <img src="https://img.shields.io/badge/Release-v2.1.5-d61f2c?style=for-the-badge&logo=android&logoColor=white" alt="Download Phi v2.1.5 APK" />
+      <img src="https://img.shields.io/badge/Release-v2.1.6-d61f2c?style=for-the-badge&logo=android&logoColor=white" alt="Download Phi v2.1.6 APK" />
     </a>
     <img src="https://img.shields.io/badge/Java-17%2B-orange?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 17+" />
     <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3ddc84?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0+" />
   </p>
 </div>
+
+---
+
+## Patch Notes — v2.1.6
+
+- **Fixed Settings Icon Not Opening** — Restored the missing setup block (`settings-wide` class, modal header reset, config/NetCompat/tracker status reads, and `effMode`) in `openSettingsModal()` that had been dropped during the `a91ccb2` recovery merge, which threw `ReferenceError: effMode is not defined` before the dialog opened.
+- **Offline-Safe Settings Open** — Wrapped `refreshSystemAndLibrary()` in `try/catch` inside `openSettingsModal()` so Settings still opens cleanly if a status endpoint is unreachable or offline.
 
 ---
 
