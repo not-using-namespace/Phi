@@ -749,6 +749,8 @@
 
   function inferComicSource(comicId = '', chapterId = '') {
     const id = String(chapterId || comicId || '');
+    if (id.startsWith('fc:')) return 'flamecomics';
+    if (id.startsWith('mk:')) return 'mangakatana';
     if (id.startsWith('at:')) return 'atsu';
     if (id.startsWith('mg:')) return 'mgeko';
     if (id.startsWith('wc:')) return 'weebcentral';
@@ -1178,7 +1180,7 @@
     const manhwa = state.homeData.topManhwa || [];
     const manga = state.homeData.topManga || [];
     const schedule = state.homeData.schedule || [];
-    const continueItems = state.library.continueItems || [];
+    const continueItems = (state.library?.continueItems || []).filter((c) => c && c.key && String(c.title || '').trim());
     const isOffline = Boolean(state.homeData.offline);
 
     // Build sliding 10-title spotlight interleaving Anime, Manhwa & Manga
@@ -1351,6 +1353,45 @@
 
     bindMediaCardClicks(root);
     bindScheduleCardClicks(root);
+    // Bind Continue Watching/Reading dismiss (×) buttons on Home screen
+    root.querySelectorAll('[data-lib-remove]').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (btn.disabled) return;
+        const key = btn.dataset.libRemove;
+        const list = btn.dataset.libList || 'continue';
+        const title = btn.dataset.libTitle || 'item';
+        const wrap = btn.closest('.media-card-wrap');
+        const origHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="phi-mini-spin" aria-hidden="true"></span>';
+        if (wrap) wrap.classList.add('is-deleting');
+        try {
+          const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          const timer = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
+          const nextLib = await api('/api/library/remove', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ key, list }),
+            ...(ctrl ? { signal: ctrl.signal } : {}),
+          });
+          if (timer) clearTimeout(timer);
+          state.library = nextLib;
+          const rail = wrap?.closest('.rail');
+          wrap?.remove();
+          if (rail && !rail.querySelector('.media-card-wrap')) {
+            rail.closest('.section-block')?.remove();
+          }
+          toast(`Removed "${title}" from Continue`);
+        } catch (err) {
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+          if (wrap) wrap.classList.remove('is-deleting');
+          toast(`Could not remove: ${err?.message || err}`);
+        }
+      });
+    });
     root.querySelectorAll('[data-nav]').forEach((b) => {
       b.addEventListener('click', () => navigate(b.dataset.nav));
     });
@@ -1709,8 +1750,16 @@
           }
           if (act === 'refresh') {
             invalidateRecs(kind);
-            const fresh = await api(`/api/recommendations?kind=${kind}&limit=15&refresh=1`).catch(() => null);
-            if (fresh) { state.recs[kind] = fresh; renderData(fresh); }
+            host.innerHTML = `<section class="phi-rec-section"><div class="phi-rec-head"><div class="phi-rec-title-wrap"><h3>${esc(heading)}</h3><small>Refreshing recommendations…</small></div></div><div class="phi-rec-rail"><div class="phi-rec-skel"></div><div class="phi-rec-skel"></div><div class="phi-rec-skel"></div></div></section>`;
+            try {
+              const fresh = await api(`/api/recommendations?kind=${kind}&limit=15&refresh=1&_t=${Date.now()}`);
+              state.recs[kind] = fresh;
+              renderData(fresh);
+              toast('Recommendations refreshed');
+            } catch (err) {
+              toast(`Could not refresh recommendations: ${err?.message || err}`);
+              if (cached && cached.items?.length) renderData(cached);
+            }
             return;
           }
           await api('/api/recommendations/feedback', {
@@ -2023,6 +2072,8 @@
       mangapill: 'Server 3',
       mangadex: 'Server 4',
       mgeko: 'Server 5',
+      flamecomics: 'FlameComics',
+      mangakatana: 'MangaKatana',
     };
     root.innerHTML = `<div class="loading-screen"><img class="loading-gif" src="/loading.gif" alt="Loading..."><p>Loading ${esc(type)} catalog from ${esc(sourceLabels[state.mangaSource] || state.mangaSource)}...</p></div>`;
 
@@ -2062,11 +2113,13 @@
         </div>
         <div class="chip-group">
           ${[
-        ['weebcentral', 'Server 1 (Clean)'],
-        ['mgeko', 'Server 2'],
-        ['mangapill', 'Server 3'],
-        ['mangadex', 'Server 4'],
-        ['atsu', 'Server 5 (Atsu)'],
+        ['weebcentral', 'WeebCentral'],
+        ['flamecomics', 'FlameComics'],
+        ['mangakatana', 'MangaKatana'],
+        ['mgeko', 'Mgeko'],
+        ['mangapill', 'MangaPill'],
+        ['mangadex', 'MangaDex'],
+        ['atsu', 'Atsu'],
       ].map(([src, lbl]) => `<button class="chip ${state.mangaSource === src ? 'active' : ''}" data-msource="${src}" type="button">${lbl}</button>`).join('')}
         </div>
       </div>
@@ -2275,11 +2328,13 @@
         ${wantComics ? `
         <div class="chip-group">
           ${[
-          ['weebcentral', 'Server 1 (Clean)'],
-          ['mgeko', 'Server 2'],
-          ['mangapill', 'Server 3'],
-          ['mangadex', 'Server 4'],
-          ['atsu', 'Server 5 (Atsu)'],
+          ['weebcentral', 'WeebCentral'],
+          ['flamecomics', 'FlameComics'],
+          ['mangakatana', 'MangaKatana'],
+          ['mgeko', 'Mgeko'],
+          ['mangapill', 'MangaPill'],
+          ['mangadex', 'MangaDex'],
+          ['atsu', 'Atsu'],
         ].map(([src, lbl]) => `<button class="chip ${state.mangaSource === src ? 'active' : ''}" data-search-src="${src}" type="button">${lbl}</button>`).join('')}
         </div>` : ''}
       </div>
@@ -5167,11 +5222,13 @@
 
   function sourceLabelFor(src) {
     return ({
-      atsu: 'Server 1 · Atsu (Multi-Scan)',
-      weebcentral: 'Server 2 · WeebCentral',
-      mangapill: 'Server 3 · MangaPill',
-      mangadex: 'Server 4 · MangaDex',
-      mgeko: 'Server 5 · Mgeko',
+      atsu: 'Atsu (Multi-Scan)',
+      weebcentral: 'WeebCentral',
+      flamecomics: 'FlameComics',
+      mangakatana: 'MangaKatana',
+      mangapill: 'MangaPill',
+      mangadex: 'MangaDex',
+      mgeko: 'Mgeko',
     })[src] || src;
   }
 
@@ -5242,12 +5299,17 @@
 
     const volumes = storageRes.volumes || [];
     const hasSd = volumes.some((v) => v.removable);
+    const cachedSources = state.detailSourcesCache && (state.detailSourcesCache.id === detail.mangadexId || String(state.detailSourcesCache.title || '').toLowerCase() === String(detail.title || '').toLowerCase())
+      ? (state.detailSourcesCache.res?.sources || [])
+      : [];
     const modalState = {
-      source: detail.source || inferComicSource(detail.mangadexId) || 'atsu',
+      source: detail.source || inferComicSource(detail.mangadexId) || 'weebcentral',
       searchQuery: detail.title || '',
-      matches: [{ mangadexId: detail.mangadexId, title: detail.title, source: detail.source || 'atsu' }],
+      matches: [{ mangadexId: detail.mangadexId, title: detail.title, source: detail.source || 'weebcentral' }],
       selectedComicId: detail.mangadexId || '',
-      chapters: (initialChapters || []).map((c) => ({ ...c, source: detail.source || inferComicSource(detail.mangadexId, c.id) || 'atsu' })),
+      chapters: (initialChapters || []).map((c) => ({ ...c, source: detail.source || inferComicSource(detail.mangadexId, c.id) || 'weebcentral' })),
+      sourcesInfo: cachedSources,
+      loadingSourcesInfo: false,
       groupFilter: state.detailGroupFilter || '',
       rangeMode: 'unread_10',
       customCount: '10',
@@ -5270,20 +5332,74 @@
           modalState.chapters = initialChapters.map((c) => ({ ...c, source: src }));
           modalState.groupFilter = state.detailGroupFilter || '';
         } else {
-          const query = (qOverride || modalState.searchQuery || detail.title || '').trim();
-          modalState.searchQuery = query;
-          const browse = await api(`/api/manga/browse?source=${encodeURIComponent(src)}&type=all&q=${encodeURIComponent(query)}&limit=10`);
-          const items = browse.items || [];
-          modalState.matches = items;
-          if (autoPickFirst && items.length) {
-            modalState.selectedComicId = items[0].mangadexId;
-            const chData = await api(`/api/manga/chapters?id=${encodeURIComponent(items[0].mangadexId)}&lang=en&order=asc`);
+          const cachedMatch = !qOverride
+            ? (modalState.sourcesInfo || []).find((s) => String(s.source || '').toLowerCase() === src && s.found && s.mangadexId)
+            : null;
+          if (cachedMatch) {
+            modalState.matches = [{ mangadexId: cachedMatch.mangadexId, title: cachedMatch.matchedTitle || detail.title, source: src }];
+            modalState.selectedComicId = cachedMatch.mangadexId;
+            const chData = await api(`/api/manga/chapters?id=${encodeURIComponent(cachedMatch.mangadexId)}&lang=en&order=asc&fill=0`);
             modalState.chapters = (chData.chapters || []).map((c) => ({ ...c, source: src }));
-          } else if (!items.length) {
-            modalState.selectedComicId = '';
-            modalState.chapters = [];
+            modalState.groupFilter = '';
+          } else {
+            const query = (qOverride || modalState.searchQuery || detail.title || '').trim();
+            modalState.searchQuery = query;
+            const browse = await api(`/api/manga/browse?source=${encodeURIComponent(src)}&type=all&q=${encodeURIComponent(query)}&limit=10`);
+            let items = browse.items || [];
+            // If raw title missed on this mirror and user didn't type a custom query, resolve via alternate names (MangaUpdates/AniList/MangaDex)
+            if (!items.length && !qOverride && detail.title) {
+              const aliasList = Array.from(new Set([...(detail.aliases || []), ...(detail.altTitles || [])].filter(Boolean)));
+              const qs = new URLSearchParams({ title: detail.title, id: detail.mangadexId || '', source: detail.source || '' });
+              if (aliasList.length) qs.set('aliases', aliasList.join('||'));
+              const srcRes = await api(`/api/manga/sources?${qs.toString()}`).catch(() => null);
+              if (srcRes?.sources) {
+                modalState.sourcesInfo = srcRes.sources;
+                state.detailSourcesCache = { id: detail.mangadexId, title: detail.title, res: srcRes };
+                const alt = srcRes.sources.find((s) => String(s.source || '').toLowerCase() === src && s.found && s.mangadexId);
+                if (alt) {
+                  items = [{ mangadexId: alt.mangadexId, title: alt.matchedTitle || detail.title, source: src }];
+                }
+              }
+            }
+            modalState.matches = items;
+            if (autoPickFirst && items.length) {
+              // When auto-picking without a manual Find query, reject unrelated titles that only share stopwords ("the", "of", etc.)
+              const stop = new Set(['the', 'of', 'a', 'an', 'to', 'in', 'on', 'for', 'with', 'and', 'or', 'is', 'my', 'by', 'at', 'from', 'as', 'official', 'colored', 'webtoon', 'manhwa', 'manhua', 'manga']);
+              const tokensOf = (str) => new Set(String(str || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/).filter((w) => w.length > 1 && !stop.has(w)));
+              const knownTitles = Array.from(new Set([detail.title, ...(detail.aliases || []), ...(detail.altTitles || [])].filter(Boolean)));
+              const isLikelySame = (candTitle) => {
+                if (qOverride) return true;
+                const ct = tokensOf(candTitle);
+                if (!ct.size) return false;
+                for (const kt of knownTitles) {
+                  const wt = tokensOf(kt);
+                  if (!wt.size) continue;
+                  let hits = 0;
+                  wt.forEach((w) => { if (ct.has(w)) hits++; });
+                  const minSz = Math.min(wt.size, ct.size);
+                  const union = wt.size + ct.size - hits;
+                  if (hits === minSz && minSz >= 1 && (minSz / Math.max(wt.size, ct.size)) >= 0.5) return true;
+                  if (hits >= 2 && (hits / Math.max(1, union)) >= 0.55) return true;
+                }
+                return false;
+              };
+              const verifiedItems = items.filter((it) => isLikelySame(it.title));
+              if (!verifiedItems.length) {
+                modalState.matches = [];
+                modalState.selectedComicId = '';
+                modalState.chapters = [];
+              } else {
+                modalState.matches = verifiedItems;
+                modalState.selectedComicId = verifiedItems[0].mangadexId;
+                const chData = await api(`/api/manga/chapters?id=${encodeURIComponent(verifiedItems[0].mangadexId)}&lang=en&order=asc&fill=0`);
+                modalState.chapters = (chData.chapters || []).map((c) => ({ ...c, source: src }));
+              }
+            } else if (!items.length) {
+              modalState.selectedComicId = '';
+              modalState.chapters = [];
+            }
+            modalState.groupFilter = '';
           }
-          modalState.groupFilter = '';
         }
       } catch (err) {
         toast(`Source error: ${err.message}`);
@@ -5323,7 +5439,9 @@
       const lastCh = picked[picked.length - 1]?.chapter;
       const rangeSummary = picked.length
         ? `Ch.${esc(firstCh)}${picked.length > 1 ? ` – Ch.${esc(lastCh)}` : ''} · <strong>${toDownload} new</strong>${alreadyDone ? ` (${alreadyDone} saved)` : ''}`
-        : `No matching unread chapters found`;
+        : (!modalState.chapters.length
+          ? `Not found on ${esc(sourceLabelFor(modalState.source))} — pick an available source below or search an alternate name`
+          : `No matching unread chapters found`);
 
       const readableGroups = getUniqueGroups(modalState.chapters.filter((c) => c.readable));
       const maxGroupReadableCount = readableGroups.length
@@ -5408,7 +5526,13 @@
               <label>Manhwa / Manga source</label>
               <div class="m3-select-box">
                 <select id="dlSourceSelect" aria-label="Download Source">
-                  ${['atsu', 'weebcentral', 'mangapill', 'mangadex', 'mgeko'].map((s) => `<option value="${s}" ${modalState.source === s ? 'selected' : ''}>${esc(sourceLabelFor(s))}</option>`).join('')}
+                  ${['weebcentral', 'flamecomics', 'mangakatana', 'mgeko', 'mangapill', 'mangadex', 'atsu'].map((s) => {
+                    const info = (modalState.sourcesInfo || []).find((x) => String(x.source || '').toLowerCase() === s);
+                    const suffix = info
+                      ? (info.found ? (info.chapterCount > 0 ? ` (${info.chapterCount} ch)` : ' (Available)') : ' (Not found)')
+                      : (modalState.loadingSourcesInfo ? ' (Checking…)' : '');
+                    return `<option value="${s}" ${modalState.source === s ? 'selected' : ''}>${esc(sourceLabelFor(s) + suffix)}</option>`;
+                  }).join('')}
                 </select>
               </div>
               ${modalState.source !== (detail.source || inferComicSource(detail.mangadexId)) ? `
@@ -5508,6 +5632,7 @@
             title: detail.title,
             mediaType: detail.mediaType || 'manhwa',
             coverUrl: detail.coverUrl || '',
+            aliases: Array.from(new Set([...(detail.aliases || []), ...(detail.altTitles || []), ...(state.detailSourcesCache?.res?.aliases || [])].filter(Boolean))),
             source: modalState.source,
             storageId: modalState.storageId,
             wifiOnly: modalState.wifiOnly,
@@ -5540,6 +5665,26 @@
     };
 
     renderDlSheet();
+    // Background multi-alias availability scan so Save dialog shows real chapter counts per source
+    if (!modalState.sourcesInfo.length && detail.title) {
+      modalState.loadingSourcesInfo = true;
+      const aliasList = Array.from(new Set([...(detail.aliases || []), ...(detail.altTitles || [])].filter(Boolean)));
+      const qs = new URLSearchParams({ title: detail.title, id: detail.mangadexId || '', source: detail.source || '' });
+      if (aliasList.length) qs.set('aliases', aliasList.join('||'));
+      api(`/api/manga/sources?${qs.toString()}`).then((res) => {
+        modalState.loadingSourcesInfo = false;
+        if (Array.isArray(res?.sources)) {
+          modalState.sourcesInfo = res.sources;
+          state.detailSourcesCache = { id: detail.mangadexId, title: detail.title, res };
+          if (Array.isArray(res.aliases) && res.aliases.length && state.mangaDetail?.mangadexId === detail.mangadexId) {
+            state.mangaDetail.aliases = res.aliases;
+          }
+          if (mangaDownloadDialog.open) renderDlSheet();
+        }
+      }).catch(() => {
+        modalState.loadingSourcesInfo = false;
+      });
+    }
   }
 
   async function quickDownloadSingleChapter(detail, ch) {
@@ -5555,6 +5700,7 @@
           title: detail.title,
           mediaType: detail.mediaType || 'manhwa',
           coverUrl: detail.coverUrl || '',
+          aliases: Array.from(new Set([...(detail.aliases || []), ...(detail.altTitles || []), ...(state.detailSourcesCache?.res?.aliases || [])].filter(Boolean))),
           source,
           chapters: [{
             id: ch.id,
@@ -5641,6 +5787,80 @@
     await openChapterReader(targetIdx, mode, false, { preferOffline: true, resumePosition });
   }
 
+  function bindMediaDetailSourcesLookup(d) {
+    const grid = document.getElementById('mangaDetailSourcesGrid');
+    const sub = document.getElementById('mangaDetailSourcesSub');
+    const aliasEl = document.getElementById('mangaDetailAliases');
+    const scanBtn = document.getElementById('rescanSourcesBtn');
+    if (!grid || !d || !d.title) return;
+
+    const myDetailId = d.mangadexId;
+    const renderSourcesResult = (res) => {
+      if (state.route !== 'manga-detail' || state.mangaDetail?.mangadexId !== myDetailId) return;
+      const list = res?.sources || [];
+      const foundCount = list.filter((x) => x.found).length;
+      if (sub) sub.textContent = `${foundCount} of ${list.length} available`;
+      const aliases = (res?.aliases || []).filter((a) => String(a).toLowerCase() !== String(d.title || '').toLowerCase());
+      if (aliasEl && aliases.length) {
+        aliasEl.hidden = false;
+        aliasEl.textContent = `Also known as: ${aliases.slice(0, 6).join(' · ')}`;
+      }
+      grid.innerHTML = list.map((s) => {
+        const isCur = Boolean(s.current) || s.source === String(d.source || '').toLowerCase();
+        const found = Boolean(s.found);
+        const cls = isCur ? 'is-current' : (found ? 'is-available' : 'is-missing');
+        const meta = isCur
+          ? 'Active'
+          : (found
+            ? (s.chapterCount > 0 ? `${s.chapterCount} ch` : 'Available')
+            : (s.error ? s.error : 'Not found'));
+        const tip = found && s.matchedTitle ? `Matched "${s.matchedTitle}"${s.matchedAlias && s.matchedAlias !== d.title ? ` via "${s.matchedAlias}"` : ''}` : '';
+        return `<button type="button" class="phi-src-chip ${cls}" data-switch-detail-src="${esc(s.source)}" data-src-id="${esc(s.mangadexId || '')}" title="${esc(tip)}" ${(!found && !isCur) ? 'disabled' : ''}>
+          <span class="phi-src-chip-name">${isCur ? '● ' : (found ? '✓ ' : '')}${esc(s.label || s.source)}</span>
+          <small class="phi-src-chip-meta">${esc(meta)}</small>
+        </button>`;
+      }).join('');
+      grid.querySelectorAll('[data-switch-detail-src]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const altId = btn.dataset.srcId;
+          const altSrc = btn.dataset.switchDetailSrc;
+          if (!altId || altSrc === d.source) return;
+          toast(`Switching to ${btn.querySelector('.phi-src-chip-name')?.textContent?.replace(/^[●✓]\s*/, '') || altSrc}…`);
+          safeRun(() => openMangaDetail(altId, { kind: d.mediaType || 'manhwa', title: d.title }));
+        });
+      });
+    };
+
+    const runLookup = async (force = false) => {
+      if (!force && state.detailSourcesCache && state.detailSourcesCache.id === myDetailId) {
+        renderSourcesResult(state.detailSourcesCache.res);
+        return;
+      }
+      if (sub) sub.textContent = 'Checking alternate titles & mirrors…';
+      if (scanBtn) scanBtn.disabled = true;
+      try {
+        const qs = new URLSearchParams({
+          title: d.title,
+          id: d.mangadexId || '',
+          source: d.source || '',
+        });
+        const res = await api(`/api/manga/sources?${qs.toString()}`);
+        state.detailSourcesCache = { id: myDetailId, title: d.title, res };
+        if (Array.isArray(res?.aliases) && res.aliases.length && state.mangaDetail?.mangadexId === myDetailId) {
+          state.mangaDetail.aliases = res.aliases;
+        }
+        renderSourcesResult(res);
+      } catch (err) {
+        if (sub) sub.textContent = `Could not check mirrors: ${err?.message || err}`;
+      } finally {
+        if (scanBtn) scanBtn.disabled = false;
+      }
+    };
+
+    scanBtn?.addEventListener('click', () => runLookup(true));
+    runLookup(false);
+  }
+
   async function renderMangaDetailView(chRes) {
     state.route = 'manga-detail';
     destroyPlayer();
@@ -5668,10 +5888,10 @@
     const adaptBtnHtml = adapt
       ? (adapt.status === 'NOT_YET_RELEASED'
         ? `<span class="tag" style="padding:9px 14px;border-color:rgba(251,191,36,0.35);color:var(--amber)">Anime Announced (${esc(adapt.format || 'TV')} · Not Yet Released)</span>`
-        : `<button class="btn btn-cyan" id="checkAnimeAdaptBtn" type="button">▶ Watch Anime (${esc(adapt.format || 'TV')})</button>`)
+        : `<button class="btn btn-cyan" id="checkAnimeAdaptBtn" type="button" style="display:inline-flex;align-items:center;gap:6px">${PHI_PLAY_SVG}<span>Watch Anime (${esc(adapt.format || 'TV')})</span></button>`)
       : `<span class="tag" style="padding:9px 14px">No Anime Adaptation</span>`;
 
-    const sourceLabel = ({ atsu: 'Server 1 (Atsu)', weebcentral: 'Server 2 (WeebCentral)', mangapill: 'Server 3 (MangaPill)', mangadex: 'Server 4 (MangaDex)' })[d.source] || 'Server 1';
+    const sourceLabel = ({ atsu: 'Atsu', weebcentral: 'WeebCentral', flamecomics: 'FlameComics', mangakatana: 'MangaKatana', mangapill: 'MangaPill', mangadex: 'MangaDex', mgeko: 'Mgeko' })[d.source] || d.source || 'WeebCentral';
     const scoreDisplay = d.averageScore ? (d.averageScore / 10).toFixed(1) : '';
     const maxGroupTotal = groups.length ? Math.max(...groups.map((g) => g.count)) : allChapters.length;
     const readableByGroup = getUniqueGroups(allChapters.filter((c) => c.readable));
@@ -5715,6 +5935,32 @@
             <div class="meta-kv-row"><span class="meta-k">State</span><span class="meta-v">${esc(d.status || 'Unknown')}</span></div>
             <div class="meta-kv-row"><span class="meta-k">Chapters</span><span class="meta-v">${displayTotalChapters} chapters (${displayReadableChapters} readable)</span></div>
           </div>
+
+          <section class="phi-detail-sources" id="mangaDetailSourcesCard" aria-label="Available sources">
+            <div class="phi-detail-sources-head">
+              <strong>Sources</strong>
+              <span class="phi-detail-sources-sub" id="mangaDetailSourcesSub">Checking alternate titles &amp; mirrors…</span>
+              <button class="btn btn-sm phi-src-scan-btn" id="rescanSourcesBtn" type="button">${PHI_SYNC_SVG}<span>Scan</span></button>
+            </div>
+            <div class="phi-detail-sources-grid" id="mangaDetailSourcesGrid">
+              ${[
+                ['weebcentral', 'WeebCentral'],
+                ['flamecomics', 'FlameComics'],
+                ['mangakatana', 'MangaKatana'],
+                ['mgeko', 'Mgeko'],
+                ['mangapill', 'MangaPill'],
+                ['mangadex', 'MangaDex'],
+                ['atsu', 'Atsu'],
+              ].map(([sid, slbl]) => {
+                const isCur = sid === String(d.source || '').toLowerCase();
+                return `<button type="button" class="phi-src-chip ${isCur ? 'is-current' : 'is-checking'}" data-switch-detail-src="${sid}" data-src-id="${isCur ? esc(d.mangadexId) : ''}" ${isCur ? 'aria-current="true"' : ''}>
+                  <span class="phi-src-chip-name">${esc(slbl)}</span>
+                  <small class="phi-src-chip-meta">${isCur ? 'Active' : 'Checking…'}</small>
+                </button>`;
+              }).join('')}
+            </div>
+            <div class="phi-detail-aliases" id="mangaDetailAliases" hidden></div>
+          </section>
 
           <div class="manga-desc-block">
             <div class="manga-desc-head"><span>Description</span></div>
@@ -5852,6 +6098,7 @@
         if (ch) quickDownloadSingleChapter(d, ch);
       });
     });
+    bindMediaDetailSourcesLookup(d);
     document.getElementById('bookmarkMangaBtn')?.addEventListener('click', async (e) => {
       const btn = e.currentTarget;
       btn.disabled = true;
@@ -6178,8 +6425,16 @@
   }
 
   function parseChapterNum(chStr, fallback) {
-    const parsed = Number.parseFloat(chStr);
-    return Number.isNaN(parsed) ? fallback : parsed;
+    const raw = String(chStr == null ? '' : chStr).trim();
+    if (!raw) return fallback;
+    const direct = Number.parseFloat(raw);
+    if (!Number.isNaN(direct)) return direct;
+    const m = raw.match(/(\d+(?:\.\d+)?)/);
+    if (m) {
+      const n = Number.parseFloat(m[1]);
+      if (!Number.isNaN(n)) return n;
+    }
+    return fallback;
   }
 
   function getAdjacentChapterIndex(dir) {
@@ -6293,21 +6548,35 @@
           </button>
           <button class="reader-pill-btn" id="hudNextChBtn" type="button" title="Next Chapter">›</button>
           <button class="reader-pill-btn" id="hudRestartChBtn" type="button" title="Restart chapter from beginning">↺</button>
-          ${!r.comic?.offline ? `
+          ${!r.comic?.offline ? (() => {
+            const cur = String(r.activeSource || d.source || inferComicSource(d.mangadexId, ch?.id) || 'weebcentral').toLowerCase();
+            const labelMap = {
+              weebcentral: 'WeebCentral',
+              flamecomics: 'FlameComics',
+              mangakatana: 'MangaKatana',
+              mgeko: 'Mgeko',
+              mangapill: 'MangaPill',
+              mangadex: 'MangaDex',
+              atsu: 'Atsu',
+            };
+            const cached = state.detailSourcesCache && (state.detailSourcesCache.id === d.mangadexId || String(state.detailSourcesCache.title || '').toLowerCase() === String(d.title || '').toLowerCase())
+              ? (state.detailSourcesCache.res?.sources || [])
+              : [];
+            const avail = cached.filter((s) => s.found || String(s.source || '').toLowerCase() === cur);
+            const optsHtml = avail.length
+              ? avail.map((s) => {
+                  const sid = String(s.source || '').toLowerCase();
+                  const lbl = `${s.label || labelMap[sid] || sid}${s.chapterCount > 0 ? ` (${s.chapterCount} ch)` : ''}`;
+                  return `<option value="${esc(sid)}" ${cur === sid ? 'selected' : ''}>${esc(lbl)}</option>`;
+                }).join('')
+              : `<option value="${esc(cur)}" selected>${esc(labelMap[cur] || cur)} · Checking…</option>`;
+            return `
           <label class="reader-provider-wrap" title="Switch provider">
             <select class="reader-provider-select" id="hudProviderSelect" aria-label="Comic provider">
-              ${[
-          ['weebcentral', 'WeebCentral'],
-          ['mgeko', 'Mgeko'],
-          ['mangapill', 'MangaPill'],
-          ['mangadex', 'MangaDex'],
-          ['atsu', 'Atsu'],
-        ].map(([id, lbl]) => {
-          const cur = String(r.activeSource || d.source || inferComicSource(d.mangadexId, ch?.id) || 'weebcentral').toLowerCase();
-          return `<option value="${id}" ${cur === id ? 'selected' : ''}>${lbl}</option>`;
-        }).join('')}
+              ${optsHtml}
             </select>
-          </label>` : ''}
+          </label>`;
+          })() : ''}
         </div>
 
         <aside class="reader-side-dock" aria-label="Reader Quick Menu">
@@ -6444,6 +6713,56 @@
     document.getElementById('hudRestartChBtn').addEventListener('click', () => restartCurrentChapter());
     const hudProvSel = document.getElementById('hudProviderSelect');
     if (hudProvSel) {
+      const curSrcInit = String(state.reader.activeSource || d.source || inferComicSource(d.mangadexId, ch?.id) || 'weebcentral').toLowerCase();
+      const applySourcesToHudSelect = (sourcesList) => {
+        if (!document.body.contains(hudProvSel)) return;
+        const labelMap = {
+          weebcentral: 'WeebCentral',
+          flamecomics: 'FlameComics',
+          mangakatana: 'MangaKatana',
+          mgeko: 'Mgeko',
+          mangapill: 'MangaPill',
+          mangadex: 'MangaDex',
+          atsu: 'Atsu',
+        };
+        const activeNow = String(state.reader.activeSource || curSrcInit).toLowerCase();
+        const foundList = (sourcesList || []).filter((s) => s.found || String(s.source || '').toLowerCase() === activeNow);
+        const seen = new Set();
+        const uniq = [];
+        for (const s of foundList) {
+          const sid = String(s.source || '').toLowerCase();
+          if (!sid || seen.has(sid)) continue;
+          seen.add(sid);
+          uniq.push(s);
+        }
+        if (!seen.has(activeNow)) {
+          uniq.unshift({ source: activeNow, label: labelMap[activeNow] || activeNow, found: true, chapterCount: 0 });
+        }
+        hudProvSel.innerHTML = uniq.map((s) => {
+          const sid = String(s.source || '').toLowerCase();
+          const baseLbl = s.label || labelMap[sid] || sid;
+          const lbl = uniq.length === 1
+            ? `${baseLbl} (Only source)`
+            : `${baseLbl}${s.chapterCount > 0 ? ` (${s.chapterCount} ch)` : ''}`;
+          return `<option value="${esc(sid)}" ${activeNow === sid ? 'selected' : ''}>${esc(lbl)}</option>`;
+        }).join('');
+      };
+
+      const hasFreshCache = state.detailSourcesCache
+        && (state.detailSourcesCache.id === d.mangadexId
+          || String(state.detailSourcesCache.title || '').toLowerCase() === String(d.title || '').toLowerCase());
+      if (hasFreshCache) {
+        applySourcesToHudSelect(state.detailSourcesCache.res?.sources || []);
+      } else if (d?.title) {
+        const qs = new URLSearchParams({ title: d.title, id: d.mangadexId || '', source: curSrcInit });
+        api(`/api/manga/sources?${qs.toString()}`).then((res) => {
+          state.detailSourcesCache = { id: d.mangadexId, title: d.title, res };
+          applySourcesToHudSelect(res?.sources || []);
+        }).catch(() => {
+          applySourcesToHudSelect([]);
+        });
+      }
+
       hudProvSel.addEventListener('click', (e) => e.stopPropagation());
       hudProvSel.addEventListener('change', async (e) => {
         e.stopPropagation();
@@ -7380,8 +7699,9 @@
                   data-sched-id="${esc(it.anilistId || '')}"
                   data-sched-title="${esc(it.title || '')}"
                   data-sched-ep="${esc(openEp)}"
-                  data-sched-cover="${esc(it.coverUrl || '')}">
-                  ▶ Episode ${esc(it.episode || 1)}
+                  data-sched-cover="${esc(it.coverUrl || '')}"
+                  style="display:inline-flex;align-items:center;justify-content:center;gap:6px">
+                  ${PHI_PLAY_SVG}<span>Episode ${esc(it.episode || 1)}</span>
                 </button>
               </div>`;
         }).join('') : `<div class="empty-state" style="margin:18px">No scheduled broadcasts found for this ${query ? 'search' : 'day'}.</div>`}
@@ -7932,11 +8252,16 @@
           ${!done && dl.status === 'downloading' ? `
             <div class="phi-dl-prog"><span style="width:${Number(dl.percent || 0)}%"></span></div>
             <div class="phi-dl-status-txt">Downloading ${dl.doneSegments || 0}/${dl.totalSegments || '?'} (${dl.percent || 0}%)</div>
+          ` : dl.status === 'paused' ? `
+            <div class="phi-dl-prog"><span style="width:${Number(dl.percent || 0)}%"></span></div>
+            <div class="phi-dl-status-txt">Paused at ${dl.percent || 0}% (${dl.doneSegments || 0}/${dl.totalSegments || '?'})</div>
           ` : dl.status === 'failed' ? `
             <div class="phi-dl-status-txt is-err">Failed: ${esc(dl.error || 'Unknown error')}</div>
           ` : (resumeSec > 2 ? `<div class="phi-dl-status-txt" style="color:#38d5ee">Left at ${formatClock(resumeSec)}${durSec > 10 ? ` / ${formatClock(durSec)}` : ''}</div>` : '')}
           <div class="phi-dl-inline-actions">
             ${done && resumeSec > 2 ? `<button class="phi-dl-cont-pill" data-continue-local="${esc(dl.id)}" data-resume-sec="${Math.floor(resumeSec)}" type="button">${PHI_PLAY_SVG}<span>Continue ${formatClock(resumeSec)}</span></button>` : ''}
+            ${!done && dl.status === 'downloading' ? `<button class="phi-dl-del-link" data-pause-anime-dl="${esc(dl.id)}" type="button">${PHI_PAUSE_SVG}<span>Pause</span></button>` : ''}
+            ${!done && dl.status === 'paused' && dl.canRestart ? `<button class="phi-dl-del-link" data-resume-anime-dl="${esc(dl.id)}" type="button" style="color:#38d5ee">${PHI_PLAY_SVG}<span>Resume</span></button>` : ''}
             ${dl.status === 'failed' ? `<button class="phi-dl-del-link" data-fix-anime-dl="${esc(dl.id)}" type="button" style="color:#38d5ee">${PHI_RESET_SVG}<span>${dl.canRestart ? 'Restart / Server' : 'Pick Server'}</span></button>` : ''}
             <button class="phi-dl-del-link" data-del-local="${esc(dl.id)}" type="button">${PHI_TRASH_SVG}<span>Delete</span></button>
           </div>
@@ -7959,6 +8284,40 @@
         if (!dl) return;
         const cont = findAnimeContinueForDownload(dl);
         openOfflineDownload(dl, { resumeTime: Number(cont?.playbackTime || 0) });
+      });
+    });
+    container.querySelectorAll('[data-pause-anime-dl]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (btn.disabled) return;
+        btn.disabled = true;
+        try {
+          await api('/api/downloads/pause', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: btn.dataset.pauseAnimeDl }),
+          });
+          toast('Download paused');
+          refreshFn();
+        } catch (err) {
+          btn.disabled = false;
+          toast(`Pause failed: ${err?.message || err}`);
+        }
+      });
+    });
+    container.querySelectorAll('[data-resume-anime-dl]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (btn.disabled) return;
+        btn.disabled = true;
+        try {
+          await api('/api/downloads/resume', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: btn.dataset.resumeAnimeDl }),
+          });
+          toast('Resuming download…');
+          refreshFn();
+        } catch (err) {
+          btn.disabled = false;
+          toast(`Resume failed: ${err?.message || err}`);
+        }
       });
     });
     container.querySelectorAll('[data-fix-anime-dl]').forEach((btn) => {
@@ -7990,15 +8349,22 @@
         btn.disabled = true;
         btn.innerHTML = '<span class="phi-mini-spin" aria-hidden="true"></span><span>Deleting...</span>';
         if (card) card.classList.add('is-deleting');
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
         try {
-          await api(`/api/downloads/delete?id=${encodeURIComponent(btn.dataset.delLocal)}`, { method: 'DELETE' });
+          await api(`/api/downloads/delete?id=${encodeURIComponent(btn.dataset.delLocal)}`, {
+            method: 'DELETE', ...(ctrl ? { signal: ctrl.signal } : {}),
+          });
+          if (timer) clearTimeout(timer);
+          card?.remove();
           toast('Removed local download');
           refreshFn();
         } catch (err) {
+          if (timer) clearTimeout(timer);
           btn.disabled = false;
           btn.innerHTML = origHtml;
           if (card) card.classList.remove('is-deleting');
-          toast(`Delete failed: ${err.message}`);
+          toast(`Delete failed: ${err?.name === 'AbortError' ? 'Timed out — please retry' : (err?.message || err)}`);
         }
       });
     });
@@ -8200,7 +8566,9 @@
                           <span class="ch-info">Chapter ${esc(c.chapter || '?')}${c.status === 'downloading' ? ` · ${c.percent}%` : (c.status !== 'completed' ? ` · ${esc(c.status)}` : '')}</span>
                           <div class="btn-row" style="gap:4px;flex-wrap:nowrap">
                             ${c.status === 'completed' ? `<button class="m3-ch-icon-btn is-done" type="button" data-read-off-ch="${esc(s.seriesKey)}" data-ch-id="${esc(c.chapterId)}" title="Read offline">${PHI_CHK_SVG}</button>` : ''}
-                            ${c.status === 'failed' || c.status === 'paused' ? `<button class="btn btn-sm" style="padding:3px 8px;min-height:32px" type="button" data-resume-job="${esc(c.id)}" title="Restart">↻</button>` : ''}
+                            ${(c.status === 'downloading' || c.status === 'queued' || c.status === 'waiting_wifi') ? `<button class="m3-ch-icon-btn" type="button" data-pause-job="${esc(c.id)}" title="Pause" aria-label="Pause chapter">${PHI_PAUSE_SVG}</button>` : ''}
+                            ${c.status === 'paused' ? `<button class="m3-ch-icon-btn" type="button" data-resume-job="${esc(c.id)}" title="Resume" aria-label="Resume chapter">${PHI_PLAY_SVG}</button>` : ''}
+                            ${c.status === 'failed' ? `<button class="m3-ch-icon-btn" type="button" data-resume-job="${esc(c.id)}" title="Retry" aria-label="Retry chapter">${PHI_RESET_SVG}</button>` : ''}
                             ${c.status === 'failed' ? `<button class="btn btn-sm" style="padding:3px 8px;min-height:32px" type="button" data-switch-comic-src="${esc(c.id)}" data-sk="${esc(s.seriesKey)}" data-title="${esc(s.title)}" data-ch="${esc(c.chapter || '')}" data-src="${esc(c.source || '')}" data-mt="${esc(s.mediaType || 'manhwa')}" title="Switch source">Src</button>` : ''}
                             <button class="m3-ch-icon-btn" type="button" data-del-comic-ch="${esc(c.id)}" title="Delete chapter" aria-label="Delete chapter">${PHI_TRASH_SVG}</button>
                           </div>
@@ -8325,13 +8693,38 @@
         renderDownloadedView();
       });
     });
+    root.querySelectorAll('[data-pause-job]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (btn.disabled) return;
+        btn.disabled = true;
+        try {
+          await api('/api/manga-downloads/control', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'pause', id: btn.dataset.pauseJob }),
+          });
+          toast('Chapter paused');
+          renderDownloadedView();
+        } catch (err) {
+          btn.disabled = false;
+          toast(`Pause failed: ${err?.message || err}`);
+        }
+      });
+    });
     root.querySelectorAll('[data-resume-job]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        await api('/api/manga-downloads/control', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'resume', id: btn.dataset.resumeJob }),
-        });
-        renderDownloadedView();
+        if (btn.disabled) return;
+        btn.disabled = true;
+        try {
+          await api('/api/manga-downloads/control', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'resume', id: btn.dataset.resumeJob }),
+          });
+          toast('Chapter resumed');
+          renderDownloadedView();
+        } catch (err) {
+          btn.disabled = false;
+          toast(`Resume failed: ${err?.message || err}`);
+        }
       });
     });
     root.querySelectorAll('[data-switch-comic-src]').forEach((btn) => {
@@ -8346,6 +8739,10 @@
           source: btn.dataset.src || '',
           label: `Ch. ${btn.dataset.ch || '?'}`,
           error: 'Download failed on this source.',
+          aliases: (() => {
+            const ser = (state.comicDownloads?.series || []).find((x) => x.seriesKey === btn.dataset.sk);
+            return Array.isArray(ser?.aliases) ? ser.aliases : [];
+          })(),
           canRestart: true,
         });
       });
@@ -8358,15 +8755,22 @@
         btn.disabled = true;
         btn.innerHTML = '<span class="phi-mini-spin" aria-hidden="true"></span>';
         if (row) row.classList.add('is-deleting');
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
         try {
-          await api(`/api/manga-downloads/delete?chapterId=${encodeURIComponent(btn.dataset.delComicCh)}`, { method: 'DELETE' });
+          await api(`/api/manga-downloads/delete?chapterId=${encodeURIComponent(btn.dataset.delComicCh)}`, {
+            method: 'DELETE', ...(ctrl ? { signal: ctrl.signal } : {}),
+          });
+          if (timer) clearTimeout(timer);
+          row?.remove();
           toast('Deleted offline chapter');
           renderDownloadedView();
         } catch (err) {
+          if (timer) clearTimeout(timer);
           btn.disabled = false;
           btn.innerHTML = origHtml;
           if (row) row.classList.remove('is-deleting');
-          toast(`Delete failed: ${err.message}`);
+          toast(`Delete failed: ${err?.name === 'AbortError' ? 'Timed out — please retry' : (err?.message || err)}`);
         }
       });
     });
@@ -8408,14 +8812,27 @@
     root.querySelectorAll('[data-del-novel]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         if (btn.disabled) return;
+        const origHtml = btn.innerHTML;
+        const card = btn.closest('.phi-dl-card');
         btn.disabled = true;
+        btn.innerHTML = '<span class="phi-mini-spin" aria-hidden="true"></span><span>Deleting...</span>';
+        if (card) card.classList.add('is-deleting');
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
         try {
-          await api(`/api/novel/downloads/delete?id=${encodeURIComponent(btn.dataset.delNovel)}`, { method: 'DELETE' });
+          await api(`/api/novel/downloads/delete?id=${encodeURIComponent(btn.dataset.delNovel)}`, {
+            method: 'DELETE', ...(ctrl ? { signal: ctrl.signal } : {}),
+          });
+          if (timer) clearTimeout(timer);
+          card?.remove();
           toast('Deleted offline light novel');
           renderDownloadedView();
         } catch (err) {
+          if (timer) clearTimeout(timer);
           btn.disabled = false;
-          toast(`Delete failed: ${err.message}`);
+          btn.innerHTML = origHtml;
+          if (card) card.classList.remove('is-deleting');
+          toast(`Delete failed: ${err?.name === 'AbortError' ? 'Timed out — please retry' : (err?.message || err)}`);
         }
       });
     });
@@ -8427,15 +8844,22 @@
         btn.disabled = true;
         btn.innerHTML = '<span class="phi-mini-spin" aria-hidden="true"></span><span>Deleting...</span>';
         if (card) card.classList.add('is-deleting');
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
         try {
-          await api(`/api/manga-downloads/delete?seriesKey=${encodeURIComponent(btn.dataset.delComicSeries)}`, { method: 'DELETE' });
+          await api(`/api/manga-downloads/delete?seriesKey=${encodeURIComponent(btn.dataset.delComicSeries)}`, {
+            method: 'DELETE', ...(ctrl ? { signal: ctrl.signal } : {}),
+          });
+          if (timer) clearTimeout(timer);
+          card?.remove();
           toast('Deleted downloaded series');
           renderDownloadedView();
         } catch (err) {
+          if (timer) clearTimeout(timer);
           btn.disabled = false;
           btn.innerHTML = origHtml;
           if (card) card.classList.remove('is-deleting');
-          toast(`Delete failed: ${err.message}`);
+          toast(`Delete failed: ${err?.name === 'AbortError' ? 'Timed out — please retry' : (err?.message || err)}`);
         }
       });
     });
@@ -10145,22 +10569,6 @@
 
   async function openSettingsModal() {
     settingsDialog.classList.remove('fg-wide', 'settings-wide');
-    settingsDialog.classList.add('settings-wide');
-    const hdr = settingsDialog.querySelector('.modal-header');
-    if (hdr) {
-      const eb = hdr.querySelector('.eyebrow');
-      const h2 = hdr.querySelector('h2');
-      if (eb) eb.textContent = 'Appearance & Playback';
-      if (h2) h2.textContent = 'Phi Settings';
-    }
-    await refreshSystemAndLibrary();
-    const s = state.system || {};
-    const c = s.config || {};
-    const nc = s.netCompat || {};
-    const linked = getConnectedTrackerNames();
-    const fgLabel = nc.gatewayActive ? 'Gateway Active' : (nc.diagnosticsEnabled ? 'Diagnostics On' : 'Off');
-    const fgCls = nc.gatewayActive ? 'warn' : (nc.diagnosticsEnabled ? 'ok' : '');
-    const effMode = getEffectiveThemeMode();
     const themeCardsHtml = PHI_THEMES.map((t) => {
       const p = effMode === 'light' ? t.light : t.dark;
       const isActive = t.id === state.themeName;
@@ -11216,6 +11624,8 @@
 
   const DL_COMIC_PROVIDERS = [
     { id: 'weebcentral', label: 'WeebCentral' },
+    { id: 'flamecomics', label: 'FlameComics' },
+    { id: 'mangakatana', label: 'MangaKatana' },
     { id: 'mgeko', label: 'Mgeko' },
     { id: 'mangapill', label: 'MangaPill' },
     { id: 'mangadex', label: 'MangaDex' },
@@ -11343,7 +11753,11 @@
         try {
           const res = await api('/api/manga-downloads/switch-source', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: ev.id, source: targetSrc }),
+            body: JSON.stringify({
+              id: ev.id,
+              source: targetSrc,
+              aliases: Array.isArray(ev.aliases) ? ev.aliases : [],
+            }),
           });
           if (res.summary) state.comicDownloads = res.summary;
           toast(`Switched ${label} to ${targetSrc} and restarted download`);

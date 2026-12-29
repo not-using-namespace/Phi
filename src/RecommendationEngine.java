@@ -28,6 +28,7 @@ public final class RecommendationEngine {
     private volatile boolean excludeRead = true;
     private final Set<String> dismissedAnime = ConcurrentHashMap.newKeySet();
     private final Set<String> dismissedComics = ConcurrentHashMap.newKeySet();
+    private final java.util.concurrent.atomic.AtomicInteger refreshCounter = new java.util.concurrent.atomic.AtomicInteger(0);
 
     public RecommendationEngine(Path projectRoot, AniListClient aniList, AtsuClient atsu, LibraryStore store) throws IOException {
         Path dataDir = projectRoot.resolve("data");
@@ -165,16 +166,25 @@ public final class RecommendationEngine {
         collectExclusions(lib, isAnime, excludedIds, excludedTitles);
 
         String sig = buildSignature(kind, seeds, dismissed, excludeRead, limit);
+        int refreshSeed = forceRefresh ? refreshCounter.incrementAndGet() : 0;
         if (!forceRefresh) {
             Map<String, Object> cached = memCache.get(sig);
             if (cached != null && System.currentTimeMillis() < Json.numLong(cached.get("expiresAt"), 0L)) {
                 return rehydrateProxyTokens(cached);
             }
+        } else {
+            memCache.remove(sig);
         }
 
         // Cold start when user has no history yet
         if (seeds.isEmpty()) {
             Map<String, Object> cold = buildColdStart(kind, isAnime, limit, dismissed, excludedIds, excludedTitles);
+            if (refreshSeed > 0) {
+                List<Object> coldList = new ArrayList<>(Json.asList(cold.get("items")));
+                if (coldList.size() > 1) Collections.shuffle(coldList, new Random(System.nanoTime() ^ refreshSeed));
+                cold.put("items", coldList);
+            }
+            cold.put("generatedAt", System.currentTimeMillis());
             cold.put("expiresAt", System.currentTimeMillis() + CACHE_TTL_MS);
             memCache.put(sig, cold);
             saveDiskCache();
@@ -313,8 +323,16 @@ public final class RecommendationEngine {
             List<Cand> ranked = new ArrayList<>(candidates.values());
             ranked.sort((a, b) -> Double.compare(b.score, a.score));
 
-            // Diversity interleaving: no more than 2 consecutive items from same primarySeed
-            List<Cand> picked = interleaveBySeed(ranked, limit);
+            // On manual Refresh, rotate/shuffle within the top high-quality pool so fresh titles surface
+            List<Cand> picked;
+            if (refreshSeed > 0 && ranked.size() > limit) {
+                int poolSize = Math.min(ranked.size(), Math.max(limit * 3, 40));
+                List<Cand> topPool = new ArrayList<>(ranked.subList(0, poolSize));
+                Collections.shuffle(topPool, new Random(System.nanoTime() ^ (refreshSeed * 2654435761L)));
+                picked = interleaveBySeed(topPool, limit);
+            } else {
+                picked = interleaveBySeed(ranked, limit);
+            }
 
             // Playable Atsu enrichment for non-at: comic recommendations (bounded 3.8s deadline)
             if (!isAnime) {

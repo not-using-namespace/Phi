@@ -4,8 +4,15 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -27,6 +34,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.SeekBar;
@@ -122,7 +130,8 @@ public final class NativePlayerActivity extends Activity {
     private TextView epView;
     private TextView decoderBadge;
     private TextView decoderToastPill;
-    private TextView playPauseBtn;
+    private ImageView playPauseBtn;
+    private boolean showingPauseIcon = true;
     private TextView timeCurView;
     private TextView timeDurView;
     private SeekBar seekBar;
@@ -460,7 +469,14 @@ public final class NativePlayerActivity extends Activity {
         });
         center.addView(rwBtn);
 
-        playPauseBtn = makeRoundIconBtn("❚❚", dp(66), 0xFFD61F2C, Color.WHITE, 22f);
+        playPauseBtn = new ImageView(this);
+        GradientDrawable ppBg = new GradientDrawable();
+        ppBg.setShape(GradientDrawable.OVAL);
+        ppBg.setColor(0xFFD61F2C);
+        playPauseBtn.setBackground(ppBg);
+        playPauseBtn.setScaleType(ImageView.ScaleType.CENTER);
+        playPauseBtn.setContentDescription("Play or Pause");
+        playPauseBtn.setImageDrawable(makePlayPauseDrawable(true, Color.WHITE, dp(26)));
         LinearLayout.LayoutParams ppLp = new LinearLayout.LayoutParams(dp(66), dp(66));
         ppLp.leftMargin = dp(28);
         ppLp.rightMargin = dp(28);
@@ -1106,7 +1122,11 @@ public final class NativePlayerActivity extends Activity {
 
     private void updatePlayPauseIcon() {
         if (playPauseBtn == null || player == null) return;
-        playPauseBtn.setText((player.isPlaying() || player.getPlayWhenReady()) ? "❚❚" : "▶");
+        boolean shouldShowPause = player.isPlaying() || player.getPlayWhenReady();
+        if (shouldShowPause != showingPauseIcon) {
+            showingPauseIcon = shouldShowPause;
+            playPauseBtn.setImageDrawable(makePlayPauseDrawable(shouldShowPause, Color.WHITE, dp(26)));
+        }
     }
 
     private void seekBy(long deltaMs) {
@@ -1211,6 +1231,70 @@ public final class NativePlayerActivity extends Activity {
             player = null;
         }
         trackSelector = null;
+    }
+
+    private Drawable makePlayPauseDrawable(final boolean isPause, final int color, final int sizePx) {
+        final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(color);
+        paint.setStyle(Paint.Style.FILL);
+        return new Drawable() {
+            @Override
+            public void draw(Canvas canvas) {
+                android.graphics.Rect b = getBounds();
+                float w = b.width();
+                float h = b.height();
+                float cx = b.centerX();
+                float cy = b.centerY();
+                if (isPause) {
+                    float barW = w * 0.20f;
+                    float barH = h * 0.72f;
+                    float gap = w * 0.14f;
+                    float r = barW * 0.28f;
+                    float top = cy - barH * 0.5f;
+                    float bot = cy + barH * 0.5f;
+                    RectF left = new RectF(cx - gap * 0.5f - barW, top, cx - gap * 0.5f, bot);
+                    RectF right = new RectF(cx + gap * 0.5f, top, cx + gap * 0.5f + barW, bot);
+                    canvas.drawRoundRect(left, r, r, paint);
+                    canvas.drawRoundRect(right, r, r, paint);
+                } else {
+                    float triH = h * 0.72f;
+                    float triW = w * 0.62f;
+                    float leftX = cx - triW * 0.40f;
+                    float rightX = leftX + triW;
+                    Path p = new Path();
+                    p.moveTo(leftX, cy - triH * 0.5f);
+                    p.lineTo(rightX, cy);
+                    p.lineTo(leftX, cy + triH * 0.5f);
+                    p.close();
+                    canvas.drawPath(p, paint);
+                }
+            }
+
+            @Override
+            public void setAlpha(int alpha) {
+                paint.setAlpha(alpha);
+            }
+
+            @Override
+            public void setColorFilter(ColorFilter colorFilter) {
+                paint.setColorFilter(colorFilter);
+            }
+
+            @Override
+            public int getOpacity() {
+                return PixelFormat.TRANSLUCENT;
+            }
+
+            @Override
+            public int getIntrinsicWidth() {
+                return sizePx;
+            }
+
+            @Override
+            public int getIntrinsicHeight() {
+                return sizePx;
+            }
+        };
     }
 
     private TextView makeRoundIconBtn(String text, int sizePx, int bgColor, int fgColor, float textSp) {

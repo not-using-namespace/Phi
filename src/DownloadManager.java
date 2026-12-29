@@ -25,11 +25,19 @@ public final class DownloadManager {
     private final Path indexFile;
     private final Map<String, Map<String, Object>> jobs = new ConcurrentHashMap<>();
     private final Map<String, RestartSpec> restartSpecs = new ConcurrentHashMap<>();
+    private final Set<String> pausedIds = ConcurrentHashMap.newKeySet();
+    private final Set<String> deletedIds = ConcurrentHashMap.newKeySet();
+    private final Map<String, Set<Future<?>>> activeFutures = new ConcurrentHashMap<>();
     private volatile Runnable onProgressListener;
     private volatile Consumer<Map<String, Object>> onTerminalListener;
     private final AtomicLong lastProgressEmitAt = new AtomicLong(0L);
     private final ExecutorService executor = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "phi-dl");
+        t.setDaemon(true);
+        return t;
+    });
+    private final ExecutorService cleanupExec = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "phi-dl-cleanup");
         t.setDaemon(true);
         return t;
     });
@@ -41,16 +49,64 @@ public final class DownloadManager {
         this.onTerminalListener = onTerminal;
     }
 
+    private void cancelJobFutures(String id) {
+        Set<Future<?>> set = activeFutures.remove(id);
+        if (set == null) return;
+        for (Future<?> f : set) {
+            try { f.cancel(true); } catch (Throwable ignored) {}
+        }
+    }
+
     private void emitProgress(boolean force) {
         Runnable r = this.onProgressListener;
         if (r == null) return;
         long now = System.currentTimeMillis();
         long prev = lastProgressEmitAt.get();
-        if (!force && (now - prev) < 600L) return;
+        if (!force && (now - prev) < 900L) return;
         if (force || lastProgressEmitAt.compareAndSet(prev, now)) {
             if (force) lastProgressEmitAt.set(now);
             try { r.run(); } catch (Throwable ignored) {}
         }
+    }
+
+    private void maybeEmitSeriesCompleted(Map<String, Object> finishedJob) {
+        String title = Json.str(finishedJob, "title");
+        String miruroId = Json.str(finishedJob, "miruroId");
+        int stillActive = 0;
+        int doneCount = 0;
+        int failedCount = 0;
+        for (Map<String, Object> j : jobs.values()) {
+            boolean same = (!miruroId.isEmpty() && miruroId.equals(Json.str(j, "miruroId")))
+                || (!title.isEmpty() && title.equalsIgnoreCase(Json.str(j, "title")));
+            if (!same) continue;
+            String st = Json.str(j, "status");
+            if ("downloading".equals(st)) stillActive++;
+            else if ("completed".equals(st)) doneCount++;
+            else if ("failed".equals(st)) failedCount++;
+        }
+        // Only notify once every active episode of this anime has finished
+        if (stillActive > 0) return;
+
+        Consumer<Map<String, Object>> c = this.onTerminalListener;
+        if (c == null) return;
+        String label = doneCount <= 1
+            ? ("EP " + Json.str(finishedJob, "episode"))
+            : (doneCount + " episodes saved" + (failedCount > 0 ? (" (" + failedCount + " failed)") : ""));
+        Map<String, Object> ev = new LinkedHashMap<>();
+        ev.put("status", "completed");
+        ev.put("mediaType", "anime");
+        ev.put("id", "anime|" + (miruroId.isEmpty() ? title : miruroId));
+        ev.put("title", title);
+        ev.put("episode", Json.str(finishedJob, "episode"));
+        ev.put("mode", Json.str(finishedJob, "mode"));
+        ev.put("quality", Json.str(finishedJob, "quality"));
+        ev.put("miruroId", miruroId);
+        ev.put("anilistId", Json.str(finishedJob, "anilistId"));
+        ev.put("source", "anime");
+        ev.put("label", label);
+        ev.put("error", "");
+        ev.put("canRestart", false);
+        try { c.accept(ev); } catch (Throwable ignored) {}
     }
 
     private void emitTerminal(Map<String, Object> job, String status, String error) {
@@ -186,13 +242,32 @@ public final class DownloadManager {
         job.put("error", "");
 
         jobs.put(id, job);
+        pausedIds.remove(id);
+        deletedIds.remove(id);
         restartSpecs.put(id, new RestartSpec(directUrl, audioUrl, format, referer, origin, subUrl, Json.str(req, "mode")));
         persistIndex();
         emitProgress(true);
 
-        executor.submit(() -> runDownloadJob(id, job, directUrl, audioUrl, format, referer, origin, subUrl, Json.str(req, "mode")));
+        Future<?> mainFut = executor.submit(() -> runDownloadJob(id, job, directUrl, audioUrl, format, referer, origin, subUrl, Json.str(req, "mode")));
+        activeFutures.computeIfAbsent(id, k -> ConcurrentHashMap.newKeySet()).add(mainFut);
         Map<String, Object> out = new LinkedHashMap<>(job);
         out.put("canRestart", true);
+        return out;
+    }
+
+    public Map<String, Object> pauseDownload(String rawId) {
+        String id = sanitizeId(rawId == null ? "" : rawId);
+        Map<String, Object> job = jobs.get(id);
+        if (job == null) throw new IllegalArgumentException("Download job not found");
+        if (!"downloading".equals(Json.str(job, "status"))) return new LinkedHashMap<>(job);
+        pausedIds.add(id);
+        job.put("status", "paused");
+        job.put("error", "");
+        cancelJobFutures(id);
+        persistIndex();
+        emitProgress(true);
+        Map<String, Object> out = new LinkedHashMap<>(job);
+        out.put("canRestart", restartSpecs.containsKey(id));
         return out;
     }
 
@@ -209,14 +284,14 @@ public final class DownloadManager {
         if (spec == null || spec.directUrl().isEmpty()) {
             throw new IllegalArgumentException("Source link expired — open the episode to pick a server and restart");
         }
+        pausedIds.remove(id);
+        deletedIds.remove(id);
         job.put("status", "downloading");
-        job.put("percent", 0);
-        job.put("doneSegments", 0);
-        job.put("bytes", 0L);
         job.put("error", "");
         persistIndex();
         emitProgress(true);
-        executor.submit(() -> runDownloadJob(id, job, spec.directUrl(), spec.audioUrl(), spec.format(), spec.referer(), spec.origin(), spec.subUrl(), spec.mode()));
+        Future<?> mainFut = executor.submit(() -> runDownloadJob(id, job, spec.directUrl(), spec.audioUrl(), spec.format(), spec.referer(), spec.origin(), spec.subUrl(), spec.mode()));
+        activeFutures.computeIfAbsent(id, k -> ConcurrentHashMap.newKeySet()).add(mainFut);
         Map<String, Object> out = new LinkedHashMap<>(job);
         out.put("canRestart", true);
         return out;
@@ -253,7 +328,7 @@ public final class DownloadManager {
                 job.put("status", "completed");
                 persistIndex();
                 emitProgress(true);
-                emitTerminal(job, "completed", "");
+                maybeEmitSeriesCompleted(job);
                 return;
             }
 
@@ -293,12 +368,34 @@ public final class DownloadManager {
             int nextIdx = 0;
             int inFlight = 0;
             Throwable firstErr = null;
+            Set<Future<?>> jobFuts = activeFutures.computeIfAbsent(id, k -> ConcurrentHashMap.newKeySet());
             while ((nextIdx < tasks.size() && firstErr == null) || inFlight > 0) {
                 while (inFlight < HLS_CONCURRENCY_PER_EP && nextIdx < tasks.size() && firstErr == null) {
+                    if (pausedIds.contains(id) || deletedIds.contains(id) || Thread.currentThread().isInterrupted()) {
+                        nextIdx = tasks.size();
+                        break;
+                    }
                     final DownloadTask t = tasks.get(nextIdx++);
                     inFlight++;
-                    ecs.submit(() -> {
+                    Future<Void> sf = ecs.submit(() -> {
+                        if (pausedIds.contains(id) || deletedIds.contains(id) || Thread.currentThread().isInterrupted()) {
+                            return null;
+                        }
+                        // Reuse already-downloaded complete segments when resuming after Pause
+                        if (Files.isRegularFile(t.dest())) {
+                            long exSz = Files.size(t.dest());
+                            if (exSz >= 64L) {
+                                long b = totalBytes.addAndGet(exSz);
+                                int d = done.incrementAndGet();
+                                job.put("doneSegments", d);
+                                job.put("bytes", b);
+                                job.put("percent", Math.min(99, (d * 100) / tasks.size()));
+                                emitProgress(false);
+                                return null;
+                            }
+                        }
                         byte[] data = fetchBytesWithRetry(t.url(), referer, origin, 3);
+                        if (pausedIds.contains(id) || deletedIds.contains(id)) return null;
                         writeAtomically(t.dest(), data);
                         long b = totalBytes.addAndGet(data.length);
                         int d = done.incrementAndGet();
@@ -308,16 +405,30 @@ public final class DownloadManager {
                         emitProgress(false);
                         return null;
                     });
+                    jobFuts.add(sf);
                 }
                 if (inFlight > 0) {
                     Future<Void> f = ecs.take();
                     inFlight--;
+                    jobFuts.remove(f);
                     try {
-                        f.get();
+                        if (!f.isCancelled()) f.get();
+                    } catch (CancellationException ignored) {
                     } catch (ExecutionException ex) {
-                        if (firstErr == null) firstErr = ex.getCause() != null ? ex.getCause() : ex;
+                        if (firstErr == null && !pausedIds.contains(id) && !deletedIds.contains(id)) {
+                            firstErr = ex.getCause() != null ? ex.getCause() : ex;
+                        }
                     }
                 }
+            }
+            if (deletedIds.contains(id)) {
+                return;
+            }
+            if (pausedIds.contains(id)) {
+                job.put("status", "paused");
+                persistIndex();
+                emitProgress(true);
+                return;
             }
             if (firstErr != null) {
                 if (firstErr instanceof Exception ex) throw ex;
@@ -342,10 +453,21 @@ public final class DownloadManager {
             job.put("localUrl", "/api/downloads/file/" + id + "/playlist.m3u8");
             job.put("percent", 100);
             job.put("status", "completed");
+            activeFutures.remove(id);
             persistIndex();
             emitProgress(true);
-            emitTerminal(job, "completed", "");
+            maybeEmitSeriesCompleted(job);
         } catch (Exception e) {
+            activeFutures.remove(id);
+            if (deletedIds.contains(id) || !jobs.containsKey(id)) {
+                return;
+            }
+            if (pausedIds.contains(id) || e instanceof InterruptedException) {
+                job.put("status", "paused");
+                persistIndex();
+                emitProgress(true);
+                return;
+            }
             String msg = e.getMessage() != null ? e.getMessage() : e.toString();
             job.put("status", "failed");
             job.put("error", msg);
@@ -418,17 +540,23 @@ public final class DownloadManager {
 
     public boolean deleteDownload(String id) throws IOException {
         String clean = sanitizeId(id);
+        deletedIds.add(clean);
+        pausedIds.add(clean);
+        cancelJobFutures(clean);
         restartSpecs.remove(clean);
         Map<String, Object> removed = jobs.remove(clean);
+        persistIndex();
+        emitProgress(true);
         Path dir = downloadsRoot.resolve(clean);
         if (Files.isDirectory(dir)) {
-            try (var walk = Files.walk(dir)) {
-                walk.sorted(Comparator.reverseOrder()).forEach(p -> {
-                    try { Files.deleteIfExists(p); } catch (IOException ignored) {}
-                });
-            }
+            cleanupExec.submit(() -> {
+                try (var walk = Files.walk(dir)) {
+                    walk.sorted(Comparator.reverseOrder()).forEach(p -> {
+                        try { Files.deleteIfExists(p); } catch (IOException ignored) {}
+                    });
+                } catch (IOException ignored) {}
+            });
         }
-        persistIndex();
         return removed != null;
     }
 

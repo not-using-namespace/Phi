@@ -5,12 +5,24 @@
 
   <p>
     <a href="https://github.com/not-using-namespace/Phi/releases/latest">
-      <img src="https://img.shields.io/badge/Release-v2.1.4-d61f2c?style=for-the-badge&logo=android&logoColor=white" alt="Download Phi v2.1.4 APK" />
+      <img src="https://img.shields.io/badge/Release-v2.1.5-d61f2c?style=for-the-badge&logo=android&logoColor=white" alt="Download Phi v2.1.5 APK" />
     </a>
     <img src="https://img.shields.io/badge/Java-17%2B-orange?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 17+" />
     <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3ddc84?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0+" />
   </p>
 </div>
+
+---
+
+## What's New in v2.1.5 — New Year Update
+
+- **Uninterrupted Background Downloads &amp; Per-Item Pause/Resume** — Added `ACCESS_WIFI_STATE` and a `WifiManager.WifiLock` inside `DownloadService`, skipped `webView.onPause()` while downloads are active, added `onTaskRemoved()` persistence so swiping Phi from Recents doesn't kill active transfers, and added a 3-second stop grace period. Every anime episode and manga/manhwa chapter now supports individual **Pause** and **Resume** (skipping already-downloaded HLS segments on resume).
+- **Series-Only Completion Notifications** — Replaced noisy per-chapter completion alerts with a single push notification once the entire manhwa, manga, or anime series batch finishes saving.
+- **Faster Manhwa &amp; Manga Downloads** — Boosted download concurrency (`6` chapters × `16` pages, `36` global workers), trimmed image read timeout to `10s`, throttled progress notification updates to `900ms`, and raised `HttpSupport.readAll()` initial buffer to `128 KB`.
+- **New Comic Sources &amp; Multi-Index Alias Resolution** — Added **FlameComics** (`fc:`) and **MangaKatana** (`mk:`) providers. Introduced `ComicAliasResolver` (MangaUpdates API v1 + AniList GraphQL + MangaDex `altTitles`) to persist and query alternative titles across source switching, downloads, and detail-page mirror lookup (`GET /api/manga/sources`).
+- **Stricter Title Matching &amp; Canonical Chapter Numbers** — Eliminated false-positive matches (stopword-aware token scoring across `ComicAliasResolver`, `FlameComicsClient`, `AniCliWebServer`, and the download modal) and normalized chapter numbers across `WeebCentral`, `MangaPill`, `MangaKatana`, `Mgeko`, and `FlameComics`.
+- **Clearer Source Pickers &amp; Download Modal Fixes** — Added an interactive **Sources** selector card on manhwa/manga detail pages, filtered the reader floating provider dropdown (`#hudProviderSelect`) to the active source plus verified available mirrors with chapter counts, and fixed the Save Manhwa modal showing `0 chapters after Ch.1` / mismatched providers.
+- **Instant Cancel/Delete, Refresh Recommendations &amp; UI Polish** — Cancelled active futures immediately and offloaded recursive deletions to a background thread with loading spinners and error toasts; wired the Home Continue `×` remove button; disabled `android:allowBackup` so fresh installs start clean without restored continue history; made **Refresh Recommendations** rotate through the top pool with loading skeletons and toasts; and replaced remaining play/pause emojis and text glyphs with crisp vector/drawn icons across both the web UI and `NativePlayerActivity`.
 
 ---
 

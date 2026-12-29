@@ -417,6 +417,40 @@ public final class AniListClient {
     }
 
     @SuppressWarnings("unchecked")
+    public List<String> findComicAliases(String title) {
+        if (title == null || title.trim().isEmpty()) return List.of();
+        String key = "comicAlias|" + title.toLowerCase(Locale.ROOT).trim();
+        Object cached = getCached(key);
+        if (cached instanceof List<?> l) return (List<String>) l;
+        List<String> out = new ArrayList<>();
+        try {
+            String gql = """
+                query ($search: String) {
+                  Media(search: $search, type: MANGA) {
+                    title { english romaji native }
+                    synonyms
+                  }
+                }
+                """;
+            Map<String, Object> res = query(gql, Map.of("search", title.trim()));
+            Map<String, Object> media = Json.asMap(Json.path(res, "data", "Media"));
+            if (!media.isEmpty()) {
+                Map<String, Object> t = Json.asMap(media.get("title"));
+                for (String k : new String[]{ "english", "romaji", "native" }) {
+                    String v = Json.str(t, k).trim();
+                    if (!v.isEmpty()) out.add(v);
+                }
+                for (Object s : Json.asList(media.get("synonyms"))) {
+                    String v = Json.str(s).trim();
+                    if (!v.isEmpty()) out.add(v);
+                }
+            }
+        } catch (Exception ignored) {}
+        cache.put(key, new CacheEntry(System.currentTimeMillis() + (60L * 60L * 1000L), out));
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
     public List<Map<String, Object>> suggestAnime(String search, int limit) throws IOException, InterruptedException {
         String clean = search == null ? "" : search.trim();
         if (clean.isEmpty()) return List.of();

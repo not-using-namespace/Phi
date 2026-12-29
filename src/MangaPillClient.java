@@ -120,13 +120,13 @@ public final class MangaPillClient {
         while (m.find()) {
             String chId = m.group(2);
             String label = decodeHtml(m.group(3)).trim();
-            String num = label.replaceAll("(?i)^chapter\\s*", "").trim();
+            String num = extractCanonicalChapterNum(label);
 
             Map<String, Object> ch = new LinkedHashMap<>();
             ch.put("id", "mp:" + chId);
             ch.put("chapter", num.isEmpty() ? label : num);
             ch.put("volume", "");
-            ch.put("title", "");
+            ch.put("title", num.equals(label) ? "" : label);
             ch.put("language", "en");
             ch.put("pages", 1);
             ch.put("externalUrl", "");
@@ -192,6 +192,24 @@ public final class MangaPillClient {
         if (directUrl == null || directUrl.isBlank()) return "";
         String tok = HttpSupport.registerProxyTarget(directUrl, BASE + "/", BASE, false, false);
         return "/api/proxy/asset?t=" + tok;
+    }
+
+    private static String extractCanonicalChapterNum(String label) {
+        if (label == null) return "";
+        Matcher m1 = Pattern.compile("(?i)(?:chapter|ch\\.?|episode|ep\\.?)\\s*([0-9]+(?:\\.[0-9]+)?)").matcher(label);
+        String raw = m1.find() ? m1.group(1) : "";
+        if (raw.isEmpty()) {
+            Matcher m2 = Pattern.compile("^\\s*([0-9]+(?:\\.[0-9]+)?)").matcher(label);
+            if (m2.find()) raw = m2.group(1);
+        }
+        if (raw.isEmpty()) return "";
+        try {
+            double d = Double.parseDouble(raw);
+            if (Math.abs(d - Math.rint(d)) < 1e-6) return String.valueOf((long) Math.rint(d));
+            return new java.math.BigDecimal(raw).stripTrailingZeros().toPlainString();
+        } catch (NumberFormatException ignored) {
+            return raw;
+        }
     }
 
     private static String stripPrefix(String id) {

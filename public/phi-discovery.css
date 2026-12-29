@@ -4962,6 +4962,116 @@ html[data-pc-app-root] body.novel-immersive .app-root {
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+/* Manhwa/Manga Description Page — Multi-Source Selector */
+.phi-detail-sources {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.phi-detail-sources-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.phi-detail-sources-head strong {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text, #f4f1ea);
+}
+
+.phi-detail-sources-sub {
+  font-size: 11.5px;
+  color: var(--muted, #a9a3ae);
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phi-src-scan-btn {
+  padding: 4px 10px !important;
+  min-height: 28px !important;
+  font-size: 11.5px !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.phi-detail-sources-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 7px;
+}
+
+.phi-src-chip {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text, #f4f1ea);
+  border-radius: 11px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+}
+
+.phi-src-chip-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.phi-src-chip-meta {
+  font-size: 10.5px;
+  color: var(--muted, #a9a3ae);
+}
+
+.phi-src-chip.is-current {
+  border-color: rgba(214, 31, 44, 0.72);
+  background: rgba(214, 31, 44, 0.16);
+}
+
+.phi-src-chip.is-current .phi-src-chip-meta {
+  color: #ff9ea5;
+  font-weight: 700;
+}
+
+.phi-src-chip.is-available:hover,
+.phi-src-chip.is-available:active {
+  border-color: rgba(56, 213, 238, 0.65);
+  background: rgba(56, 213, 238, 0.12);
+}
+
+.phi-src-chip.is-available .phi-src-chip-name {
+  color: #7ee8fa;
+}
+
+.phi-src-chip.is-missing {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.phi-detail-aliases {
+  margin-top: 9px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted, #a9a3ae);
+  word-break: break-word;
+}
+
 /* Custom colorful vector icons in Mobile Bottom Nav */
 html body .mobile-bottom-nav .mb-nav-btn .mb-nav-svg-icon {
   width: 23px;

@@ -1031,7 +1031,7 @@ public final class HttpSupport {
     }
 
     public static byte[] readAll(InputStream in, int sizeHint) throws IOException {
-        int init = sizeHint > 0 && sizeHint <= 16 * 1024 * 1024 ? sizeHint : 65536;
+        int init = sizeHint > 0 && sizeHint <= 16 * 1024 * 1024 ? sizeHint : 131072;
         ByteArrayOutputStream out = new ByteArrayOutputStream(init);
         byte[] buf = new byte[65536];
         int n;

@@ -252,7 +252,7 @@ public final class WeebCentralClient {
             String chId = m.group(1);
             String label = decodeHtml(m.group(2)).trim();
             String pub = m.group(3) != null ? m.group(3) : "";
-            String num = label.replaceAll("(?i)^(?:chapter|ch\\.?|episode|ep\\.?)\\s*", "").trim();
+            String num = extractCanonicalChapterNum(label);
 
             Map<String, Object> ch = new LinkedHashMap<>();
             ch.put("id", "wc:" + chId);
@@ -321,6 +321,24 @@ public final class WeebCentralClient {
         if (directUrl == null || directUrl.isBlank()) return "";
         String tok = HttpSupport.registerProxyTarget(directUrl, BASE + "/", BASE, false, false);
         return "/api/proxy/asset?t=" + tok;
+    }
+
+    private static String extractCanonicalChapterNum(String label) {
+        if (label == null) return "";
+        Matcher m1 = Pattern.compile("(?i)(?:chapter|ch\\.?|episode|ep\\.?)\\s*([0-9]+(?:\\.[0-9]+)?)").matcher(label);
+        String raw = m1.find() ? m1.group(1) : "";
+        if (raw.isEmpty()) {
+            Matcher m2 = Pattern.compile("^\\s*([0-9]+(?:\\.[0-9]+)?)").matcher(label);
+            if (m2.find()) raw = m2.group(1);
+        }
+        if (raw.isEmpty()) return "";
+        try {
+            double d = Double.parseDouble(raw);
+            if (Math.abs(d - Math.rint(d)) < 1e-6) return String.valueOf((long) Math.rint(d));
+            return new java.math.BigDecimal(raw).stripTrailingZeros().toPlainString();
+        } catch (NumberFormatException ignored) {
+            return raw;
+        }
     }
 
     private static String stripPrefix(String id) {

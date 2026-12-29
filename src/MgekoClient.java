@@ -340,11 +340,21 @@ public final class MgekoClient {
     }
 
     private static String extractChapterNumber(String slug, String label) {
+        String raw = "";
         Matcher m1 = CH_NUM.matcher(label == null ? "" : label);
-        if (m1.find()) return m1.group(1).replace('_', '.').replace('-', '.');
-        Matcher m2 = CH_NUM.matcher(slug == null ? "" : slug);
-        if (m2.find()) return m2.group(1).replace('_', '.').replace('-', '.');
-        return "";
+        if (m1.find()) raw = m1.group(1).replace('_', '.').replace('-', '.');
+        if (raw.isEmpty()) {
+            Matcher m2 = CH_NUM.matcher(slug == null ? "" : slug);
+            if (m2.find()) raw = m2.group(1).replace('_', '.').replace('-', '.');
+        }
+        if (raw.isEmpty()) return "";
+        try {
+            double d = Double.parseDouble(raw);
+            if (Math.abs(d - Math.rint(d)) < 1e-6) return String.valueOf((long) Math.rint(d));
+            return new java.math.BigDecimal(raw).stripTrailingZeros().toPlainString();
+        } catch (NumberFormatException ignored) {
+            return raw;
+        }
     }
 
     private static String guessTypeFromSlug(String slug) {

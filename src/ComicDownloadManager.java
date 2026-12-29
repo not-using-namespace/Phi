@@ -31,9 +31,9 @@ public final class ComicDownloadManager {
 
     private static final long MIN_FREE_BYTES = 5L * 1024L * 1024L;
     private static final long LOW_FREE_CHECK_THRESHOLD = 200L * 1024L * 1024L;
-    private static final int MAX_CONCURRENT_CHAPTERS = 4;
-    private static final int PAGES_PER_CHAPTER = 12;
-    private static final int GLOBAL_MAX_PAGES = 28;
+    private static final int MAX_CONCURRENT_CHAPTERS = 6;
+    private static final int PAGES_PER_CHAPTER = 16;
+    private static final int GLOBAL_MAX_PAGES = 36;
     private static final long STORAGE_CACHE_TTL_MS = 3000L;
     private static final Pattern SAFE_SLUG = Pattern.compile("[^a-z0-9_-]+");
 
@@ -46,13 +46,34 @@ public final class ComicDownloadManager {
     private final MangaPillClient mangaPill;
     private final MangaDexClient mangaDex;
     private final MgekoClient mgeko;
+    private volatile FlameComicsClient flameComics;
+    private volatile MangaKatanaClient mangaKatana;
 
     private final ExecutorService chapterPool;
     private final ExecutorService pagePool;
+    private final ExecutorService cleanupExec = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "psi-comic-cleanup");
+        t.setDaemon(true);
+        return t;
+    });
     private final Object persistLock = new Object();
+    private final Map<String, Set<Future<?>>> activeFutures = new ConcurrentHashMap<>();
     private volatile Runnable onProgressListener;
     private volatile Consumer<Map<String, Object>> onTerminalListener;
     private final AtomicLong lastProgressEmitAt = new AtomicLong(0L);
+
+    public void setExtraClients(FlameComicsClient flameComics, MangaKatanaClient mangaKatana) {
+        this.flameComics = flameComics;
+        this.mangaKatana = mangaKatana;
+    }
+
+    private void cancelJobFutures(String jobId) {
+        Set<Future<?>> set = activeFutures.remove(jobId);
+        if (set == null) return;
+        for (Future<?> f : set) {
+            try { f.cancel(true); } catch (Throwable ignored) {}
+        }
+    }
     private final Map<String, Boolean> atomicMoveSupported = new ConcurrentHashMap<>();
     private volatile List<Map<String, Object>> cachedStorageInfo = null;
     private volatile long cachedStorageAt = 0L;
@@ -279,11 +300,59 @@ public final class ComicDownloadManager {
         if (r == null) return;
         long now = System.currentTimeMillis();
         long prev = lastProgressEmitAt.get();
-        if (!force && (now - prev) < 600L) return;
+        if (!force && (now - prev) < 900L) return;
         if (force || lastProgressEmitAt.compareAndSet(prev, now)) {
             if (force) lastProgressEmitAt.set(now);
             try { r.run(); } catch (Throwable ignored) {}
         }
+    }
+
+    private void maybeEmitSeriesCompleted(Map<String, Object> finishedJob) {
+        String sk = Json.str(finishedJob, "seriesKey");
+        if (sk.isEmpty()) {
+            emitTerminal(finishedJob, "completed", "");
+            return;
+        }
+        int stillActive = 0;
+        int doneCount = 0;
+        int failedCount = 0;
+        for (Map<String, Object> cm : chapters.values()) {
+            if (!sk.equals(Json.str(cm, "seriesKey"))) continue;
+            String st = Json.str(cm, "status");
+            if ("downloading".equals(st) || "queued".equals(st) || "waiting_wifi".equals(st)) {
+                stillActive++;
+            } else if ("completed".equals(st)) {
+                doneCount++;
+            } else if ("failed".equals(st)) {
+                failedCount++;
+            }
+        }
+        // Only send a push notification once the entire manhwa/manga batch has finished
+        if (stillActive > 0) return;
+
+        Consumer<Map<String, Object>> c = this.onTerminalListener;
+        if (c == null) return;
+        Map<String, Object> sm = seriesMeta.get(sk);
+        String mediaType = sm != null ? Json.str(sm, "mediaType") : "";
+        if (mediaType.isEmpty() && sk.contains(":")) mediaType = sk.substring(0, sk.indexOf(':'));
+        if (mediaType.isEmpty()) mediaType = "manhwa";
+        String label = doneCount <= 1
+            ? ("Ch. " + Json.str(finishedJob, "chapter"))
+            : (doneCount + " chapters saved" + (failedCount > 0 ? (" (" + failedCount + " failed)") : ""));
+        Map<String, Object> ev = new LinkedHashMap<>();
+        ev.put("status", "completed");
+        ev.put("mediaType", mediaType);
+        ev.put("id", "series|" + sk);
+        ev.put("seriesKey", sk);
+        ev.put("title", Json.str(finishedJob, "seriesTitle"));
+        ev.put("chapter", Json.str(finishedJob, "chapter"));
+        ev.put("chapterId", Json.str(finishedJob, "chapterId"));
+        ev.put("source", Json.str(finishedJob, "source"));
+        ev.put("label", label);
+        ev.put("error", "");
+        ev.put("aliases", getSeriesAliases(sk));
+        ev.put("canRestart", false);
+        try { c.accept(ev); } catch (Throwable ignored) {}
     }
 
     private void emitTerminal(Map<String, Object> job, String status, String error) {
@@ -305,8 +374,37 @@ public final class ComicDownloadManager {
         ev.put("source", Json.str(job, "source"));
         ev.put("label", "Ch. " + Json.str(job, "chapter"));
         ev.put("error", error == null ? "" : error);
+        ev.put("aliases", getSeriesAliases(sk));
         ev.put("canRestart", true);
         try { c.accept(ev); } catch (Throwable ignored) {}
+    }
+
+    public List<String> getSeriesAliases(String jobIdOrSeriesKeyOrChId) {
+        if (jobIdOrSeriesKeyOrChId == null || jobIdOrSeriesKeyOrChId.isEmpty()) return List.of();
+        Map<String, Object> sm = seriesMeta.get(jobIdOrSeriesKeyOrChId);
+        if (sm == null) {
+            String jid = findJobId(jobIdOrSeriesKeyOrChId);
+            if (jid != null) {
+                Map<String, Object> cm = chapters.get(jid);
+                if (cm != null) sm = seriesMeta.get(Json.str(cm, "seriesKey"));
+            }
+        }
+        if (sm == null) {
+            for (Map<String, Object> cm : chapters.values()) {
+                if (jobIdOrSeriesKeyOrChId.equals(Json.str(cm, "chapterId"))
+                        || jobIdOrSeriesKeyOrChId.equals(Json.str(cm, "seriesSlug"))) {
+                    sm = seriesMeta.get(Json.str(cm, "seriesKey"));
+                    if (sm != null) break;
+                }
+            }
+        }
+        if (sm == null) return List.of();
+        List<String> out = new ArrayList<>();
+        for (Object o : Json.asList(sm.get("aliases"))) {
+            String s = Json.str(o).trim();
+            if (!s.isEmpty() && !out.contains(s)) out.add(s);
+        }
+        return out;
     }
 
     public int[] getActiveProgress() {
@@ -349,7 +447,11 @@ public final class ComicDownloadManager {
         return copy;
     }
 
-    public Map<String, Object> requeueWithNewSource(String jobId, String newSource, String newChapterId) {
+    public Map<String, Object> requeueWithNewSource(String jobIdOrChId, String newSource, String newChapterId) {
+        String jobId = findJobId(jobIdOrChId);
+        if (jobId == null) {
+            throw new IllegalArgumentException("Comic download job not found");
+        }
         Map<String, Object> cm = chapters.get(jobId);
         if (cm == null) {
             throw new IllegalArgumentException("Comic download job not found");
@@ -358,9 +460,24 @@ public final class ComicDownloadManager {
         if (src.isEmpty() || newChapterId == null || newChapterId.trim().isEmpty()) {
             throw new IllegalArgumentException("Missing source or chapter id");
         }
-        cancelledIds.remove(jobId);
+        cancelledIds.add(jobId);
+        cancelJobFutures(jobId);
+        queuedOrActive.remove(jobId);
+
+        // Move to a fresh chapter folder so old pages from the previous source can never mix
+        StorageVolume oldVol = findVolumeExact(Json.str(cm, "storageId"));
+        String oldSlug = Json.str(cm, "chapterSlug");
+        String seriesSlug = Json.str(cm, "seriesSlug");
+        if (oldVol != null && !oldSlug.isEmpty() && !seriesSlug.isEmpty()) {
+            Path oldDir = oldVol.rootDir().resolve(seriesSlug).resolve(oldSlug);
+            cleanupExec.submit(() -> deleteTree(oldDir));
+        }
+
+        String chNum = Json.str(cm, "chapter");
+        String newSlug = sanitizeSlug("ch_" + (chNum.isEmpty() ? "x" : chNum) + "_" + shortTag(src + ":" + newChapterId));
         cm.put("source", src);
         cm.put("chapterId", newChapterId.trim());
+        cm.put("chapterSlug", newSlug);
         cm.put("status", (wifiOnly && !isWifiConnected()) ? "waiting_wifi" : "queued");
         cm.put("error", "");
         cm.put("donePages", 0);
@@ -368,7 +485,7 @@ public final class ComicDownloadManager {
         cm.put("percent", 0);
         cm.put("bytes", 0L);
         cm.put("pageFiles", new ArrayList<>());
-        deleteChapterFiles(cm);
+        cancelledIds.remove(jobId);
         if (queuedOrActive.add(jobId)) queue.offer(jobId);
         queuePaused = false;
         persistRootIndex(Json.str(cm, "storageId"));
@@ -563,6 +680,18 @@ public final class ComicDownloadManager {
         sm.put("storageId", vol.id());
         if (!localCoverUrl.isEmpty()) sm.put("localCoverUrl", localCoverUrl);
         if (!coverUrl.isEmpty()) sm.put("coverUrl", coverUrl);
+        LinkedHashSet<String> mergedAliases = new LinkedHashSet<>();
+        for (Object o : Json.asList(sm.get("aliases"))) {
+            String s = Json.str(o).trim();
+            if (!s.isEmpty()) mergedAliases.add(s);
+        }
+        for (Object o : Json.asList(req.get("aliases"))) {
+            String s = Json.str(o).trim();
+            if (!s.isEmpty()) mergedAliases.add(s);
+        }
+        if (!mergedAliases.isEmpty()) {
+            sm.put("aliases", new ArrayList<>(mergedAliases));
+        }
         sm.put("updatedAt", System.currentTimeMillis());
         seriesMeta.put(seriesKey, sm);
 
@@ -651,6 +780,7 @@ public final class ComicDownloadManager {
                     if (cm != null && ("queued".equals(Json.str(cm, "status")) || "downloading".equals(Json.str(cm, "status")) || "waiting_wifi".equals(Json.str(cm, "status")))) {
                         cm.put("status", "paused");
                         cancelledIds.add(id);
+                        cancelJobFutures(id);
                         queuedOrActive.remove(id);
                         persistRootIndex(Json.str(cm, "storageId"));
                     }
@@ -759,14 +889,19 @@ public final class ComicDownloadManager {
         if (seriesKey != null && !seriesKey.isBlank()) {
             boolean any = false;
             Set<String> touchedRoots = new HashSet<>();
+            List<Path> dirsToDelete = new ArrayList<>();
             for (Map<String, Object> cm : new ArrayList<>(chapters.values())) {
                 if (seriesKey.equals(Json.str(cm, "seriesKey"))) {
                     String cid = Json.str(cm, "id");
                     cancelledIds.add(cid);
+                    cancelJobFutures(cid);
                     queuedOrActive.remove(cid);
                     touchedRoots.add(Json.str(cm, "storageId"));
                     chapters.remove(cid);
-                    deleteChapterFiles(cm);
+                    StorageVolume vol = findVolumeExact(Json.str(cm, "storageId"));
+                    if (vol != null) {
+                        dirsToDelete.add(vol.rootDir().resolve(Json.str(cm, "seriesSlug")).resolve(Json.str(cm, "chapterSlug")));
+                    }
                     any = true;
                 }
             }
@@ -774,13 +909,20 @@ public final class ComicDownloadManager {
             if (sm != null) {
                 String slug = Json.str(sm, "seriesSlug");
                 for (StorageVolume v : storageProvider.getVolumes()) {
-                    Path sDir = v.rootDir().resolve(slug);
-                    if (Files.isDirectory(sDir)) deleteTree(sDir);
+                    dirsToDelete.add(v.rootDir().resolve(slug));
                     touchedRoots.add(v.id());
                 }
                 any = true;
             }
             for (String rid : touchedRoots) persistRootIndex(rid);
+            emitProgress(true);
+            if (!dirsToDelete.isEmpty()) {
+                cleanupExec.submit(() -> {
+                    for (Path d : dirsToDelete) {
+                        if (Files.isDirectory(d)) deleteTree(d);
+                    }
+                });
+            }
             return any;
         }
         return false;
@@ -796,12 +938,17 @@ public final class ComicDownloadManager {
 
     private boolean deleteChapterInternal(String jobId) {
         cancelledIds.add(jobId);
+        cancelJobFutures(jobId);
         queuedOrActive.remove(jobId);
         Map<String, Object> removed = chapters.remove(jobId);
         if (removed == null) return false;
-        deleteChapterFiles(removed);
         String storageId = Json.str(removed, "storageId");
         String seriesKey = Json.str(removed, "seriesKey");
+        List<Path> dirsToDelete = new ArrayList<>();
+        StorageVolume vol = findVolumeExact(storageId);
+        if (vol != null) {
+            dirsToDelete.add(vol.rootDir().resolve(Json.str(removed, "seriesSlug")).resolve(Json.str(removed, "chapterSlug")));
+        }
         boolean hasSiblings = false;
         for (Map<String, Object> cm : chapters.values()) {
             if (seriesKey.equals(Json.str(cm, "seriesKey"))) {
@@ -811,12 +958,19 @@ public final class ComicDownloadManager {
         }
         if (!hasSiblings) {
             Map<String, Object> sm = seriesMeta.remove(seriesKey);
-            if (sm != null) {
-                StorageVolume vol = findVolumeExact(storageId);
-                if (vol != null) deleteTree(vol.rootDir().resolve(Json.str(sm, "seriesSlug")));
+            if (sm != null && vol != null) {
+                dirsToDelete.add(vol.rootDir().resolve(Json.str(sm, "seriesSlug")));
             }
         }
         persistRootIndex(storageId);
+        emitProgress(true);
+        if (!dirsToDelete.isEmpty()) {
+            cleanupExec.submit(() -> {
+                for (Path d : dirsToDelete) {
+                    if (Files.isDirectory(d)) deleteTree(d);
+                }
+            });
+        }
         return true;
     }
 
@@ -967,6 +1121,7 @@ public final class ComicDownloadManager {
                 java.util.concurrent.atomic.AtomicBoolean tokenRefreshed = new java.util.concurrent.atomic.AtomicBoolean(false);
                 ExecutorCompletionService<Void> ecs = new ExecutorCompletionService<>(pagePool);
 
+                Set<Future<?>> chFuts = activeFutures.computeIfAbsent(jobId, k -> ConcurrentHashMap.newKeySet());
                 int nextIdx = 0;
                 int inFlight = 0;
                 while (nextIdx < pending.size() || inFlight > 0) {
@@ -977,7 +1132,7 @@ public final class ComicDownloadManager {
                         }
                         final int idx = pending.get(nextIdx++);
                         inFlight++;
-                        ecs.submit(() -> {
+                        Future<Void> pf = ecs.submit(() -> {
                             try {
                                 if (cancelledIds.contains(jobId) || queuePaused || (wifiOnly && !isWifiConnected())) {
                                     return null;
@@ -1048,13 +1203,18 @@ public final class ComicDownloadManager {
                             }
                             return null;
                         });
+                        chFuts.add(pf);
                     }
                     if (inFlight > 0) {
                         Future<Void> finished = ecs.take();
                         inFlight--;
-                        try { finished.get(); } catch (Exception ignored) {}
+                        chFuts.remove(finished);
+                        try {
+                            if (!finished.isCancelled()) finished.get();
+                        } catch (Exception ignored) {}
                     }
                 }
+                activeFutures.remove(jobId);
                 pending = failedThisPass;
                 if (passErr.get() != null) firstFailureMsg = passErr.get();
             }
@@ -1086,7 +1246,7 @@ public final class ComicDownloadManager {
             job.put("completedAt", System.currentTimeMillis());
             persistRootIndex(storageId);
             emitProgress(true);
-            emitTerminal(job, "completed", "");
+            maybeEmitSeriesCompleted(job);
         } catch (Exception e) {
             if (!chapters.containsKey(jobId)) return;
             if (cancelledIds.contains(jobId)) {
@@ -1131,7 +1291,7 @@ public final class ComicDownloadManager {
             long retryAfterMs = 0L;
             try {
                 String ua = url.contains("atsu.moe") ? HttpSupport.APP_UA : HttpSupport.BROWSER_UA;
-                conn = HttpSupport.openFollowingRedirects(url, "GET", ua, referer, origin, null, Duration.ofSeconds(15));
+                conn = HttpSupport.openFollowingRedirects(url, "GET", ua, referer, origin, null, Duration.ofSeconds(10));
                 int code = conn.getResponseCode();
                 String ct = conn.getContentType();
                 int cl = conn.getContentLength();
@@ -1335,6 +1495,8 @@ public final class ComicDownloadManager {
 
     private String resolveSourceForChapter(String chId, String explicit, String fallback) {
         if (chId != null) {
+            if (chId.startsWith("fc:")) return "flamecomics";
+            if (chId.startsWith("mk:")) return "mangakatana";
             if (chId.startsWith("at:")) return "atsu";
             if (chId.startsWith("mg:")) return "mgeko";
             if (chId.startsWith("wc:")) return "weebcentral";
@@ -1350,6 +1512,14 @@ public final class ComicDownloadManager {
             throws IOException, InterruptedException {
         String s = resolveSourceForChapter(chId, source, "atsu");
         return switch (s) {
+            case "flamecomics" -> {
+                if (flameComics == null) throw new IOException("FlameComics source unavailable");
+                yield flameComics.pages(chId);
+            }
+            case "mangakatana" -> {
+                if (mangaKatana == null) throw new IOException("MangaKatana source unavailable");
+                yield mangaKatana.pages(chId);
+            }
             case "weebcentral" -> weebCentral.pages(chId);
             case "mangapill" -> mangaPill.pages(chId);
             case "mgeko" -> {

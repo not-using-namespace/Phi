@@ -1770,7 +1770,10 @@ public final class MainActivity extends Activity {
             }
         } catch (Throwable ignored) {}
         super.onPause();
-        try { if (webView != null) webView.onPause(); } catch (Throwable ignored) {}
+        // Keep WebView network/JS running when background downloads are active so UI/polling stays warm
+        if (!DownloadService.isRunning()) {
+            try { if (webView != null) webView.onPause(); } catch (Throwable ignored) {}
+        }
     }
 
     @Override

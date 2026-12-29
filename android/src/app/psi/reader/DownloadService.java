@@ -10,8 +10,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.net.wifi.WifiManager;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.PowerManager;
 
 import org.json.JSONObject;
@@ -37,6 +40,9 @@ public final class DownloadService extends Service {
 
     private static volatile boolean running = false;
     private PowerManager.WakeLock wakeLock;
+    private WifiManager.WifiLock wifiLock;
+    private final Handler stopHandler = new Handler(Looper.getMainLooper());
+    private Runnable pendingStopRunnable;
 
     public static boolean isRunning() {
         return running;
@@ -299,21 +305,60 @@ public final class DownloadService extends Service {
         }
 
         if (ACTION_STOP.equals(action) || active <= 0) {
-            releaseWakeLock();
-            running = false;
-            try {
-                stopForeground(STOP_FOREGROUND_REMOVE);
-            } catch (Throwable ignored) {}
-            stopSelf(startId);
+            if (active > 0) {
+                cancelPendingStop();
+                acquireWakeLock();
+                return START_NOT_STICKY;
+            }
+            // Brief grace window so transitions between chapters don't drop Wi-Fi lock or bounce service
+            if (pendingStopRunnable == null) {
+                pendingStopRunnable = () -> {
+                    pendingStopRunnable = null;
+                    Map<String, Object> cur = AniCliWebServer.getActiveDownloadSnapshot();
+                    int still = 0;
+                    Object sc = cur.get("activeCount");
+                    if (sc instanceof Number) still = ((Number) sc).intValue();
+                    if (still > 0) return;
+                    releaseWakeLock();
+                    running = false;
+                    try { stopForeground(STOP_FOREGROUND_REMOVE); } catch (Throwable ignored) {}
+                    stopSelf();
+                };
+                stopHandler.postDelayed(pendingStopRunnable, 3000L);
+            }
             return START_NOT_STICKY;
         }
 
+        cancelPendingStop();
         acquireWakeLock();
         return START_NOT_STICKY;
     }
 
+    private void cancelPendingStop() {
+        if (pendingStopRunnable != null) {
+            stopHandler.removeCallbacks(pendingStopRunnable);
+            pendingStopRunnable = null;
+        }
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        // Keep active background downloads alive even if the user swipes Phi from Recents
+        Map<String, Object> snap = AniCliWebServer.getActiveDownloadSnapshot();
+        int active = 0;
+        Object ac = snap.get("activeCount");
+        if (ac instanceof Number) active = ((Number) ac).intValue();
+        if (active > 0) {
+            acquireWakeLock();
+            updateProgressNotification(this, snap);
+            return;
+        }
+        super.onTaskRemoved(rootIntent);
+    }
+
     @Override
     public void onDestroy() {
+        cancelPendingStop();
         running = false;
         releaseWakeLock();
         try {
@@ -338,7 +383,22 @@ public final class DownloadService extends Service {
                 }
             }
             if (wakeLock != null && !wakeLock.isHeld()) {
-                wakeLock.acquire(30L * 60L * 1000L);
+                wakeLock.acquire(60L * 60L * 1000L);
+            }
+        } catch (Throwable ignored) {}
+        try {
+            if (wifiLock == null) {
+                WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                if (wm != null) {
+                    int mode = Build.VERSION.SDK_INT >= 29
+                        ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                        : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+                    wifiLock = wm.createWifiLock(mode, "Phi:DownloadWifiLock");
+                    wifiLock.setReferenceCounted(false);
+                }
+            }
+            if (wifiLock != null && !wifiLock.isHeld()) {
+                wifiLock.acquire();
             }
         } catch (Throwable ignored) {}
     }
@@ -347,6 +407,11 @@ public final class DownloadService extends Service {
         try {
             if (wakeLock != null && wakeLock.isHeld()) {
                 wakeLock.release();
+            }
+        } catch (Throwable ignored) {}
+        try {
+            if (wifiLock != null && wifiLock.isHeld()) {
+                wifiLock.release();
             }
         } catch (Throwable ignored) {}
     }
